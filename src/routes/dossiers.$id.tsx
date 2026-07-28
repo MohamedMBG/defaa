@@ -182,7 +182,7 @@ function DossierPage() {
                 <Panel title={t("dossier.responsible")}>
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-navy/10 text-navy text-sm font-semibold">
-                      {d.responsible.split(" ").map((n) => n[0]).slice(0, 2).join("")}
+                      {d.responsible.split(" ").map((n: string) => n[0]).slice(0, 2).join("")}
                     </div>
                     <div>
                       <div className="text-sm font-medium text-foreground">{d.responsible}</div>
