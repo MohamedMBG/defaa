@@ -263,7 +263,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <SheetTrigger asChild>
           <span className="sr-only">open</span>
         </SheetTrigger>
-        <SheetContent side="start" className="w-72 border-0 bg-navy p-0 text-navy-foreground">
+        <SheetContent side="left" className="w-72 border-0 bg-navy p-0 text-navy-foreground">
           {sidebarInner(true)}
         </SheetContent>
       </Sheet>

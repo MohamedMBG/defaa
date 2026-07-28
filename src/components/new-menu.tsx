@@ -15,7 +15,7 @@ export function NewMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (
   };
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title={t("new.title")} description={t("new.title")}>
+    <CommandDialog open={open} onOpenChange={onOpenChange}>
       <CommandInput placeholder={t("new.title")} />
       <CommandList>
         <CommandEmpty>—</CommandEmpty>
