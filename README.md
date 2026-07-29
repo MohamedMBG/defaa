@@ -9,7 +9,7 @@ SCOPE: FRONTEND BASICS ONLY
 Use fictional Moroccan legal data only. Do not add a database, authentication provider, backend, payments, external APIs, or AI features. Keep data in typed local mock data. Build responsive, accessible, working frontend navigation and interactions.
 
 TECHNICAL BASE
-Use Lovable's React + TypeScript + Tailwind + shadcn/ui stack. Keep components modular and typed. Use React Router. Use a suitable professional outline icon library (not emoji). Use CSS logical properties and an i18n-ready text structure so RTL can be added properly. All visible copy should currently be polished French, with an FR / العربية language control; the Arabic control may switch the major labels and page direction for the basic shell where practical. No hard-coded scattered strings.
+React 19 + TypeScript (strict) + Tailwind CSS v4 + shadcn/ui over Radix. Build tool is Vite; routing is TanStack Router (file routes under `src/routes/`) via TanStack Start. Localisation is a custom in-repo helper (`src/lib/i18n.tsx`) with French and Arabic catalogues at parity and a full RTL switch. Professional outline icons (`lucide-react`), not emoji. CSS logical properties throughout so RTL mirrors correctly. No hard-coded scattered strings.
 
 VISUAL DIRECTION
 Follow the attached Option 1: deep navy sidebar, warm off-white main surface, muted gold accent, dark ink typography, restrained status red/orange/green, generous whitespace, light dividers, minimal shadows. Beautiful, premium, calm, trustworthy, and modern. Desktop-first with a strong responsive layout. Avoid gradients, glassmorphism, excessive rounded cards, cards inside cards, decorative charts, dense metric tiles, and visual clutter. Urgency must use icon/text as well as color. Keep animations subtle at 150–220ms and respect reduced motion.
@@ -61,13 +61,31 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
 - **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
+## Documentation
+
+- `docs/architecture/overview.md` — current architecture (as implemented).
+- `docs/architecture/decisions/` — ADRs (start with 0001: stack divergence).
+- `docs/product/features.md` — per-screen implementation status.
+- `CHANGELOG.md` — user-visible changes.
+- `MASTER_IMPLEMENTATION_PLAN.md` / `AGENTS.md` — intended production system
+  and contributor contract (authoritative for the eventual production build).
+
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+The project uses `bun`. You also need a current Node.js LTS.
 
 ```sh
 git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+cd dossier-calm
+bun install
+bun run dev
+```
+
+Quality gates:
+
+```sh
+bun run typecheck    # tsc --noEmit
+bun run lint         # eslint
+bun run format:check # prettier --check
+bun run build        # production build
 ```

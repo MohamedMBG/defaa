@@ -1,0 +1,42 @@
+# Changelog
+
+All notable user-visible changes to this project are documented here.
+The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
+This is a frontend-only prototype; every feature operates on local fictional
+mock data. There is no backend, authentication, database, or real storage.
+
+## [Unreleased]
+
+### Added
+
+- Full Arabic message catalogue at parity with French, plus `{token}`
+  interpolation in the `t(key, params)` i18n helper.
+- Global command palette (Cmd/Ctrl+K) searching local clients and dossiers,
+  with direction-aware layout for RTL.
+- Guided post-hearing outcome workflow on the dossier workspace (result,
+  next date/deadline/action/responsible/reminder, review step) that updates
+  the local timeline and next action.
+- `typecheck` and `format:check` scripts.
+- Baseline project documentation under `docs/` and this changelog.
+
+### Changed
+
+- Routed the remaining hardcoded French UI strings through i18n across Today,
+  dossiers, documents, calendar, team, tasks, and clients.
+
+### Fixed
+
+- Shared `CommandDialog` now renders an accessible (screen-reader-only)
+  dialog title and description, clearing the Radix "DialogContent requires a
+  DialogTitle" warning for the search and new-record palettes.
+- Windows CRLF lint noise settled via `.gitattributes` and Prettier
+  `endOfLine` configuration.
+
+### Known limitations
+
+- `__root.tsx` error and 404 copy is still hardcoded French (it renders
+  outside the i18n provider).
+- Some team-access radios, permission switches, and settings inputs are
+  uncontrolled (no persistence yet).
+- The document upload dialog is a visual demo; no file is selected or stored.
+- No automated test runner is configured yet.
