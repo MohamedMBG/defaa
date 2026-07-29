@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout } from "@/components/app-layout";
 import { StatusChip } from "@/components/status-chip";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -14,7 +20,10 @@ export const Route = createFileRoute("/equipe")({
   head: () => ({
     meta: [
       { title: "Équipe — Cabinet Al Fajr" },
-      { name: "description", content: "Membres du cabinet, rôles, permissions et accès aux dossiers." },
+      {
+        name: "description",
+        content: "Membres du cabinet, rôles, permissions et accès aux dossiers.",
+      },
       { property: "og:title", content: "Équipe — Cabinet Al Fajr" },
       { property: "og:description", content: "Gestion des membres et de leurs accès." },
     ],
@@ -51,16 +60,24 @@ function TeamPage() {
                 <th className="px-4 py-3 text-start font-medium">{t("team.col.role")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("team.col.status")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("team.col.access")}</th>
-                <th className="px-4 py-3 text-end font-medium">Dossiers</th>
+                <th className="px-4 py-3 text-end font-medium">{t("team.col.dossiers")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {team.map((m) => (
-                <tr key={m.id} className="cursor-pointer hover:bg-accent/50" onClick={() => setSelected(m)}>
+                <tr
+                  key={m.id}
+                  className="cursor-pointer hover:bg-accent/50"
+                  onClick={() => setSelected(m)}
+                >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="flex h-8 w-8 items-center justify-center rounded-full bg-navy/10 text-xs font-semibold text-navy">
-                        {m.name.split(" ").map((n) => n[0]).slice(0, 2).join("")}
+                        {m.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .slice(0, 2)
+                          .join("")}
                       </div>
                       <span className="font-medium text-foreground">{m.name}</span>
                     </div>
@@ -72,7 +89,9 @@ function TeamPage() {
                     </StatusChip>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{accessLabel(m.access, t)}</td>
-                  <td className="px-4 py-3 text-end tabular-nums text-foreground">{m.dossierCount}</td>
+                  <td className="px-4 py-3 text-end tabular-nums text-foreground">
+                    {m.dossierCount}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -96,10 +115,15 @@ function TeamPage() {
                 </div>
 
                 <div>
-                  <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("team.panel.access")}</h4>
+                  <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t("team.panel.access")}
+                  </h4>
                   <RadioGroup defaultValue={selected.access} className="space-y-2">
                     {(["all", "allExcept", "assigned", "selected"] as const).map((a) => (
-                      <label key={a} className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 hover:bg-accent/50">
+                      <label
+                        key={a}
+                        className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 hover:bg-accent/50"
+                      >
                         <RadioGroupItem value={a} id={"acc-" + a} />
                         <span className="text-sm">{accessLabel(a, t)}</span>
                       </label>
@@ -108,17 +132,21 @@ function TeamPage() {
                 </div>
 
                 <div>
-                  <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("team.panel.permissions")}</h4>
+                  <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t("team.panel.permissions")}
+                  </h4>
                   <div className="divide-y divide-border rounded-md border border-border">
-                    {[
-                      ["finances", "Consulter les finances"],
-                      ["team", "Gérer l’équipe"],
-                      ["settings", "Modifier les paramètres du cabinet"],
-                      ["delete", "Supprimer des dossiers"],
-                    ].map(([k, label]) => (
+                    {(["finances", "team", "settings", "delete"] as const).map((k) => (
                       <div key={k} className="flex items-center justify-between gap-4 px-3 py-3">
-                        <Label htmlFor={"perm-" + k} className="text-sm font-normal">{label}</Label>
-                        <Switch id={"perm-" + k} defaultChecked={selected.permissions[k as keyof TeamMember["permissions"]]} />
+                        <Label htmlFor={"perm-" + k} className="text-sm font-normal">
+                          {t("team.perm." + k)}
+                        </Label>
+                        <Switch
+                          id={"perm-" + k}
+                          defaultChecked={
+                            selected.permissions[k as keyof TeamMember["permissions"]]
+                          }
+                        />
                       </div>
                     ))}
                   </div>

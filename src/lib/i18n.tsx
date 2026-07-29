@@ -1,12 +1,27 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 export type Lang = "fr" | "ar";
 
+/** Values injected into a message via {token} placeholders. */
+export type TParams = Record<string, string | number>;
+
 type Dict = Record<string, string>;
 
+// ---------------------------------------------------------------------------
+// French — the source-of-truth catalogue. Every user-facing string lives here.
+// ---------------------------------------------------------------------------
 const fr: Dict = {
   "app.brand": "Cabinet Al Fajr",
   "app.brand.sub": "Avocats",
+
   "nav.today": "Aujourd’hui",
   "nav.clients": "Clients",
   "nav.dossiers": "Dossiers",
@@ -19,10 +34,24 @@ const fr: Dict = {
   "nav.soon": "Bientôt",
   "nav.collapse": "Réduire le menu",
   "nav.expand": "Développer le menu",
+  "nav.menu": "Menu",
+  "nav.primary": "Navigation principale",
 
   "top.search": "Rechercher un client, CIN/ICE, dossier ou référence de tribunal…",
+  "top.searchLabel": "Recherche globale",
   "top.notifications": "Notifications",
+  "top.notificationsSoon": "Les notifications arriveront bientôt.",
   "top.new": "Nouveau",
+  "top.language": "Langue",
+  "top.profileMenu": "Menu du profil",
+  "top.logout": "Se déconnecter",
+
+  "search.title": "Recherche globale",
+  "search.placeholder": "Client, dossier, référence, tribunal…",
+  "search.empty": "Aucun résultat pour « {q} ».",
+  "search.hint": "Tapez pour rechercher parmi les clients et les dossiers.",
+  "search.group.clients": "Clients",
+  "search.group.dossiers": "Dossiers",
 
   "today.greeting": "Bonjour Maître",
   "today.subtitle": "Voici ce qui requiert votre attention aujourd’hui.",
@@ -36,6 +65,10 @@ const fr: Dict = {
   "today.empty.hearings": "Aucune audience prévue.",
   "today.empty.deadlines": "Aucune échéance urgente.",
   "today.empty.next": "Aucune action planifiée.",
+  "today.rowDossier": "Dossier : {ref} — {parties}",
+  "today.hearingType.hearing": "Audience",
+  "today.hearingType.appointment": "Rendez-vous client",
+  "today.planned": "Planifié",
 
   "new.title": "Que souhaitez-vous créer ?",
   "new.client": "Nouveau client",
@@ -43,6 +76,11 @@ const fr: Dict = {
   "new.hearing": "Nouvelle audience",
   "new.task": "Ajouter une tâche",
   "new.document": "Téléverser un document",
+  "new.toast.client": "Ouverture du formulaire client…",
+  "new.toast.dossier": "Nouveau dossier (démo).",
+  "new.toast.hearing": "Nouvelle audience (démo).",
+  "new.toast.task": "Nouvelle tâche (démo).",
+  "new.toast.document": "Téléversement (démo).",
 
   "status.scheduled": "Prévue",
   "status.confirmed": "Confirmée",
@@ -53,15 +91,24 @@ const fr: Dict = {
   "status.pending": "En cours",
   "status.active": "Actif",
   "status.inactive": "Inactif",
+  "status.upcoming": "À venir",
+  "status.past": "Passée",
+  "status.planned": "Planifié",
 
   "priority.high": "Haute",
   "priority.medium": "Moyenne",
   "priority.low": "Basse",
 
+  "stage.instruction": "Instruction",
+  "stage.plaidoirie": "Plaidoirie",
+  "stage.délibéré": "Délibéré",
+  "stage.exécution": "Exécution",
+
   "clients.title": "Clients",
   "clients.subtitle": "Personnes et organisations suivies par le cabinet.",
   "clients.add": "Ajouter un client",
   "clients.search": "Rechercher un client…",
+  "clients.count": "{shown} sur {total}",
   "clients.col.name": "Nom",
   "clients.col.type": "Type",
   "clients.col.contact": "Contact",
@@ -70,6 +117,7 @@ const fr: Dict = {
   "clients.col.status": "Statut",
   "clients.type.individual": "Particulier",
   "clients.type.organization": "Organisation",
+  "clients.empty": "Aucun client ne correspond.",
   "clients.dialog.title": "Nouveau client",
   "clients.dialog.desc": "Créez une fiche client. Les champs marqués * sont requis.",
   "clients.field.name": "Nom complet ou raison sociale",
@@ -96,7 +144,9 @@ const fr: Dict = {
   "dossiers.col.next": "Prochaine échéance",
   "dossiers.col.status": "Statut",
   "dossiers.empty": "Aucun dossier ne correspond à votre recherche.",
+  "dossiers.open": "Ouvrir le dossier {ref}",
 
+  "dossier.back": "Retour aux dossiers",
   "dossier.tab.overview": "Vue d’ensemble",
   "dossier.tab.timeline": "Chronologie",
   "dossier.tab.documents": "Documents",
@@ -104,26 +154,72 @@ const fr: Dict = {
   "dossier.tab.tasks": "Tâches",
   "dossier.tab.parties": "Parties",
   "dossier.confidential": "Confidentiel",
+  "dossier.restricted": "Accès restreint",
   "dossier.court": "Tribunal",
   "dossier.responsible": "Responsable",
+  "dossier.responsibleRole": "Avocat associé",
   "dossier.stage": "Étape",
   "dossier.nextHearing": "Prochaine audience",
   "dossier.nextAction": "Prochaine action",
   "dossier.urgency": "Urgence",
+  "dossier.urgencyValue": "Urgence : {level}",
   "dossier.overview.lastEvent": "Dernier événement",
   "dossier.overview.deadlines": "Échéances",
+  "dossier.overview.deadlineExtra": "Pièces complémentaires",
   "dossier.overview.missingDocs": "Documents manquants",
+  "dossier.overview.missing.insurance": "Attestation d’assurance",
+  "dossier.overview.missing.cin": "Copie CIN client",
   "dossier.overview.timeline": "Activité récente",
+  "dossier.documents.empty": "Aucun document.",
+  "dossier.tasks.empty": "Aucune tâche pour ce dossier.",
+  "dossier.hearings.pastEvent": "Audience de mise en état — renvoi",
+  "dossier.parties.ourClient": "Notre client",
+
   "dossier.recordOutcome": "Enregistrer le résultat d’audience",
-  "dossier.outcome.step1": "Résultat de l’audience",
-  "dossier.outcome.step2": "Prochaine date / action",
-  "dossier.outcome.step3": "Confirmation",
-  "dossier.outcome.saved": "Résultat enregistré (localement).",
+  "outcome.step": "Étape {step} sur 3",
+  "outcome.step1.title": "Résultat de l’audience",
+  "outcome.step2.title": "Suivi et prochaine action",
+  "outcome.step3.title": "Confirmation",
+  "outcome.result.renvoi": "Renvoi à une date ultérieure",
+  "outcome.result.delibere": "Mise en délibéré",
+  "outcome.result.jugement": "Jugement rendu",
+  "outcome.result.piece": "Pièce demandée",
+  "outcome.result.autre": "Autre",
+  "outcome.notes": "Notes",
+  "outcome.nextDate": "Nouvelle date d’audience",
+  "outcome.nextAction": "Prochaine action",
+  "outcome.nextActionPlaceholder": "Ex : Déposer conclusions en réplique",
+  "outcome.responsible": "Responsable",
+  "outcome.deadline": "Échéance",
+  "outcome.reminder": "Rappel",
+  "outcome.reminder.none": "Aucun",
+  "outcome.reminder.1d": "1 jour avant",
+  "outcome.reminder.3d": "3 jours avant",
+  "outcome.reminder.7d": "7 jours avant",
+  "outcome.review": "Enregistrements qui seraient mis à jour",
+  "outcome.review.hearing": "Audience — résultat : {result}",
+  "outcome.review.timeline": "Chronologie — nouvel événement ajouté",
+  "outcome.review.nextHearing": "Prochaine audience — {date}",
+  "outcome.review.action": "Prochaine action — {action}",
+  "outcome.review.task": "Tâche assignée à {who}",
+  "outcome.review.none": "—",
+  "outcome.disclaimer":
+    "Prototype à données locales : rien n’est envoyé à un serveur. Toute modification d’un enregistrement légal exige une confirmation humaine.",
+  "outcome.saved": "Résultat enregistré (localement).",
 
   "calendar.title": "Calendrier",
   "calendar.subtitle": "Audiences, échéances et rendez-vous à venir.",
   "calendar.view.week": "Semaine",
   "calendar.view.list": "Liste",
+  "calendar.tag.deadline": "Échéance",
+  "calendar.tag.action": "Action",
+  "calendar.day.mon": "Lun",
+  "calendar.day.tue": "Mar",
+  "calendar.day.wed": "Mer",
+  "calendar.day.thu": "Jeu",
+  "calendar.day.fri": "Ven",
+  "calendar.day.sat": "Sam",
+  "calendar.day.sun": "Dim",
 
   "tasks.title": "Tâches",
   "tasks.subtitle": "Ce qui doit être fait, par vous ou par l’équipe.",
@@ -131,6 +227,7 @@ const fr: Dict = {
   "tasks.group.today": "Aujourd’hui",
   "tasks.group.upcoming": "À venir",
   "tasks.filter.all": "Toute l’équipe",
+  "tasks.empty": "Rien ici.",
 
   "documents.title": "Documents",
   "documents.subtitle": "Pièces reçues, produites, ou en préparation.",
@@ -147,6 +244,15 @@ const fr: Dict = {
   "documents.source.internal": "Interne",
   "documents.dialog.title": "Téléverser un document",
   "documents.dialog.desc": "Simulation locale — aucun fichier n’est réellement envoyé.",
+  "documents.dialog.dropzone": "Glissez un fichier ou cliquez pour parcourir",
+  "documents.dialog.drophint": "PDF, DOCX, JPG — 20 Mo max (démo)",
+  "documents.dialog.dossier": "Dossier",
+  "documents.dialog.source": "Source / classification",
+  "documents.dialog.name": "Nom",
+  "documents.dialog.namePlaceholder": "Ex : Conclusions v4.pdf",
+  "documents.dialog.versionNote":
+    "Un téléversement crée une nouvelle version ; il ne remplace jamais une version approuvée ou déposée.",
+  "documents.toast.uploaded": "Document téléversé (démo).",
 
   "team.title": "Équipe",
   "team.subtitle": "Membres du cabinet et accès aux dossiers.",
@@ -155,6 +261,7 @@ const fr: Dict = {
   "team.col.status": "Compte",
   "team.col.access": "Accès dossiers",
   "team.col.permissions": "Permissions",
+  "team.col.dossiers": "Dossiers",
   "team.access.all": "Tous les dossiers",
   "team.access.assigned": "Assignés uniquement",
   "team.access.selected": "Sélection de dossiers",
@@ -162,8 +269,12 @@ const fr: Dict = {
   "team.panel.title": "Détails du membre",
   "team.panel.access": "Mode d’accès aux dossiers",
   "team.panel.permissions": "Permissions fonctionnelles",
+  "team.perm.finances": "Consulter les finances",
+  "team.perm.team": "Gérer l’équipe",
+  "team.perm.settings": "Modifier les paramètres du cabinet",
+  "team.perm.delete": "Supprimer des dossiers",
   "team.panel.note":
-    "Les dossiers marqués confidentiels ou restreints sont masqués aux membres non autorisés. Ceci est une démonstration visuelle — aucune règle d’autorisation n’est appliquée.",
+    "Les dossiers marqués confidentiels ou restreints sont masqués aux membres non autorisés. Ceci est une démonstration visuelle : le masquage côté interface n’est pas une autorisation. L’application réelle des droits se fera côté serveur.",
 
   "settings.title": "Paramètres",
   "settings.subtitle": "Préférences du cabinet et de votre compte.",
@@ -181,6 +292,14 @@ const fr: Dict = {
   "settings.save": "Enregistrer les préférences",
   "settings.saved": "Préférences enregistrées (localement).",
 
+  "error.notFound.title": "Page introuvable",
+  "error.notFound.desc": "Cette page n’existe pas ou a été déplacée.",
+  "error.notFound.home": "Retour à l’accueil",
+  "error.boundary.title": "Cette page n’a pas pu se charger",
+  "error.boundary.desc": "Un problème est survenu. Vous pouvez réessayer ou revenir à l’accueil.",
+  "error.boundary.retry": "Réessayer",
+  "error.boundary.home": "Accueil",
+
   "common.cancel": "Annuler",
   "common.save": "Enregistrer",
   "common.next": "Suivant",
@@ -191,12 +310,17 @@ const fr: Dict = {
   "common.required": "requis",
   "common.tzNote": "Les heures sont affichées en Africa/Casablanca.",
   "common.date": "28 juillet 2026",
+  "common.time": "08:32",
   "common.location": "Casablanca, Maroc",
 };
 
+// ---------------------------------------------------------------------------
+// Arabic — full parity with the French catalogue (RTL first-class language).
+// ---------------------------------------------------------------------------
 const ar: Dict = {
   "app.brand": "مكتب الفجر",
   "app.brand.sub": "محامون",
+
   "nav.today": "اليوم",
   "nav.clients": "الموكلون",
   "nav.dossiers": "الملفات",
@@ -209,9 +333,25 @@ const ar: Dict = {
   "nav.soon": "قريباً",
   "nav.collapse": "طيّ القائمة",
   "nav.expand": "توسيع القائمة",
-  "top.search": "ابحث عن موكل، ملف، أو مرجع محكمة…",
+  "nav.menu": "القائمة",
+  "nav.primary": "التنقل الرئيسي",
+
+  "top.search": "ابحث عن موكل، أو رقم CIN/ICE، أو ملف، أو مرجع محكمة…",
+  "top.searchLabel": "بحث شامل",
   "top.notifications": "التنبيهات",
+  "top.notificationsSoon": "ستتوفر التنبيهات قريباً.",
   "top.new": "جديد",
+  "top.language": "اللغة",
+  "top.profileMenu": "قائمة الملف الشخصي",
+  "top.logout": "تسجيل الخروج",
+
+  "search.title": "بحث شامل",
+  "search.placeholder": "موكل، ملف، مرجع، محكمة…",
+  "search.empty": "لا نتائج لـ « {q} ».",
+  "search.hint": "اكتب للبحث ضمن الموكلين والملفات.",
+  "search.group.clients": "الموكلون",
+  "search.group.dossiers": "الملفات",
+
   "today.greeting": "صباح الخير أستاذ",
   "today.subtitle": "هذا ما يستدعي انتباهك اليوم.",
   "today.hearings": "جلسات اليوم",
@@ -224,17 +364,269 @@ const ar: Dict = {
   "today.empty.hearings": "لا توجد جلسات اليوم.",
   "today.empty.deadlines": "لا توجد آجال عاجلة.",
   "today.empty.next": "لا توجد إجراءات مبرمجة.",
+  "today.rowDossier": "الملف: {ref} — {parties}",
+  "today.hearingType.hearing": "جلسة",
+  "today.hearingType.appointment": "موعد مع الموكل",
+  "today.planned": "مبرمج",
+
+  "new.title": "ماذا تريد أن تنشئ؟",
+  "new.client": "موكل جديد",
+  "new.dossier": "ملف جديد",
+  "new.hearing": "جلسة جديدة",
+  "new.task": "إضافة مهمة",
+  "new.document": "رفع وثيقة",
+  "new.toast.client": "فتح نموذج الموكل…",
+  "new.toast.dossier": "ملف جديد (تجريبي).",
+  "new.toast.hearing": "جلسة جديدة (تجريبي).",
+  "new.toast.task": "مهمة جديدة (تجريبي).",
+  "new.toast.document": "رفع (تجريبي).",
+
+  "status.scheduled": "مبرمجة",
+  "status.confirmed": "مؤكدة",
+  "status.late": "متأخر",
+  "status.due": "مستحق",
+  "status.open": "مفتوح",
+  "status.closed": "مغلق",
+  "status.pending": "قيد المعالجة",
+  "status.active": "نشط",
+  "status.inactive": "غير نشط",
+  "status.upcoming": "قادم",
+  "status.past": "منقضية",
+  "status.planned": "مبرمج",
+
+  "priority.high": "عالية",
+  "priority.medium": "متوسطة",
+  "priority.low": "منخفضة",
+
+  "stage.instruction": "التحقيق",
+  "stage.plaidoirie": "المرافعة",
+  "stage.délibéré": "المداولة",
+  "stage.exécution": "التنفيذ",
+
+  "clients.title": "الموكلون",
+  "clients.subtitle": "الأشخاص والمنظمات التي يتابعها المكتب.",
+  "clients.add": "إضافة موكل",
+  "clients.search": "ابحث عن موكل…",
+  "clients.count": "{shown} من {total}",
+  "clients.col.name": "الاسم",
+  "clients.col.type": "النوع",
+  "clients.col.contact": "الاتصال",
+  "clients.col.dossiers": "الملفات",
+  "clients.col.balance": "الرصيد",
+  "clients.col.status": "الحالة",
+  "clients.type.individual": "فرد",
+  "clients.type.organization": "منظمة",
+  "clients.empty": "لا يوجد موكل مطابق.",
+  "clients.dialog.title": "موكل جديد",
+  "clients.dialog.desc": "أنشئ بطاقة موكل. الحقول المعلّمة بـ * إلزامية.",
+  "clients.field.name": "الاسم الكامل أو اسم الشركة",
+  "clients.field.type": "النوع",
+  "clients.field.phone": "الهاتف",
+  "clients.field.email": "البريد الإلكتروني",
+  "clients.field.language": "اللغة المفضلة",
+  "clients.toast.created": "أُضيف الموكل إلى القائمة المحلية.",
+
+  "dossiers.title": "الملفات",
+  "dossiers.subtitle": "مجموع القضايا التي يتابعها المكتب.",
+  "dossiers.search": "ابحث بالمرجع، أو الطرف، أو المحكمة…",
+  "dossiers.filter.all": "الكل",
+  "dossiers.filter.civil": "مدني",
+  "dossiers.filter.commercial": "تجاري",
+  "dossiers.filter.penal": "جنائي",
+  "dossiers.filter.family": "أسرة",
+  "dossiers.col.ref": "المرجع",
+  "dossiers.col.title": "العنوان / الأطراف",
+  "dossiers.col.client": "الموكل",
+  "dossiers.col.court": "المحكمة",
+  "dossiers.col.stage": "المرحلة",
+  "dossiers.col.responsible": "المسؤول",
+  "dossiers.col.next": "الأجل القادم",
+  "dossiers.col.status": "الحالة",
+  "dossiers.empty": "لا يوجد ملف مطابق لبحثك.",
+  "dossiers.open": "فتح الملف {ref}",
+
+  "dossier.back": "العودة إلى الملفات",
+  "dossier.tab.overview": "نظرة عامة",
+  "dossier.tab.timeline": "التسلسل الزمني",
+  "dossier.tab.documents": "الوثائق",
+  "dossier.tab.hearings": "الجلسات",
+  "dossier.tab.tasks": "المهام",
+  "dossier.tab.parties": "الأطراف",
+  "dossier.confidential": "سرّي",
+  "dossier.restricted": "وصول مقيّد",
+  "dossier.court": "المحكمة",
+  "dossier.responsible": "المسؤول",
+  "dossier.responsibleRole": "محامٍ شريك",
+  "dossier.stage": "المرحلة",
+  "dossier.nextHearing": "الجلسة القادمة",
+  "dossier.nextAction": "الإجراء القادم",
+  "dossier.urgency": "الاستعجال",
+  "dossier.urgencyValue": "الاستعجال: {level}",
+  "dossier.overview.lastEvent": "آخر حدث",
+  "dossier.overview.deadlines": "الآجال",
+  "dossier.overview.deadlineExtra": "وثائق تكميلية",
+  "dossier.overview.missingDocs": "وثائق ناقصة",
+  "dossier.overview.missing.insurance": "شهادة التأمين",
+  "dossier.overview.missing.cin": "نسخة البطاقة الوطنية للموكل",
+  "dossier.overview.timeline": "النشاط الأخير",
+  "dossier.documents.empty": "لا توجد وثائق.",
+  "dossier.tasks.empty": "لا توجد مهام لهذا الملف.",
+  "dossier.hearings.pastEvent": "جلسة تهيئة — تأجيل",
+  "dossier.parties.ourClient": "موكلنا",
+
+  "dossier.recordOutcome": "تسجيل نتيجة الجلسة",
+  "outcome.step": "الخطوة {step} من 3",
+  "outcome.step1.title": "نتيجة الجلسة",
+  "outcome.step2.title": "المتابعة والإجراء القادم",
+  "outcome.step3.title": "التأكيد",
+  "outcome.result.renvoi": "تأجيل إلى تاريخ لاحق",
+  "outcome.result.delibere": "الحجز للمداولة",
+  "outcome.result.jugement": "صدور الحكم",
+  "outcome.result.piece": "طلب وثيقة",
+  "outcome.result.autre": "أخرى",
+  "outcome.notes": "ملاحظات",
+  "outcome.nextDate": "تاريخ الجلسة الجديدة",
+  "outcome.nextAction": "الإجراء القادم",
+  "outcome.nextActionPlaceholder": "مثال: إيداع مذكرة تعقيبية",
+  "outcome.responsible": "المسؤول",
+  "outcome.deadline": "الأجل",
+  "outcome.reminder": "تذكير",
+  "outcome.reminder.none": "بدون",
+  "outcome.reminder.1d": "يوم واحد قبل",
+  "outcome.reminder.3d": "3 أيام قبل",
+  "outcome.reminder.7d": "7 أيام قبل",
+  "outcome.review": "السجلات التي سيتم تحديثها",
+  "outcome.review.hearing": "الجلسة — النتيجة: {result}",
+  "outcome.review.timeline": "التسلسل الزمني — حدث جديد مضاف",
+  "outcome.review.nextHearing": "الجلسة القادمة — {date}",
+  "outcome.review.action": "الإجراء القادم — {action}",
+  "outcome.review.task": "مهمة مُسندة إلى {who}",
+  "outcome.review.none": "—",
+  "outcome.disclaimer":
+    "نموذج أولي ببيانات محلية: لا يُرسَل شيء إلى خادم. أي تعديل لسجل قانوني يتطلب تأكيداً بشرياً.",
+  "outcome.saved": "سُجّلت النتيجة (محلياً).",
+
+  "calendar.title": "التقويم",
+  "calendar.subtitle": "الجلسات والآجال والمواعيد القادمة.",
+  "calendar.view.week": "أسبوع",
+  "calendar.view.list": "قائمة",
+  "calendar.tag.deadline": "أجل",
+  "calendar.tag.action": "إجراء",
+  "calendar.day.mon": "الإثنين",
+  "calendar.day.tue": "الثلاثاء",
+  "calendar.day.wed": "الأربعاء",
+  "calendar.day.thu": "الخميس",
+  "calendar.day.fri": "الجمعة",
+  "calendar.day.sat": "السبت",
+  "calendar.day.sun": "الأحد",
+
+  "tasks.title": "المهام",
+  "tasks.subtitle": "ما يجب إنجازه، من طرفك أو من طرف الفريق.",
+  "tasks.group.late": "متأخرة",
+  "tasks.group.today": "اليوم",
+  "tasks.group.upcoming": "قادمة",
+  "tasks.filter.all": "كل الفريق",
+  "tasks.empty": "لا شيء هنا.",
+
+  "documents.title": "الوثائق",
+  "documents.subtitle": "الوثائق المستلمة أو المنتجة أو قيد الإعداد.",
+  "documents.upload": "رفع وثيقة",
+  "documents.col.name": "الوثيقة",
+  "documents.col.dossier": "الملف",
+  "documents.col.source": "المصدر",
+  "documents.col.status": "النسخة",
+  "documents.col.date": "تاريخ الرفع",
+  "documents.source.cabinet": "المكتب",
+  "documents.source.adverse": "الطرف الخصم",
+  "documents.source.court": "المحكمة",
+  "documents.source.client": "الموكل",
+  "documents.source.internal": "داخلي",
+  "documents.dialog.title": "رفع وثيقة",
+  "documents.dialog.desc": "محاكاة محلية — لا يُرسَل أي ملف فعلياً.",
+  "documents.dialog.dropzone": "اسحب ملفاً أو انقر للتصفح",
+  "documents.dialog.drophint": "PDF، DOCX، JPG — 20 ميغابايت كحد أقصى (تجريبي)",
+  "documents.dialog.dossier": "الملف",
+  "documents.dialog.source": "المصدر / التصنيف",
+  "documents.dialog.name": "الاسم",
+  "documents.dialog.namePlaceholder": "مثال: مذكرة v4.pdf",
+  "documents.dialog.versionNote":
+    "الرفع يُنشئ نسخة جديدة؛ ولا يستبدل أبداً نسخة مُصادَقاً عليها أو مُودَعة.",
+  "documents.toast.uploaded": "رُفعت الوثيقة (تجريبي).",
+
+  "team.title": "الفريق",
+  "team.subtitle": "أعضاء المكتب والوصول إلى الملفات.",
+  "team.col.name": "العضو",
+  "team.col.role": "الدور",
+  "team.col.status": "الحساب",
+  "team.col.access": "الوصول إلى الملفات",
+  "team.col.permissions": "الصلاحيات",
+  "team.col.dossiers": "الملفات",
+  "team.access.all": "كل الملفات",
+  "team.access.assigned": "المُسنَدة فقط",
+  "team.access.selected": "ملفات مختارة",
+  "team.access.allExcept": "الكل عدا المقيّدة",
+  "team.panel.title": "تفاصيل العضو",
+  "team.panel.access": "نمط الوصول إلى الملفات",
+  "team.panel.permissions": "الصلاحيات الوظيفية",
+  "team.perm.finances": "الاطلاع على المالية",
+  "team.perm.team": "إدارة الفريق",
+  "team.perm.settings": "تعديل إعدادات المكتب",
+  "team.perm.delete": "حذف الملفات",
+  "team.panel.note":
+    "الملفات المعلَّمة سرّية أو مقيّدة تُخفى عن الأعضاء غير المخوَّلين. هذه محاكاة بصرية: الإخفاء في الواجهة ليس تخويلاً. سيُطبَّق التحكم الفعلي في الصلاحيات على الخادم.",
+
+  "settings.title": "الإعدادات",
+  "settings.subtitle": "تفضيلات المكتب وحسابك.",
+  "settings.identity": "هوية المكتب",
+  "settings.identity.name": "اسم المكتب",
+  "settings.identity.address": "العنوان",
+  "settings.identity.ice": "ICE",
+  "settings.locale": "اللغة والتوقيت",
+  "settings.locale.lang": "لغة الواجهة",
+  "settings.locale.tz": "المنطقة الزمنية",
+  "settings.notif": "التنبيهات",
+  "settings.notif.email": "تذكير بالجلسات عبر البريد",
+  "settings.notif.deadline": "تنبيه قبل 48 ساعة من الأجل",
+  "settings.notif.assignment": "إشعار عند إسناد ملف إليّ",
+  "settings.save": "حفظ التفضيلات",
+  "settings.saved": "حُفظت التفضيلات (محلياً).",
+
+  "error.notFound.title": "الصفحة غير موجودة",
+  "error.notFound.desc": "هذه الصفحة غير موجودة أو تم نقلها.",
+  "error.notFound.home": "العودة إلى الرئيسية",
+  "error.boundary.title": "تعذّر تحميل هذه الصفحة",
+  "error.boundary.desc": "حدث خطأ. يمكنك إعادة المحاولة أو العودة إلى الرئيسية.",
+  "error.boundary.retry": "إعادة المحاولة",
+  "error.boundary.home": "الرئيسية",
+
+  "common.cancel": "إلغاء",
+  "common.save": "حفظ",
+  "common.next": "التالي",
+  "common.back": "رجوع",
+  "common.confirm": "تأكيد",
+  "common.close": "إغلاق",
+  "common.optional": "اختياري",
+  "common.required": "إلزامي",
   "common.tzNote": "التوقيت المعروض: إفريقيا/الدار البيضاء.",
   "common.date": "28 يوليوز 2026",
+  "common.time": "08:32",
   "common.location": "الدار البيضاء، المغرب",
 };
 
 const dicts: Record<Lang, Dict> = { fr, ar };
 
+/** Replace {token} placeholders with provided values. */
+function interpolate(template: string, params?: TParams): string {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in params ? String(params[key]) : match,
+  );
+}
+
 type Ctx = {
   lang: Lang;
   setLang: (l: Lang) => void;
-  t: (key: string) => string;
+  t: (key: string, params?: TParams) => string;
   dir: "ltr" | "rtl";
 };
 
@@ -256,18 +648,26 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute("dir", dir);
   }, [lang, dir]);
 
-  const setLang = (l: Lang) => {
+  const setLang = useCallback((l: Lang) => {
     setLangState(l);
     try {
       window.localStorage.setItem("lang", l);
     } catch {
-      /* noop */
+      /* localStorage unavailable — language still applies for this session */
     }
-  };
+  }, []);
 
-  const t = (key: string): string => dicts[lang][key] ?? dicts.fr[key] ?? key;
+  const t = useCallback(
+    (key: string, params?: TParams): string => {
+      const template = dicts[lang][key] ?? dicts.fr[key] ?? key;
+      return interpolate(template, params);
+    },
+    [lang],
+  );
 
-  return <I18nContext.Provider value={{ lang, setLang, t, dir }}>{children}</I18nContext.Provider>;
+  const value = useMemo(() => ({ lang, setLang, t, dir }), [lang, setLang, t, dir]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {

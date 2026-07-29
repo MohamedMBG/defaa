@@ -16,6 +16,7 @@ Follow the attached Option 1: deep navy sidebar, warm off-white main surface, mu
 
 SIMPLIFY THE ATTACHED TODAY SCREEN
 Do not reproduce every panel from the reference. The home page should have:
+
 - Compact top bar with global search, language selector, notification button, and profile menu.
 - Clear greeting and one primary button: “+ Nouveau”.
 - Three simple actionable sections only: “Audiences aujourd’hui”, “Échéances urgentes”, and “Prochaines actions”. Use clean grouped rows with dividers, not individual cards.
@@ -24,6 +25,7 @@ Do not reproduce every panel from the reference. The home page should have:
 - Sidebar navigation: Aujourd’hui, Clients, Dossiers, Calendrier, Tâches, Documents, Équipe, Paramètres. Keep Finances visible but marked “Bientôt” or omit it for this MVP.
 
 CORE PAGES AND INTERACTIONS
+
 1. Aujourd’hui: described above. Rows navigate to the relevant dossier or page. Quick task checkboxes work. “Nouveau” opens a small command menu for Nouveau client, Nouveau dossier, Nouvelle audience, Ajouter une tâche, Téléverser un document.
 2. Clients: searchable clean table/list with individual/organisation label, contact, number of dossiers, outstanding balance if relevant, and status. Add-client opens a short accessible dialog/form with name/type/phone/email/language; submitting adds a local temporary row and shows a success toast.
 3. Dossiers: searchable/filterable list with internal reference, title/parties, client, court, stage, responsible person, next hearing/action, and status. Include empty/no-results state.
@@ -35,6 +37,7 @@ CORE PAGES AND INTERACTIONS
 9. Paramètres: minimal preference sections for cabinet identity, language, timezone Africa/Casablanca, and notification defaults.
 
 RESPONSIVE / ACCESSIBILITY
+
 - Desktop sidebar collapses to icons; mobile uses a drawer and a compact bottom or top navigation pattern.
 - Keyboard accessible menus, dialogs, tabs, forms, and focus states.
 - WCAG AA contrast.

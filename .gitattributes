@@ -1,0 +1,12 @@
+# Normalise line endings: repo stores LF, tooling stays deterministic across OSes.
+* text=auto eol=lf
+
+# Binary assets — never normalise.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+bun.lock -diff

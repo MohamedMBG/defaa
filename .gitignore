@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+## AGENTS
+AGENTS.md
+MASTER_IMPLEMENTATION_PLAN.md
