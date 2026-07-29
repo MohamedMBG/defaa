@@ -9,6 +9,18 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- pnpm/Turborepo workspace foundation with `apps/web`, `apps/api`,
+  `apps/worker`, and shared `packages/*`.
+- NestJS API skeleton with liveness, readiness, and version endpoints.
+- Worker health server skeleton.
+- Prisma database package with initial `Cabinet` and `AuditEvent` schema shell.
+- Local Docker Compose dependencies for PostgreSQL, Redis, MinIO, Keycloak,
+  Mailpit, and ClamAV.
+- Runtime environment validation and structured logging/redaction packages.
+- GitHub Actions CI skeleton for format, lint, typecheck, tests, build,
+  migration schema validation, dependency audit, and secret scan.
+- Baseline product, API, architecture, security, testing, and local development
+  documentation.
 - Full Arabic message catalogue at parity with French, plus `{token}`
   interpolation in the `t(key, params)` i18n helper.
 - Global command palette (Cmd/Ctrl+K) searching local clients and dossiers,
@@ -21,6 +33,9 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Changed
 
+- Moved the existing frontend prototype into `apps/web`.
+- Switched repository package management from Bun to pnpm for the production
+  foundation.
 - Routed the remaining hardcoded French UI strings through i18n across Today,
   dossiers, documents, calendar, team, tasks, and clients.
 
@@ -39,4 +54,5 @@ mock data. There is no backend, authentication, database, or real storage.
 - Some team-access radios, permission switches, and settings inputs are
   uncontrolled (no persistence yet).
 - The document upload dialog is a visual demo; no file is selected or stored.
-- No automated test runner is configured yet.
+- Automated coverage is still early and does not yet include tenant isolation,
+  authorization, E2E, or accessibility checks.

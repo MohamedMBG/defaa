@@ -1,0 +1,35 @@
+import { z } from "zod";
+
+export const dossierStatusSchema = z.enum(["DRAFT", "ACTIVE", "STAYED", "CLOSED", "ARCHIVED"]);
+export const hearingStatusSchema = z.enum(["SCHEDULED", "COMPLETED", "POSTPONED", "CANCELLED"]);
+export const deadlineStatusSchema = z.enum([
+  "DRAFT",
+  "PENDING_VERIFICATION",
+  "ACTIVE",
+  "COMPLETED",
+  "RESCHEDULED",
+  "CANCELLED",
+]);
+
+export const problemDetailsSchema = z.object({
+  type: z.string().url(),
+  title: z.string(),
+  status: z.number().int(),
+  code: z.string(),
+  detail: z.string(),
+  requestId: z.string(),
+  errors: z
+    .array(
+      z.object({
+        field: z.string(),
+        code: z.string(),
+        messageKey: z.string(),
+      }),
+    )
+    .optional(),
+});
+
+export type DossierStatus = z.infer<typeof dossierStatusSchema>;
+export type HearingStatus = z.infer<typeof hearingStatusSchema>;
+export type DeadlineStatus = z.infer<typeof deadlineStatusSchema>;
+export type ProblemDetails = z.infer<typeof problemDetailsSchema>;

@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CabinetStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model Cabinet {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String
+  timezone  String        @default("Africa/Casablanca")
+  locale    String        @default("fr")
+  status    CabinetStatus @default(ACTIVE)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  audit     AuditEvent[]
+
+  @@map("cabinets")
+}
+
+model AuditEvent {
+  id          String        @id @default(uuid()) @db.Uuid
+  cabinetId   String?       @map("cabinet_id") @db.Uuid
+  actorUserId String?       @map("actor_user_id") @db.Uuid
+  action      String
+  severity    AuditSeverity @default(INFO)
+  requestId   String?       @map("request_id")
+  metadata    Json?
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  cabinet     Cabinet?      @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+
+  @@index([cabinetId, createdAt])
+  @@map("audit_events")
+}

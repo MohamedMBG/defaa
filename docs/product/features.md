@@ -1,73 +1,92 @@
-# Feature catalogue (prototype)
+# Feature Catalogue
 
-Status of each screen **as implemented** in the frontend prototype. All data
-is fictional local mock data; "works" means the interaction works client-side
-only, with no persistence or backend.
+Status of each screen as implemented in the frontend prototype. All data is
+fictional local mock data; "works" means the interaction works client-side only,
+with no persistence or backend enforcement.
 
-| Status | Meaning                           |
-| ------ | --------------------------------- |
-| ✅     | Implemented and interactive       |
-| 🎭     | Visual/demo only — no real effect |
+| Status      | Meaning                          |
+| ----------- | -------------------------------- |
+| Implemented | Implemented and interactive      |
+| Demo        | Visual/demo only, no real effect |
 
 ## Shell
 
-- ✅ Responsive sidebar + top bar (`app-layout.tsx`); collapses to a drawer on
-  mobile, direction-aware for RTL.
-- ✅ Global search palette over clients + dossiers, Cmd/Ctrl+K
-  (`global-search.tsx`).
-- ✅ "+ Nouveau" quick-action palette (`new-menu.tsx`).
-- ✅ FR / العربية language control with full RTL switch.
-- 🎭 Notification bell (shows a toast; no notification system).
+- Implemented: responsive sidebar and top bar in `apps/web/src/components/app-layout.tsx`.
+- Implemented: global search palette over local clients and dossiers.
+- Implemented: "+ Nouveau" quick-action palette.
+- Implemented: French/Arabic language control with RTL switch.
+- Demo: notification bell shows a toast only.
 
-## Aujourd'hui (Today) — `index.tsx`
+## Aujourd'hui
 
-- ✅ Greeting + primary action.
-- ✅ Three actionable sections: hearings today, urgent deadlines, next actions;
-  rows navigate to the relevant record.
+Route: `apps/web/src/routes/index.tsx`
 
-## Clients — `clients.tsx`
+- Implemented: greeting and primary action.
+- Implemented: actionable sections for today's hearings, urgent deadlines, and
+  next actions.
 
-- ✅ Searchable table (individual/organisation, contact, dossier count,
-  balance, status).
-- ✅ Add-client dialog adds a temporary local row + success toast.
-- ✅ Empty / no-results state.
+## Clients
 
-## Dossiers — `dossiers.tsx` and workspace `dossiers.$id.tsx`
+Route: `apps/web/src/routes/clients.tsx`
 
-- ✅ Searchable list with reference, parties, court, stage, status.
-- ✅ One-minute workspace header (references, court, responsible, stage,
-  confidentiality badge, next hearing, next action).
-- ✅ Tabs: Overview, Timeline, Documents, Hearings, Tasks, Parties.
-- ✅ Guided post-hearing outcome dialog updating local timeline + next action.
+- Implemented: searchable table with client type, contact, dossier count,
+  balance, and status.
+- Implemented: add-client dialog adds a temporary local row and success toast.
+- Implemented: empty/no-results state.
 
-## Calendrier — `calendrier.tsx`
+## Dossiers
 
-- ✅ Week / list toggle over fictional events.
-- 🎭 Two demo week cells contain fixed French body text (tags are localised).
+Routes:
 
-## Tâches — `taches.tsx`
+- `apps/web/src/routes/dossiers.tsx`
+- `apps/web/src/routes/dossiers.$id.tsx`
 
-- ✅ Grouped En retard / Aujourd'hui / À venir, filter by assignee, checkbox
-  completion (local).
+Implemented:
 
-## Documents — `documents.tsx`
+- Searchable dossier list.
+- One-minute workspace header.
+- Tabs for overview, timeline, documents, hearings, tasks, and parties.
+- Guided post-hearing outcome dialog updating local timeline and next action.
 
-- ✅ Table with dossier, name, source classification, status/version, date.
-- 🎭 Upload dialog: no real file input or storage; submit only toasts.
+## Calendrier
 
-## Équipe — `equipe.tsx`
+Route: `apps/web/src/routes/calendrier.tsx`
 
-- ✅ Member table (role, status, access summary, dossier count) + detail panel.
-- 🎭 Access radios and permission switches are uncontrolled — no persistence,
-  and they enforce nothing. Restricted-dossier access is a UI concept only.
+- Implemented: week/list toggle over fictional events.
+- Demo: two week cells still use fixed body copy.
 
-## Paramètres — `parametres.tsx`
+## Taches
 
-- 🎭 Preference sections (cabinet identity, language, timezone, notifications)
-  are largely uncontrolled placeholders.
+Route: `apps/web/src/routes/taches.tsx`
 
-## Not built (deferred to production architecture)
+- Implemented: grouped overdue/today/upcoming tasks.
+- Implemented: assignee filter and local checkbox completion.
+
+## Documents
+
+Route: `apps/web/src/routes/documents.tsx`
+
+- Implemented: table with dossier, document name, source classification,
+  version, and upload date.
+- Demo: upload dialog does not select or store a real file.
+
+## Equipe
+
+Route: `apps/web/src/routes/equipe.tsx`
+
+- Implemented: member table and detail panel.
+- Demo: access radios and permission switches are local UI only and enforce
+  nothing.
+
+## Parametres
+
+Route: `apps/web/src/routes/parametres.tsx`
+
+- Demo: cabinet identity, language, timezone, and notification preference
+  controls are placeholders.
+
+## Not Built
 
 Authentication, real authorization/tenancy, persistence, file storage,
-finances, reporting, notifications delivery, and all AI features. See
-`MASTER_IMPLEMENTATION_PLAN.md`.
+finances, reporting, notification delivery, and AI features are deferred to the
+production milestones in `MASTER_IMPLEMENTATION_PLAN.md`.

@@ -9,4 +9,3 @@
 *.ico binary
 *.woff binary
 *.woff2 binary
-bun.lock -diff
