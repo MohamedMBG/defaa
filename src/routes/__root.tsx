@@ -80,10 +80,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Cabinet Al Fajr — Gestion du cabinet d’avocats" },
-      { name: "description", content: "Logiciel de gestion pour cabinets d’avocats au Maroc : clients, dossiers, audiences, échéances et documents en un seul endroit calme et clair." },
+      {
+        name: "description",
+        content:
+          "Logiciel de gestion pour cabinets d’avocats au Maroc : clients, dossiers, audiences, échéances et documents en un seul endroit calme et clair.",
+      },
       { name: "author", content: "Cabinet Al Fajr" },
       { property: "og:title", content: "Cabinet Al Fajr — Gestion du cabinet d’avocats" },
-      { property: "og:description", content: "Ouvrez le système et sachez ce qui requiert votre attention. Ouvrez un dossier et comprenez-le en une minute." },
+      {
+        property: "og:description",
+        content:
+          "Ouvrez le système et sachez ce qui requiert votre attention. Ouvrez un dossier et comprenez-le en une minute.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

@@ -20,15 +20,28 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useI18n } from "@/lib/i18n";
 import { NewMenu } from "./new-menu";
+import { GlobalSearch, useCommandK } from "./global-search";
 import { Menu } from "lucide-react";
+import { toast } from "sonner";
 
-type NavItem = { to: string; icon: React.ComponentType<{ className?: string }>; labelKey: string; soon?: boolean };
+type NavItem = {
+  to: string;
+  icon: React.ComponentType<{ className?: string }>;
+  labelKey: string;
+  soon?: boolean;
+};
 
 const NAV: NavItem[] = [
   { to: "/", icon: Home, labelKey: "nav.today" },
@@ -51,7 +64,9 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
       </div>
       {!collapsed && (
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-navy-foreground">{t("app.brand")}</div>
+          <div className="truncate text-sm font-semibold text-navy-foreground">
+            {t("app.brand")}
+          </div>
           <div className="truncate text-xs text-navy-muted">{t("app.brand.sub")}</div>
         </div>
       )}
@@ -67,7 +82,7 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
     to === "/" ? router === "/" : router === to || router.startsWith(to + "/");
 
   return (
-    <nav className="flex-1 space-y-0.5 px-2">
+    <nav className="flex-1 space-y-0.5 px-2" aria-label={t("nav.primary")}>
       {NAV.map(({ to, icon: Icon, labelKey, soon }) => {
         const active = isActive(to);
         const inner = (
@@ -107,7 +122,13 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
           );
         }
         return (
-          <Link key={to} to={to} className={cls} onClick={onNavigate} title={collapsed ? t(labelKey) : undefined}>
+          <Link
+            key={to}
+            to={to}
+            className={cls}
+            onClick={onNavigate}
+            title={collapsed ? t(labelKey) : undefined}
+          >
             {inner}
           </Link>
         );
@@ -125,7 +146,7 @@ function SidebarFooter({ collapsed }: { collapsed: boolean }) {
         <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <div>
           <div className="text-navy-foreground/90">{t("common.date")}</div>
-          <div>08:32</div>
+          <div>{t("common.time")}</div>
         </div>
       </div>
       <div className="mt-3 flex items-start gap-2">
@@ -139,6 +160,8 @@ function SidebarFooter({ collapsed }: { collapsed: boolean }) {
 function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { t, lang, setLang } = useI18n();
   const [newOpen, setNewOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  useCommandK(setSearchOpen);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur md:px-6">
@@ -147,29 +170,41 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         size="icon"
         className="md:hidden"
         onClick={onOpenMobileNav}
-        aria-label="Menu"
+        aria-label={t("nav.menu")}
       >
         <Menu className="h-5 w-5" />
       </Button>
 
       <div className="relative flex-1 max-w-2xl">
-        <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto h-4 w-4 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder={t("top.search")}
-          className="h-10 rounded-md border-border bg-surface ps-10 pe-14 text-sm shadow-none focus-visible:ring-1 focus-visible:ring-gold/70"
-        />
-        <kbd className="pointer-events-none absolute inset-y-0 end-3 my-auto hidden h-6 items-center rounded border border-border bg-background px-1.5 text-[11px] font-medium text-muted-foreground md:inline-flex">
-          ⌘ K
-        </kbd>
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          aria-label={t("top.searchLabel")}
+          aria-keyshortcuts="Control+K Meta+K"
+          className="flex h-10 w-full items-center rounded-md border border-border bg-surface ps-10 pe-14 text-start text-sm text-muted-foreground shadow-none transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70"
+        >
+          <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto h-4 w-4 text-muted-foreground" />
+          <span className="truncate">{t("top.search")}</span>
+          <kbd className="pointer-events-none absolute inset-y-0 end-3 my-auto hidden h-6 items-center rounded border border-border bg-background px-1.5 text-[11px] font-medium text-muted-foreground md:inline-flex">
+            ⌘ K
+          </kbd>
+        </button>
       </div>
 
-      <div className="hidden items-center gap-1 rounded-md border border-border bg-surface p-0.5 text-sm md:flex" role="group" aria-label="Language">
+      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
+
+      <div
+        className="hidden items-center gap-1 rounded-md border border-border bg-surface p-0.5 text-sm md:flex"
+        role="group"
+        aria-label={t("top.language")}
+      >
         <button
           onClick={() => setLang("fr")}
           className={
             "rounded px-2.5 py-1 text-xs font-medium transition-colors " +
-            (lang === "fr" ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
+            (lang === "fr"
+              ? "bg-background text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground")
           }
           aria-pressed={lang === "fr"}
         >
@@ -179,7 +214,9 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           onClick={() => setLang("ar")}
           className={
             "rounded px-2.5 py-1 text-xs font-medium transition-colors " +
-            (lang === "ar" ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
+            (lang === "ar"
+              ? "bg-background text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground")
           }
           aria-pressed={lang === "ar"}
         >
@@ -187,7 +224,12 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         </button>
       </div>
 
-      <Button variant="ghost" size="icon" aria-label={t("top.notifications")}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t("top.notifications")}
+        onClick={() => toast(t("top.notificationsSoon"))}
+      >
         <Bell className="h-5 w-5" />
       </Button>
 
@@ -200,12 +242,17 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="flex items-center gap-2 rounded-md p-1 pe-2 hover:bg-accent">
+          <button
+            className="flex items-center gap-2 rounded-md p-1 pe-2 hover:bg-accent"
+            aria-label={t("top.profileMenu")}
+          >
             <Avatar className="h-8 w-8">
-              <AvatarFallback className="bg-gold/20 text-xs font-semibold text-gold-foreground">MA</AvatarFallback>
+              <AvatarFallback className="bg-gold/20 text-xs font-semibold text-gold-foreground">
+                MA
+              </AvatarFallback>
             </Avatar>
             <span className="hidden text-sm font-medium md:inline">Maître Amine</span>
-            <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:inline" />
+            <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:inline rtl-flip" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
@@ -214,7 +261,7 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           <DropdownMenuItem asChild>
             <Link to="/parametres">{t("nav.settings")}</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem disabled>Se déconnecter</DropdownMenuItem>
+          <DropdownMenuItem disabled>{t("top.logout")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -226,12 +273,15 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 export function AppLayout({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
 
   const sidebarInner = (mobile: boolean) => (
     <div className="flex h-full flex-col bg-navy text-navy-foreground">
       <BrandMark collapsed={!mobile && collapsed} />
-      <SidebarNav collapsed={!mobile && collapsed} onNavigate={mobile ? () => setMobileOpen(false) : undefined} />
+      <SidebarNav
+        collapsed={!mobile && collapsed}
+        onNavigate={mobile ? () => setMobileOpen(false) : undefined}
+      />
       <SidebarFooter collapsed={!mobile && collapsed} />
       {!mobile && (
         <button
@@ -239,7 +289,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
           className="flex items-center gap-3 border-t border-navy-foreground/10 px-4 py-3 text-xs text-navy-muted hover:bg-navy-foreground/5 hover:text-navy-foreground"
           aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         >
-          {collapsed ? <ChevronsRight className="h-4 w-4 rtl-flip" /> : <ChevronsLeft className="h-4 w-4 rtl-flip" />}
+          {collapsed ? (
+            <ChevronsRight className="h-4 w-4 rtl-flip" />
+          ) : (
+            <ChevronsLeft className="h-4 w-4 rtl-flip" />
+          )}
           {!collapsed && <span>{t("nav.collapse")}</span>}
         </button>
       )}
@@ -263,7 +317,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <SheetTrigger asChild>
           <span className="sr-only">open</span>
         </SheetTrigger>
-        <SheetContent side="left" className="w-72 border-0 bg-navy p-0 text-navy-foreground">
+        <SheetContent
+          side={dir === "rtl" ? "right" : "left"}
+          className="w-72 border-0 bg-navy p-0 text-navy-foreground"
+        >
           {sidebarInner(true)}
         </SheetContent>
       </Sheet>
@@ -272,7 +329,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <TopBar onOpenMobileNav={() => setMobileOpen(true)} />
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
         <footer className="border-t border-border px-4 py-3 text-end text-xs text-muted-foreground md:px-8">
-          <span className="inline-flex items-center gap-1.5"><Clock className="h-3 w-3" /> {t("common.tzNote")}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="h-3 w-3" /> {t("common.tzNote")}
+          </span>
         </footer>
       </div>
     </div>

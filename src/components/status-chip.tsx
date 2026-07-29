@@ -19,7 +19,8 @@ const chip = cva(
   },
 );
 
-export interface StatusChipProps extends React.HTMLAttributes<HTMLSpanElement>, VariantProps<typeof chip> {
+export interface StatusChipProps
+  extends React.HTMLAttributes<HTMLSpanElement>, VariantProps<typeof chip> {
   icon?: React.ReactNode;
 }
 
