@@ -18,7 +18,7 @@ type Dict = Record<string, string>;
 // ---------------------------------------------------------------------------
 // French — the source-of-truth catalogue. Every user-facing string lives here.
 // ---------------------------------------------------------------------------
-const fr: Dict = {
+export const fr: Dict = {
   "app.brand": "Cabinet Al Fajr",
   "app.brand.sub": "Avocats",
 
@@ -317,7 +317,7 @@ const fr: Dict = {
 // ---------------------------------------------------------------------------
 // Arabic — full parity with the French catalogue (RTL first-class language).
 // ---------------------------------------------------------------------------
-const ar: Dict = {
+export const ar: Dict = {
   "app.brand": "مكتب الفجر",
   "app.brand.sub": "محامون",
 
@@ -616,7 +616,7 @@ const ar: Dict = {
 const dicts: Record<Lang, Dict> = { fr, ar };
 
 /** Replace {token} placeholders with provided values. */
-function interpolate(template: string, params?: TParams): string {
+export function interpolate(template: string, params?: TParams): string {
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (match, key: string) =>
     key in params ? String(params[key]) : match,
