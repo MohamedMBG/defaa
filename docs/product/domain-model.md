@@ -31,6 +31,22 @@ dossier, not directly to the client.
 
 - `Cabinet`: tenant identity, locale, timezone, and status.
 - `AuditEvent`: append-only security/administrative evidence shell.
+- `User`: global OIDC identity only — never tenant-scoped, so one person can
+  belong to several cabinets. No `cabinet_id`.
+- `Membership`: a user's link to one cabinet — status, role preset, dossier
+  access mode, language, and an `access_version` that bumps to invalidate
+  permission caches. Unique per `(cabinet_id, user_id)`.
+- `PermissionGrant`: one explicit functional-permission grant on a membership
+  (presence == granted). Seeded from a role preset, then edited.
+- `DossierAccessRule`: per-membership `ALLOW`/`DENY` for one dossier, with
+  optional validity window and reason. Explicit `DENY` always wins.
+
+`Role` as a reusable cabinet-level custom role is not yet a table — memberships
+carry a `role_preset` seed plus per-membership grants. `DossierAccessRule.dossier_id`
+has no foreign key until the `Dossier` model lands in Milestone 3.
+
+Authorization reads these records through the pure evaluation core in
+`@dossier-calm/contracts` (see `docs/security/permissions.md`).
 
 The rest of the domain records remain planned and must be implemented in
 milestone order. Do not collapse clients and dossiers while building them.
