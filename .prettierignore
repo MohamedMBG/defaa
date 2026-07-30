@@ -1,8 +1,7 @@
 node_modules
 dist
 .output
+.turbo
 .vinxi
-pnpm-lock.yaml
 package-lock.json
-bun.lock
-routeTree.gen.ts
+apps/web/src/routeTree.gen.ts
