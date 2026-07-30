@@ -356,6 +356,9 @@ importers:
 
   packages/observability:
     devDependencies:
+      "@types/node":
+        specifier: ^22.16.5
+        version: 22.20.1
       typescript:
         specifier: 5.8.3
         version: 5.8.3
