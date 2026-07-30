@@ -19,15 +19,50 @@ enum AuditSeverity {
   CRITICAL
 }
 
+// Mirrors the string unions in @dossier-calm/contracts (permissions.ts).
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum RolePreset {
+  OWNER
+  ADMINISTRATOR
+  LAWYER
+  ASSOCIATE_LAWYER
+  LEGAL_ASSISTANT
+  SECRETARY
+  TRAINEE
+  FINANCE_EMPLOYEE
+  READ_ONLY_AUDITOR
+  CUSTOM
+}
+
+enum DossierAccessMode {
+  ALL_NON_RESTRICTED
+  ASSIGNED_ONLY
+  SELECTED_ONLY
+  ALL_EXCEPT_DENIED
+  NONE
+}
+
+enum DossierAccessEffect {
+  ALLOW
+  DENY
+}
+
 model Cabinet {
-  id        String        @id @default(uuid()) @db.Uuid
-  name      String
-  timezone  String        @default("Africa/Casablanca")
-  locale    String        @default("fr")
-  status    CabinetStatus @default(ACTIVE)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  audit     AuditEvent[]
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  timezone    String        @default("Africa/Casablanca")
+  locale      String        @default("fr")
+  status      CabinetStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  audit       AuditEvent[]
+  memberships Membership[]
 
   @@map("cabinets")
 }
@@ -45,4 +80,96 @@ model AuditEvent {
 
   @@index([cabinetId, createdAt])
   @@map("audit_events")
+}
+
+/// Global identity only (OIDC subject). Never tenant-scoped: one human can hold
+/// memberships in multiple cabinets. No cabinet_id here by design.
+model User {
+  id          String       @id @default(uuid()) @db.Uuid
+  oidcSubject String       @unique @map("oidc_subject")
+  email       String       @unique
+  displayName String       @map("display_name")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships Membership[]
+
+  @@map("users")
+}
+
+/// A user's relationship to one cabinet: status, role preset, dossier access
+/// mode, and the explicit functional-permission grants that authorization reads.
+/// `accessVersion` bumps on any grant/access change so permission caches keyed by
+/// it invalidate synchronously.
+model Membership {
+  id           String              @id @default(uuid()) @db.Uuid
+  cabinetId    String              @map("cabinet_id") @db.Uuid
+  userId       String              @map("user_id") @db.Uuid
+  status       MembershipStatus    @default(INVITED)
+  rolePreset   RolePreset          @default(CUSTOM) @map("role_preset")
+  accessMode   DossierAccessMode   @default(ASSIGNED_ONLY) @map("access_mode")
+  language     String              @default("fr")
+  accessVersion Int                @default(1) @map("access_version")
+  invitedAt    DateTime            @default(now()) @map("invited_at") @db.Timestamptz(6)
+  activatedAt  DateTime?           @map("activated_at") @db.Timestamptz(6)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?             @map("created_by") @db.Uuid
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy    String?             @map("updated_by") @db.Uuid
+  version      Int                 @default(1)
+  deletedAt    DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  deletedBy    String?             @map("deleted_by") @db.Uuid
+  cabinet      Cabinet             @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  permissions  PermissionGrant[]
+  accessRules  DossierAccessRule[]
+
+  @@unique([cabinetId, userId])
+  @@index([cabinetId, status])
+  @@map("memberships")
+}
+
+/// One explicit functional-permission grant on a membership. Presence == granted.
+/// Grant/revoke is auditable and bumps the membership's accessVersion. `permission`
+/// holds a value from FUNCTIONAL_PERMISSIONS (contracts); kept as text so the
+/// vocabulary can grow without a migration.
+///
+/// ponytail: no separate Role table yet — memberships carry a role_preset seed
+/// plus these per-membership grants. Add cabinet-level custom Role rows when the
+/// team UI needs reusable named roles.
+model PermissionGrant {
+  id           String     @id @default(uuid()) @db.Uuid
+  cabinetId    String     @map("cabinet_id") @db.Uuid
+  membershipId String     @map("membership_id") @db.Uuid
+  permission   String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?    @map("created_by") @db.Uuid
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, permission])
+  @@index([cabinetId, membershipId])
+  @@map("permission_grants")
+}
+
+/// Per-membership allow/deny for a single dossier. Explicit DENY always overrides
+/// (enforced by the contracts evaluation core). `validUntil` supports expiring
+/// access; `reason` is required product-side for auditability.
+///
+/// ponytail: `dossierId` has no FK yet — the Dossier model lands in Milestone 3.
+/// Add the relation + onDelete when that table exists.
+model DossierAccessRule {
+  id           String              @id @default(uuid()) @db.Uuid
+  cabinetId    String              @map("cabinet_id") @db.Uuid
+  membershipId String              @map("membership_id") @db.Uuid
+  dossierId    String              @map("dossier_id") @db.Uuid
+  effect       DossierAccessEffect
+  reason       String?
+  validFrom    DateTime?           @map("valid_from") @db.Timestamptz(6)
+  validUntil   DateTime?           @map("valid_until") @db.Timestamptz(6)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?             @map("created_by") @db.Uuid
+  membership   Membership          @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, dossierId])
+  @@index([cabinetId, dossierId])
+  @@map("dossier_access_rules")
 }

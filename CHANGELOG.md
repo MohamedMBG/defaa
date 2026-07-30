@@ -9,6 +9,9 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Identity and tenancy schema: `User` (global OIDC identity), `Membership`,
+  `PermissionGrant`, and `DossierAccessRule` Prisma models with the first real
+  migration (`20260730000000_init`) and an offline schema/migration parity test.
 - Pure authorization core in `@dossier-calm/contracts`: functional permission
   vocabulary, role-preset default grants, dossier access modes, and
   `hasPermission` / `canAccessDossier` / `canPerformOnDossier` evaluation with
