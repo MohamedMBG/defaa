@@ -9,6 +9,11 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Pure authorization core in `@dossier-calm/contracts`: functional permission
+  vocabulary, role-preset default grants, dossier access modes, and
+  `hasPermission` / `canAccessDossier` / `canPerformOnDossier` evaluation with
+  auditable deny reasons (explicit-deny precedence, restricted-dossier allow
+  requirement, owner emergency access).
 - pnpm/Turborepo workspace foundation with `apps/web`, `apps/api`,
   `apps/worker`, and shared `packages/*`.
 - NestJS API skeleton with liveness, readiness, and version endpoints.
