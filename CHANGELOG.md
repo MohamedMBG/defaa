@@ -17,6 +17,10 @@ mock data. There is no backend, authentication, database, or real storage.
   `hasPermission` / `canAccessDossier` / `canPerformOnDossier` evaluation with
   auditable deny reasons (explicit-deny precedence, restricted-dossier allow
   requirement, owner emergency access).
+- Team membership administration policy in `@dossier-calm/contracts`: strict
+  update schema, mass-assignment rejection, self-modification denial, required
+  `team.manage_roles` / `team.manage_access` gates, owner-preset protection, and
+  unheld-permission grant checks.
 - pnpm/Turborepo workspace foundation with `apps/web`, `apps/api`,
   `apps/worker`, and shared `packages/*`.
 - NestJS API skeleton with liveness, readiness, and version endpoints.

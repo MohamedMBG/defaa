@@ -45,8 +45,9 @@ dossier, not directly to the client.
 carry a `role_preset` seed plus per-membership grants. `DossierAccessRule.dossier_id`
 has no foreign key until the `Dossier` model lands in Milestone 3.
 
-Authorization reads these records through the pure evaluation core in
-`@dossier-calm/contracts` (see `docs/security/permissions.md`).
+Authorization reads these records through pure policy functions in
+`@dossier-calm/contracts` (see `docs/security/permissions.md`): dossier access
+evaluation and team membership administration decisions.
 
 The rest of the domain records remain planned and must be implemented in
 milestone order. Do not collapse clients and dossiers while building them.
