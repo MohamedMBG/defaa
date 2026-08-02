@@ -10,10 +10,12 @@ Authorization is enforced on the server in this order:
 6. Field/action permission.
 
 Steps 2–4 are implemented as pure, testable evaluation in
-`@dossier-calm/contracts` (`packages/contracts/src/permissions.ts`). Steps 1,
-5, and 6 arrive with later Milestone 1 slices (sessions, documents). No
-prototype UI control is a security boundary; the API calls these same functions
-server-side on every request.
+`@dossier-calm/contracts` (`packages/contracts/src/permissions.ts`). Team
+membership administration policy is implemented in
+`packages/contracts/src/team-policy.ts`. Steps 1, 5, and 6 arrive with later
+Milestone 1/document slices (sessions, documents). No prototype UI control is a
+security boundary; the API must call these same functions server-side on every
+request.
 
 ## Evaluation core (implemented)
 
@@ -43,3 +45,34 @@ the exact deny path and a denial can map to a non-disclosing response.
 
 Behaviour is pinned by `packages/contracts/src/permissions.test.ts` (deny
 precedence, restricted access, every access mode, and the full pipeline).
+
+## Team membership administration (implemented)
+
+`membershipAdminUpdateSchema` is the only accepted input shape for
+security-sensitive membership administration. It is strict and permits only:
+
+- `rolePreset`;
+- `permissions`;
+- `accessMode`;
+- `status` (`ACTIVE`, `SUSPENDED`, or `DEACTIVATED`);
+- `language` (`fr` or `ar`).
+
+Client-supplied `userId`, `cabinetId`, `accessVersion`, audit fields, and other
+unknown fields are rejected to prevent mass assignment.
+
+`canAdministerMembershipUpdate(actor, target, update)` enforces these rules:
+
+- inactive actors cannot administer memberships;
+- deactivated target memberships cannot be modified through the normal update
+  path;
+- an actor cannot modify their own security-sensitive membership fields;
+- role or permission changes require `team.manage_roles`;
+- access mode, status, or language changes require `team.manage_access`;
+- assigning the `OWNER` preset requires `cabinet.manage`;
+- granting permissions the actor does not already hold requires
+  `cabinet.manage`.
+
+The policy returns machine-readable deny reasons for audit and non-disclosing
+HTTP mapping. Behaviour is pinned by
+`packages/contracts/src/team-policy.test.ts`, including self-escalation and
+mass-assignment cases.

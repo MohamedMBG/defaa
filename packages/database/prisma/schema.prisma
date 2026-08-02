@@ -133,7 +133,7 @@ model Membership {
 /// holds a value from FUNCTIONAL_PERMISSIONS (contracts); kept as text so the
 /// vocabulary can grow without a migration.
 ///
-/// ponytail: no separate Role table yet — memberships carry a role_preset seed
+/// Note: no separate Role table yet. Memberships carry a role_preset seed
 /// plus these per-membership grants. Add cabinet-level custom Role rows when the
 /// team UI needs reusable named roles.
 model PermissionGrant {
@@ -154,7 +154,7 @@ model PermissionGrant {
 /// (enforced by the contracts evaluation core). `validUntil` supports expiring
 /// access; `reason` is required product-side for auditability.
 ///
-/// ponytail: `dossierId` has no FK yet — the Dossier model lands in Milestone 3.
+/// Note: `dossierId` has no FK yet. The Dossier model lands in Milestone 3.
 /// Add the relation + onDelete when that table exists.
 model DossierAccessRule {
   id           String              @id @default(uuid()) @db.Uuid

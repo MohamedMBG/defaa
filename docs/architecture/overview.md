@@ -27,8 +27,9 @@ The web app remains a frontend-validation prototype and still uses fictional
 local data under `apps/web/src/lib/mock-data.ts`. It does not enforce real
 authorization or persistence.
 
-The API, worker, database, and infrastructure packages are the beginning of
-Milestone 0. They are buildable scaffolds, not complete product modules.
+The API, worker, database, and infrastructure packages are the beginning of the
+production foundation. They are buildable scaffolds, not complete product
+modules.
 
 ## Local Dependencies
 
@@ -68,9 +69,10 @@ implementation.
 ## Database
 
 `packages/database/prisma/schema.prisma` establishes the first PostgreSQL
-schema shell with `Cabinet` and `AuditEvent`. This is intentionally small; it
-supports Milestone 0 validation without prematurely implementing later domain
-features.
+schema shell with `Cabinet`, `AuditEvent`, `User`, `Membership`,
+`PermissionGrant`, and `DossierAccessRule`. This supports the Milestone 1
+identity and authorization foundation without adding client or dossier records
+before their milestone.
 
 ## Cross-Cutting Concerns
 
@@ -81,5 +83,7 @@ features.
   and confidential notes.
 - **Localisation:** shared defaults are in `@dossier-calm/i18n`; the prototype
   still keeps its screen-level message catalogue in `apps/web/src/lib/i18n.tsx`.
-- **Security:** UI hiding is not authorization. Real authorization begins in
-  Milestone 1.
+- **Security:** UI hiding is not authorization. The first pure authorization
+  rules live in `@dossier-calm/contracts`: permission/dossier access evaluation
+  and team membership administration policy. API session and guard wiring is
+  still pending in Milestone 1.

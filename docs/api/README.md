@@ -21,3 +21,12 @@ status payloads only.
 No authenticated product endpoint exists yet. Milestone 1 must add server-side
 authentication, tenant context, RBAC, dossier access checks, and denial tests
 before any real data endpoint is exposed.
+
+Future team-membership endpoints must:
+
+- parse update bodies with `membershipAdminUpdateSchema`;
+- reject unknown fields rather than mass-assigning ORM records;
+- call `canAdministerMembershipUpdate` before changing role presets,
+  permission grants, access modes, membership status, or membership language;
+- map denials to the standard non-disclosing problem-details error shape;
+- audit every allowed and denied security-sensitive change.
