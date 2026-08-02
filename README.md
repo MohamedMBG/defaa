@@ -17,9 +17,10 @@ This is not a production-ready legal system yet.
   local data.
 - `apps/api` is a NestJS API skeleton with health/readiness/version endpoints.
 - `apps/worker` is a background worker skeleton with health endpoints.
-- `packages/database` contains the initial Prisma schema shell.
-- Real authentication, tenant isolation, authorization, persistence, document
-  storage, notifications, and legal workflows are not implemented yet.
+- `packages/database` contains the initial identity and tenancy Prisma schema.
+- `packages/config` validates OIDC/session settings, but real login, callback,
+  logout, session revocation, tenant-scoped persistence, document storage,
+  notifications, and legal workflows are not implemented yet.
 
 ## Requirements
 

@@ -17,6 +17,12 @@ Milestone 1/document slices (sessions, documents). No prototype UI control is a
 security boundary; the API must call these same functions server-side on every
 request.
 
+OIDC/session runtime configuration is implemented in `@dossier-calm/config`,
+but sessions remain disabled by default until login/callback/logout endpoints
+are implemented. When `AUTH_SESSIONS_ENABLED=true`, startup validation requires
+OIDC issuer/client settings and a session secret, and production requires HTTPS
+issuer/app URLs plus secure cookies.
+
 ## Evaluation core (implemented)
 
 - `FUNCTIONAL_PERMISSIONS` — the functional permission vocabulary (Plan §8).

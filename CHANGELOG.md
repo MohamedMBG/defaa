@@ -21,6 +21,9 @@ mock data. There is no backend, authentication, database, or real storage.
   update schema, mass-assignment rejection, self-modification denial, required
   `team.manage_roles` / `team.manage_access` gates, owner-preset protection, and
   unheld-permission grant checks.
+- OIDC/session runtime configuration guard in `@dossier-calm/config`, including
+  disabled-by-default local sessions, required issuer/client/session settings
+  when enabled, and production HTTPS/secure-cookie validation.
 - pnpm/Turborepo workspace foundation with `apps/web`, `apps/api`,
   `apps/worker`, and shared `packages/*`.
 - NestJS API skeleton with liveness, readiness, and version endpoints.
