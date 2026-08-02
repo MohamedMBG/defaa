@@ -23,6 +23,12 @@ are implemented. When `AUTH_SESSIONS_ENABLED=true`, startup validation requires
 OIDC issuer/client settings and a session secret, and production requires HTTPS
 issuer/app URLs plus secure cookies.
 
+API authorization-denial helpers are implemented in `apps/api/src/authorization.ts`.
+They use the shared permission engine and map dossier-access denials to a
+non-disclosing `404 RESOURCE_NOT_FOUND` problem-details response. Functional
+denials remain `403 AUTHORIZATION_DENIED`, and missing authentication is
+`401 AUTHENTICATION_REQUIRED`.
+
 ## Evaluation core (implemented)
 
 - `FUNCTIONAL_PERMISSIONS` — the functional permission vocabulary (Plan §8).

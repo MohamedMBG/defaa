@@ -21,6 +21,10 @@ mock data. There is no backend, authentication, database, or real storage.
   update schema, mass-assignment rejection, self-modification denial, required
   `team.manage_roles` / `team.manage_access` gates, owner-preset protection, and
   unheld-permission grant checks.
+- API authorization-denial helpers that map missing authentication,
+  functional-permission denials, and dossier-access denials to standard
+  problem-details responses, including non-disclosing `404` responses for
+  inaccessible dossiers.
 - OIDC/session runtime configuration guard in `@dossier-calm/config`, including
   disabled-by-default local sessions, required issuer/client/session settings
   when enabled, and production HTTPS/secure-cookie validation.

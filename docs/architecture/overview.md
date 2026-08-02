@@ -87,5 +87,7 @@ before their milestone.
   still keeps its screen-level message catalogue in `apps/web/src/lib/i18n.tsx`.
 - **Security:** UI hiding is not authorization. The first pure authorization
   rules live in `@dossier-calm/contracts`: permission/dossier access evaluation
-  and team membership administration policy. API session and guard wiring is
-  still pending in Milestone 1.
+  and team membership administration policy. API authorization helpers map those
+  decisions to problem-details responses, including non-disclosing `404`
+  responses for dossier-access denials. API session and guard wiring is still
+  pending in Milestone 1.
