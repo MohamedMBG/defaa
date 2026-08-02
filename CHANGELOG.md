@@ -25,6 +25,9 @@ mock data. There is no backend, authentication, database, or real storage.
   functional-permission denials, and dossier-access denials to standard
   problem-details responses, including non-disclosing `404` responses for
   inaccessible dossiers.
+- OIDC/session runtime configuration guard in `@dossier-calm/config`, including
+  disabled-by-default local sessions, required issuer/client/session settings
+  when enabled, and production HTTPS/secure-cookie validation.
 - pnpm/Turborepo workspace foundation with `apps/web`, `apps/api`,
   `apps/worker`, and shared `packages/*`.
 - NestJS API skeleton with liveness, readiness, and version endpoints.

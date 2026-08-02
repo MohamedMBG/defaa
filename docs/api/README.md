@@ -23,6 +23,12 @@ No authenticated product endpoint exists yet. Milestone 1 must add server-side
 authentication, tenant context, RBAC, dossier access checks, and denial tests
 before any real data endpoint is exposed.
 
+OIDC/session runtime configuration is implemented in `@dossier-calm/config`.
+`AUTH_SESSIONS_ENABLED=false` is the default. When an auth endpoint enables
+sessions, startup validation requires OIDC issuer/client settings and a strong
+session secret before login, callback, logout, or revocation routes can safely
+be exposed.
+
 Future team-membership endpoints must:
 
 - parse update bodies with `membershipAdminUpdateSchema`;

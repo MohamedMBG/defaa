@@ -77,7 +77,9 @@ before their milestone.
 ## Cross-Cutting Concerns
 
 - **Configuration:** `@dossier-calm/config` validates runtime environment
-  variables with Zod.
+  variables with Zod. OIDC/session settings are gated behind
+  `AUTH_SESSIONS_ENABLED`; when enabled, validation requires issuer, client,
+  session secret, and HTTPS/secure-cookie production settings.
 - **Observability:** `@dossier-calm/observability` emits structured JSON logs
   and redacts credentials, identity/contact fields, legal document indicators,
   and confidential notes.
