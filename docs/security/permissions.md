@@ -17,6 +17,12 @@ Milestone 1/document slices (sessions, documents). No prototype UI control is a
 security boundary; the API must call these same functions server-side on every
 request.
 
+API authorization-denial helpers are implemented in `apps/api/src/authorization.ts`.
+They use the shared permission engine and map dossier-access denials to a
+non-disclosing `404 RESOURCE_NOT_FOUND` problem-details response. Functional
+denials remain `403 AUTHORIZATION_DENIED`, and missing authentication is
+`401 AUTHENTICATION_REQUIRED`.
+
 ## Evaluation core (implemented)
 
 - `FUNCTIONAL_PERMISSIONS` — the functional permission vocabulary (Plan §8).

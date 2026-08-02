@@ -26,6 +26,9 @@ importers:
       "@dossier-calm/config":
         specifier: workspace:*
         version: link:../../packages/config
+      "@dossier-calm/contracts":
+        specifier: workspace:*
+        version: link:../../packages/contracts
       "@dossier-calm/observability":
         specifier: workspace:*
         version: link:../../packages/observability
