@@ -9,12 +9,15 @@
     "test": "vitest run --passWithNoTests",
     "prisma:generate": "node scripts/prisma.mjs generate --schema prisma/schema.prisma",
     "prisma:migrate": "node scripts/prisma.mjs migrate dev --schema prisma/schema.prisma",
+    "prisma:deploy": "node scripts/prisma.mjs migrate deploy --schema prisma/schema.prisma",
     "prisma:validate": "node scripts/prisma.mjs validate --schema prisma/schema.prisma"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0"
   },
   "devDependencies": {
+    "@types/pg": "8.15.6",
+    "pg": "8.16.3",
     "prisma": "^6.19.0",
     "vitest": "^4.1.10"
   }

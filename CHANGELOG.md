@@ -12,6 +12,14 @@ mock data. There is no backend, authentication, database, or real storage.
 - Identity and tenancy schema: `User` (global OIDC identity), `Membership`,
   `PermissionGrant`, and `DossierAccessRule` Prisma models with the first real
   migration (`20260730000000_init`) and an offline schema/migration parity test.
+- PostgreSQL Row-Level Security as tenant defence-in-depth (Plan §6, §8):
+  migration `20260803120000_tenant_rls` enabling forced RLS on `cabinets`,
+  `memberships`, `permission_grants`, and `dossier_access_rules`, keyed on an
+  `app.current_cabinet_id` connection setting via `app_current_cabinet_id()`; a
+  non-superuser `dossier_app` role; and a live-Postgres integration test proving
+  per-cabinet isolation, fail-closed behaviour when unscoped, and `WITH CHECK`
+  rejection of cross-cabinet writes. CI now runs a Postgres service and applies
+  migrations so the isolation test executes on every pull request.
 - Pure authorization core in `@dossier-calm/contracts`: functional permission
   vocabulary, role-preset default grants, dossier access modes, and
   `hasPermission` / `canAccessDossier` / `canPerformOnDossier` evaluation with
@@ -77,5 +85,6 @@ mock data. There is no backend, authentication, database, or real storage.
 - Some team-access radios, permission switches, and settings inputs are
   uncontrolled (no persistence yet).
 - The document upload dialog is a visual demo; no file is selected or stored.
-- Automated coverage is still early and does not yet include tenant isolation,
-  authorization, E2E, or accessibility checks.
+- Automated coverage is still early: database-level tenant isolation is tested,
+  but application-level authorization enforcement, E2E, and accessibility checks
+  are not yet in place.
