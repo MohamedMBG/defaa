@@ -4,4 +4,5 @@ dist
 .turbo
 .vinxi
 package-lock.json
+pnpm-lock.yaml
 apps/web/src/routeTree.gen.ts
