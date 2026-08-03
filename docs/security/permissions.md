@@ -29,6 +29,25 @@ non-disclosing `404 RESOURCE_NOT_FOUND` problem-details response. Functional
 denials remain `403 AUTHORIZATION_DENIED`, and missing authentication is
 `401 AUTHENTICATION_REQUIRED`.
 
+## Row-Level Security (implemented, defence in depth)
+
+Application repository scoping is the first tenant boundary; PostgreSQL RLS is
+the second. Migration `20260803120000_tenant_rls` forces RLS on `cabinets`,
+`memberships`, `permission_grants`, and `dossier_access_rules`. Each policy
+confines rows to the cabinet named by the `app.current_cabinet_id` connection
+setting (read through `app_current_cabinet_id()`), and `WITH CHECK` blocks
+writing a row into another cabinet.
+
+- The runtime must connect as the non-superuser `dossier_app` role and set
+  `app.current_cabinet_id` from the authenticated session on each request.
+  Wiring the API connection and per-request GUC lands with the tenant-context
+  guard slice; **superusers bypass RLS by design** (migrations, seeds, admin).
+- When the setting is unset the policy matches no rows (fail-closed).
+
+Behaviour is pinned by `packages/database/prisma/rls.integration.test.ts`
+(per-cabinet isolation, fail-closed reads, and `WITH CHECK` write rejection),
+which runs against the CI Postgres service.
+
 ## Evaluation core (implemented)
 
 - `FUNCTIONAL_PERMISSIONS` — the functional permission vocabulary (Plan §8).
