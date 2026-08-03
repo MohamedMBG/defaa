@@ -3,6 +3,7 @@ import { z } from "zod";
 export * from "./permissions.js";
 export * from "./team-policy.js";
 export * from "./invitations.js";
+export * from "./dossier-access.js";
 
 export const dossierStatusSchema = z.enum(["DRAFT", "ACTIVE", "STAYED", "CLOSED", "ARCHIVED"]);
 export const hearingStatusSchema = z.enum(["SCHEDULED", "COMPLETED", "POSTPONED", "CANCELLED"]);
