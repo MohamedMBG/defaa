@@ -76,7 +76,11 @@ export function canInviteMembership(
   if (!actor.permissions.has("cabinet.manage")) {
     for (const permission of resolveInvitedPermissions(invite)) {
       if (!actor.permissions.has(permission)) {
-        return { granted: false, reason: "CANNOT_GRANT_UNHELD_PERMISSION", missingPermission: permission };
+        return {
+          granted: false,
+          reason: "CANNOT_GRANT_UNHELD_PERMISSION",
+          missingPermission: permission,
+        };
       }
     }
   }

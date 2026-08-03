@@ -10,7 +10,10 @@ import {
   resolveInvitedPermissions,
 } from "./index.js";
 
-function actor(permissions: FunctionalPermission[], overrides: Partial<AuthzSubject> = {}): AuthzSubject {
+function actor(
+  permissions: FunctionalPermission[],
+  overrides: Partial<AuthzSubject> = {},
+): AuthzSubject {
   return {
     membershipStatus: "ACTIVE",
     accessMode: "ALL_EXCEPT_DENIED",
