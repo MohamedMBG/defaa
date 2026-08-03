@@ -88,3 +88,25 @@ The policy returns machine-readable deny reasons for audit and non-disclosing
 HTTP mapping. Behaviour is pinned by
 `packages/contracts/src/team-policy.test.ts`, including self-escalation and
 mass-assignment cases.
+
+## Per-dossier access rules (implemented)
+
+`dossierAccessRuleInputSchema` is the only accepted input shape for writing an
+explicit per-membership ALLOW/DENY on a single dossier. It is strict and
+requires `dossierId`, `membershipId`, `effect` (`ALLOW`/`DENY`), a non-empty
+audit `reason`, and an optional `validFrom`/`validUntil` window
+(`validUntil` must be after `validFrom`). Unknown fields are rejected.
+
+`canManageDossierAccessRule(actor, rule)` enforces:
+
+- inactive actors cannot write access rules;
+- writing rules requires `team.manage_access`;
+- an actor cannot set a rule on their own membership (no self-granting into a
+  restricted dossier and no lifting a deny placed on themselves).
+
+`isAccessRuleEffectiveAt(rule, at)` decides whether a stored rule is in effect
+at a given instant (`validFrom` inclusive, `validUntil` exclusive). An expired
+ALLOW must not feed `isExplicitlyAllowed`, and an expired DENY must not keep
+blocking, when the stored rules are projected onto `canAccessDossier`.
+
+Behaviour is pinned by `packages/contracts/src/dossier-access.test.ts`.

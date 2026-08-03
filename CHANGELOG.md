@@ -25,6 +25,11 @@ mock data. There is no backend, authentication, database, or real storage.
   schema, preset/explicit grant seeding, `team.invite` requirement, owner-preset
   protection, no-escalation grant checks, and an INVITED → ACTIVE acceptance
   guard that binds acceptance to the invited email.
+- Per-dossier access-rule policy in `@dossier-calm/contracts`: strict
+  allow/deny input schema (required audit reason, validity window), a
+  `team.manage_access` gate, self-access denial, and an
+  `isAccessRuleEffectiveAt` validity-window evaluator so expired allows/denies
+  stop applying.
 - API authorization-denial helpers that map missing authentication,
   functional-permission denials, and dossier-access denials to standard
   problem-details responses, including non-disclosing `404` responses for
