@@ -9,6 +9,16 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- NestJS request tenant-context and permission enforcement in `apps/api`: a
+  request-context middleware that stamps every request with a correlation
+  `requestId` (honouring an inbound `x-request-id`), a `@RequirePermission`
+  route decorator, and a global `PermissionsGuard` that turns the pure
+  `authorization` decisions into request enforcement — 401 when
+  unauthenticated, non-disclosing 403 for inactive membership or a missing
+  permission. Routes without the decorator stay public. Resolving the caller's
+  membership onto the request (`authzSubject`) remains the OIDC session layer's
+  job in a later slice; database-connection scoping to `dossier_app` with the
+  per-request `app.current_cabinet_id` setting also lands separately.
 - Identity and tenancy schema: `User` (global OIDC identity), `Membership`,
   `PermissionGrant`, and `DossierAccessRule` Prisma models with the first real
   migration (`20260730000000_init`) and an offline schema/migration parity test.
