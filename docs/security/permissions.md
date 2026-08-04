@@ -249,3 +249,25 @@ until OIDC login is wired.
 Behaviour is pinned by `apps/api/src/auth/subject.test.ts`,
 `apps/api/src/auth/auth-context.middleware.test.ts`, and the DATABASE_URL-gated
 `apps/api/src/auth/session.service.integration.test.ts`.
+
+## OIDC client (discovery, exchange, verification)
+
+`OidcClient` (`apps/api/src/auth/oidc-client.ts`) adds the network and signature
+steps to the protocol core:
+
+- `discover()` reads `/.well-known/openid-configuration` (cached) for the
+  authorization, token, and JWKS endpoints.
+- `createLoginRequest(redirectUri)` builds the PKCE authorization request from
+  the discovered authorization endpoint.
+- `exchangeCode({ code, codeVerifier, redirectUri })` posts the authorization
+  code to the token endpoint and returns the id_token.
+- `verifyIdToken(idToken, nonce)` verifies the RS256 signature against the
+  provider JWKS (`jose`), then re-checks issuer, audience, expiry, and the
+  request `nonce` via `validateIdTokenClaims`. Signature or claim failure yields
+  a typed result, never a partial trust.
+
+Fetch and key resolution are injectable, so discovery, exchange, and the valid /
+wrong-nonce / wrong-key verification paths are pinned offline by
+`apps/api/src/auth/oidc-client.test.ts` (which mints RS256 keys with `jose`).
+The endpoints that call this client — login redirect, callback, logout — arrive
+in the following slice.

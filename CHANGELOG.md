@@ -9,6 +9,14 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- OpenID Connect client in `apps/api` (`auth/oidc-client.ts`) adding the network
+  and signature steps to the protocol core: provider discovery
+  (`/.well-known/openid-configuration`), authorization-code exchange at the token
+  endpoint, and id_token verification against the provider JWKS via `jose`
+  (RS256 signature, then issuer/audience/expiry/nonce claim checks). HTTP and
+  key-resolution dependencies are injectable, so discovery, exchange, and every
+  verification path (valid, wrong-nonce, wrong-key) are covered offline. The
+  login/callback/logout endpoints that drive it land in the following slice.
 - Session store and authentication middleware in `apps/api`, connecting the
   session cookie to request authorization. A `Session` Prisma model (migration
   `20260804000000_session`, tenant-owned with RLS) holds the authoritative
