@@ -129,3 +129,26 @@ ALLOW must not feed `isExplicitlyAllowed`, and an expired DENY must not keep
 blocking, when the stored rules are projected onto `canAccessDossier`.
 
 Behaviour is pinned by `packages/contracts/src/dossier-access.test.ts`.
+
+## OIDC authentication (protocol core)
+
+Authentication is OpenID Connect authorization-code with PKCE (Plan §4). The
+provider-independent, dependency-free protocol core lives in
+`apps/api/src/auth/oidc.ts`:
+
+- `createAuthorizationRequest` builds the authorize URL with an S256 PKCE
+  challenge and fresh `state`/`nonce`. The caller persists `state`, `nonce`, and
+  `codeVerifier` server-side, tied to the browser, until the callback.
+- `validateCallbackParams` rejects a provider error, a missing/mismatched
+  `state` (CSRF), or a missing code before the code is trusted.
+- `validateIdTokenClaims` checks issuer, audience (and `azp` when multiple
+  audiences), expiry with a configurable clock skew, `nonce` (replay), and
+  subject presence.
+
+Signature verification against the provider JWKS MUST run before these claims
+are trusted; it, along with OIDC discovery, the token exchange, and session
+persistence, is delivered in following slices. The authorization endpoint is
+supplied from discovery rather than hard-coded, keeping the integration
+provider-independent (Keycloak in local development).
+
+Behaviour is pinned by `apps/api/src/auth/oidc.test.ts`.
