@@ -218,3 +218,34 @@ middleware that reads the cookie, loads the session and membership, and sets
 with the OIDC login/callback/logout endpoints that create and revoke sessions.
 
 Behaviour is pinned by `apps/api/src/auth/session-cookie.test.ts`.
+
+## Session store and authentication middleware (implemented)
+
+The signed cookie is resolved to a request identity by `AuthContextMiddleware`
+(`apps/api/src/auth/`), which runs after the request-context middleware and
+before the permission guard:
+
+1. `readCookie` extracts the session cookie; `readSessionToken` verifies its
+   signature and expiry. A missing, tampered, or expired cookie leaves the
+   request unauthenticated (no error).
+2. `SessionService.findValid` loads the session **only** when it exists, is not
+   revoked, and is unexpired, together with its membership status, access mode,
+   and permission grants.
+3. `buildAuthzSubject` maps those into an `AuthzSubject`, dropping grant names
+   outside the current `FUNCTIONAL_PERMISSIONS` vocabulary so a stale row can
+   never widen access.
+4. The middleware sets `request.authzSubject` (consumed by `PermissionsGuard`)
+   and `request.cabinetId` (consumed by `PrismaService.withTenant`).
+
+The authoritative session record is the `Session` table (migration
+`20260804000000_session`): id, cabinet, user, membership, `expiresAt`,
+`revokedAt`, `createdAt`. It is tenant-owned and carries the same RLS policy as
+the other tenant tables. Session resolution runs before the tenant context is
+known, so it reads by primary key on the base (unscoped) connection; RLS still
+confines any in-cabinet session query. The middleware is a no-op when sessions
+are disabled (`AUTH_SESSIONS_ENABLED=false`), so protected routes answer 401
+until OIDC login is wired.
+
+Behaviour is pinned by `apps/api/src/auth/subject.test.ts`,
+`apps/api/src/auth/auth-context.middleware.test.ts`, and the DATABASE_URL-gated
+`apps/api/src/auth/session.service.integration.test.ts`.

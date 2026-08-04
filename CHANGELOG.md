@@ -9,6 +9,19 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Session store and authentication middleware in `apps/api`, connecting the
+  session cookie to request authorization. A `Session` Prisma model (migration
+  `20260804000000_session`, tenant-owned with RLS) holds the authoritative
+  identity, expiry, and revocation; `SessionService` creates, resolves (only
+  when unexpired and unrevoked), and revokes sessions on the base connection
+  since the tenant is unknown pre-auth. `AuthContextMiddleware` reads the signed
+  cookie, resolves the session and membership, and sets `request.authzSubject`
+  (consumed by the permission guard) and the request cabinet id (consumed by
+  `PrismaService.withTenant`); any failure leaves the request unauthenticated.
+  `buildAuthzSubject` drops grant names outside the current permission
+  vocabulary so a stale row cannot widen access. No-op when sessions are
+  disabled. The OIDC login/callback/logout endpoints that create and revoke
+  these sessions land in the following slice.
 - Signed session-cookie core in `apps/api` (`auth/session-cookie.ts`):
   HMAC-SHA256 signing of an opaque session id + expiry with `SESSION_SECRET`,
   and constant-time verification that rejects tampered, wrong-secret, malformed,
