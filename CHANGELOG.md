@@ -9,6 +9,15 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Cross-cabinet tenant-isolation integration suite in `apps/api`
+  (`tenant-isolation.integration.test.ts`, M1 exit gate): proves the
+  `withTenant` + RLS repository pattern denies cross-cabinet access at the
+  service layer — `listMemberships` returns only the caller's cabinet rows,
+  `updateMembership` on another cabinet's membership is non-disclosing
+  (`NOT_FOUND`, never a `DENIED` that would confirm the row exists), and
+  invitation uniqueness is cabinet-scoped so a pending invite in one cabinet
+  never leaks as a false `409` in another. DB-gated like the sibling
+  integration tests; runs in CI against live Postgres.
 - Team invitations end-to-end in `apps/api`: `POST /api/v1/team/invitations`
   (`team.invite`) creates a pending `Invitation` (migration
   `20260804010000_invitation`, tenant-owned with RLS) after the
