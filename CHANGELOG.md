@@ -29,6 +29,12 @@ mock data. There is no backend, authentication, database, or real storage.
   cross-cabinet writes, and non-UUID rejection. The database package now
   generates the Prisma client as its build step so dependent apps type-check and
   build against it.
+- OpenID Connect protocol core in `apps/api` (`auth/oidc.ts`), dependency-free
+  and provider-independent: authorization-code request building with PKCE
+  (RFC 7636, S256), `state`/`nonce` generation, callback validation with state
+  (CSRF) checking, and id_token claim validation (issuer, audience/`azp`,
+  expiry with clock skew, nonce replay, subject). Discovery, token exchange,
+  JWKS signature verification, and session persistence land in later slices.
 - Identity and tenancy schema: `User` (global OIDC identity), `Membership`,
   `PermissionGrant`, and `DossierAccessRule` Prisma models with the first real
   migration (`20260730000000_init`) and an offline schema/migration parity test.
