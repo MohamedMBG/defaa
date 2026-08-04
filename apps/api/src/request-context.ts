@@ -16,6 +16,9 @@ export interface TenantRequest {
   authzSubject?: AuthzSubject;
   /** Active cabinet for the request, set by the auth layer from the session. */
   cabinetId?: string;
+  /** Resolved caller identity, set by the auth layer from the session. */
+  userId?: string;
+  membershipId?: string;
   headers?: Record<string, string | string[] | undefined>;
 }
 

@@ -28,7 +28,9 @@ function fakeSessions(session: ResolvedSession | null): SessionService {
 
 const resolved: ResolvedSession = {
   id: "sess-1",
+  userId: "user-1",
   membership: {
+    id: "mem-1",
     cabinetId: "cab-1",
     status: "ACTIVE",
     accessMode: "ALL_NON_RESTRICTED",

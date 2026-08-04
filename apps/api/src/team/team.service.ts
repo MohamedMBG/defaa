@@ -1,0 +1,161 @@
+import {
+  type AuthzSubject,
+  type MembershipAdminUpdate,
+  type RolePreset,
+  type TeamPolicyDecision,
+  canAdministerMembershipUpdate,
+} from "@dossier-calm/contracts";
+import { Injectable } from "@nestjs/common";
+
+import { AuditService } from "../audit/audit.service.js";
+import { PrismaService } from "../prisma.service.js";
+
+export interface MembershipSummary {
+  id: string;
+  userId: string;
+  status: string;
+  rolePreset: string;
+  accessMode: string;
+  language: string;
+  permissions: string[];
+}
+
+export interface AdminContext {
+  cabinetId: string;
+  actorMembershipId: string;
+  actorUserId: string;
+  actorSubject: AuthzSubject;
+  requestId: string;
+}
+
+export type UpdateOutcome =
+  | { status: "OK"; membership: MembershipSummary }
+  | { status: "NOT_FOUND" }
+  | { status: "DENIED"; decision: Extract<TeamPolicyDecision, { granted: false }> };
+
+@Injectable()
+export class TeamService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async listMemberships(cabinetId: string): Promise<MembershipSummary[]> {
+    const rows = await this.prisma.withTenant(cabinetId, (tx) =>
+      tx.membership.findMany({
+        where: { deletedAt: null },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          rolePreset: true,
+          accessMode: true,
+          language: true,
+          permissions: { select: { permission: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+    );
+
+    return rows.map((row) => ({
+      ...row,
+      permissions: row.permissions.map((grant) => grant.permission),
+    }));
+  }
+
+  /**
+   * Applies a security-sensitive membership update: verifies the policy, writes
+   * the change and any permission-grant replacement in one tenant-scoped
+   * transaction, bumps `accessVersion` so the next request reloads the subject,
+   * and appends an audit event. All authorization runs server-side.
+   */
+  async updateMembership(
+    context: AdminContext,
+    targetId: string,
+    update: MembershipAdminUpdate,
+  ): Promise<UpdateOutcome> {
+    const outcome = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      const target = await tx.membership.findFirst({
+        where: { id: targetId, deletedAt: null },
+        select: { id: true, status: true },
+      });
+      if (!target) return { status: "NOT_FOUND" } as const;
+
+      const actor = await tx.membership.findFirst({
+        where: { id: context.actorMembershipId },
+        select: { rolePreset: true },
+      });
+
+      const decision = canAdministerMembershipUpdate(
+        {
+          ...context.actorSubject,
+          membershipId: context.actorMembershipId,
+          rolePreset: (actor?.rolePreset ?? "CUSTOM") as RolePreset,
+        },
+        { membershipId: target.id, status: target.status as never },
+        update,
+      );
+      if (!decision.granted) return { status: "DENIED", decision } as const;
+
+      await tx.membership.update({
+        where: { id: targetId },
+        data: {
+          rolePreset: update.rolePreset,
+          accessMode: update.accessMode,
+          status: update.status,
+          language: update.language,
+          accessVersion: { increment: 1 },
+          version: { increment: 1 },
+          updatedBy: context.actorUserId,
+        },
+      });
+
+      if (update.permissions !== undefined) {
+        await tx.permissionGrant.deleteMany({ where: { membershipId: targetId } });
+        if (update.permissions.length > 0) {
+          await tx.permissionGrant.createMany({
+            data: update.permissions.map((permission) => ({
+              cabinetId: context.cabinetId,
+              membershipId: targetId,
+              permission,
+              createdBy: context.actorUserId,
+            })),
+          });
+        }
+      }
+
+      const updated = await tx.membership.findFirstOrThrow({
+        where: { id: targetId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          rolePreset: true,
+          accessMode: true,
+          language: true,
+          permissions: { select: { permission: true } },
+        },
+      });
+
+      return {
+        status: "OK",
+        membership: {
+          ...updated,
+          permissions: updated.permissions.map((grant) => grant.permission),
+        },
+      } as const;
+    });
+
+    if (outcome.status === "OK") {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: "team.membership.updated",
+        requestId: context.requestId,
+        metadata: { targetMembershipId: targetId, fields: Object.keys(update) },
+      });
+    }
+
+    return outcome;
+  }
+}

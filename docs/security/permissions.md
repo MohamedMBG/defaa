@@ -294,3 +294,26 @@ memberships in more than one cabinet currently get their first active membership
 explicit cabinet selection is a later slice.
 
 Behaviour is pinned by `apps/api/src/auth/auth.service.test.ts`.
+
+## Team membership administration (API, implemented)
+
+`TeamController` exposes membership management; `TeamService` enforces the rules:
+
+- `GET /api/v1/team/memberships` (`team.view`) — lists the cabinet's memberships
+  (tenant-scoped via `withTenant`).
+- `PATCH /api/v1/team/memberships/:id` (`team.view` guard, then full policy) —
+  updates role preset, permissions, access mode, status, or language. The body
+  is parsed with `membershipAdminUpdateSchema` (rejects mass assignment), then
+  `canAdministerMembershipUpdate` runs server-side. The change and any
+  permission-grant replacement happen in one `withTenant` transaction that also
+  bumps `accessVersion`; because the auth middleware re-resolves the subject on
+  every request, the change takes effect on the next request. An audit event is
+  appended on success.
+
+Denials — self-modification, missing `team.manage_roles`/`team.manage_access`,
+`OWNER` preset without `cabinet.manage`, granting an unheld permission, or a
+deactivated target — return a non-disclosing `403`. An unknown membership returns
+`404`.
+
+Behaviour is pinned by `apps/api/src/team/team.service.integration.test.ts`
+(apply path plus every deny path) against the CI Postgres service.

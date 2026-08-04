@@ -1,6 +1,7 @@
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 
+import { AuditService } from "./audit/audit.service.js";
 import { AuthContextMiddleware } from "./auth/auth-context.middleware.js";
 import { AUTH_SESSION_CONFIG, provideAuthSessionConfig } from "./auth/auth-session.config.js";
 import { AuthController } from "./auth/auth.controller.js";
@@ -11,9 +12,11 @@ import { HealthController } from "./health.controller.js";
 import { PermissionsGuard } from "./permissions.guard.js";
 import { PrismaService } from "./prisma.service.js";
 import { RequestContextMiddleware } from "./request-context.middleware.js";
+import { TeamController } from "./team/team.controller.js";
+import { TeamService } from "./team/team.service.js";
 
 @Module({
-  controllers: [HealthController, AuthController],
+  controllers: [HealthController, AuthController, TeamController],
   providers: [
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: AUTH_SESSION_CONFIG, useFactory: provideAuthSessionConfig },
@@ -21,6 +24,8 @@ import { RequestContextMiddleware } from "./request-context.middleware.js";
     PrismaService,
     SessionService,
     AuthService,
+    AuditService,
+    TeamService,
   ],
   exports: [PrismaService],
 })
