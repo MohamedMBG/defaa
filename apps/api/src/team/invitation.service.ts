@@ -30,6 +30,10 @@ export type CreateInvitationOutcome =
   | { status: "CONFLICT" }
   | { status: "DENIED"; decision: Extract<InvitationDecision, { granted: false }> };
 
+export type RevokeInvitationOutcome =
+  | { status: "OK"; invitation: InvitationSummary }
+  | { status: "NOT_FOUND" };
+
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
@@ -76,6 +80,51 @@ export class InvitationService {
       action: "team.invitation.created",
       requestId: context.requestId,
       metadata: { invitationId: invitation.id, rolePreset: invite.rolePreset },
+    });
+
+    return { status: "OK", invitation };
+  }
+
+  /** Lists the cabinet's still-pending invitations, tenant-scoped. */
+  async listPending(cabinetId: string): Promise<InvitationSummary[]> {
+    return this.prisma.withTenant(cabinetId, (tx) =>
+      tx.invitation.findMany({
+        where: { status: "PENDING" },
+        select: { id: true, email: true, rolePreset: true, status: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    );
+  }
+
+  /**
+   * Revokes a pending invitation so it can no longer be accepted at login
+   * (acceptForLogin only consumes PENDING). Tenant-scoped and idempotent-safe:
+   * a missing or already-non-pending invitation returns NOT_FOUND without
+   * disclosing cross-cabinet existence. Audited.
+   */
+  async revoke(context: InviteContext, invitationId: string): Promise<RevokeInvitationOutcome> {
+    const invitation = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      const found = await tx.invitation.findFirst({
+        where: { id: invitationId, status: "PENDING" },
+        select: { id: true },
+      });
+      if (!found) return null;
+
+      return tx.invitation.update({
+        where: { id: found.id },
+        data: { status: "REVOKED" },
+        select: { id: true, email: true, rolePreset: true, status: true },
+      });
+    });
+
+    if (!invitation) return { status: "NOT_FOUND" };
+
+    await this.audit.record({
+      cabinetId: context.cabinetId,
+      actorUserId: context.actorUserId,
+      action: "team.invitation.revoked",
+      requestId: context.requestId,
+      metadata: { invitationId: invitation.id },
     });
 
     return { status: "OK", invitation };

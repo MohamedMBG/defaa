@@ -80,6 +80,12 @@ export class TeamController {
     return outcome.membership;
   }
 
+  @Get("invitations")
+  @RequirePermission("team.view")
+  listInvitations(@Req() request: TenantRequest): Promise<InvitationSummary[]> {
+    return this.invitations.listPending(request.cabinetId as string);
+  }
+
   @Post("invitations")
   @RequirePermission("team.invite")
   @HttpCode(201)
@@ -128,6 +134,37 @@ export class TeamController {
         code: "AUTHORIZATION_DENIED",
         title: "Access denied",
         detail: "Creating this invitation is not permitted.",
+        requestId,
+      });
+    }
+
+    return outcome.invitation;
+  }
+
+  @Post("invitations/:id/revoke")
+  @RequirePermission("team.invite")
+  async revokeInvitation(
+    @Req() request: TenantRequest,
+    @Param("id") id: string,
+  ): Promise<InvitationSummary> {
+    const requestId = resolveRequestId(request);
+
+    const outcome = await this.invitations.revoke(
+      {
+        cabinetId: request.cabinetId as string,
+        actorUserId: request.userId as string,
+        actorSubject: request.authzSubject!,
+        requestId,
+      },
+      id,
+    );
+
+    if (outcome.status === "NOT_FOUND") {
+      throw new ProblemDetailsException({
+        status: 404,
+        code: "RESOURCE_NOT_FOUND",
+        title: "Not found",
+        detail: "The requested resource was not found.",
         requestId,
       });
     }
