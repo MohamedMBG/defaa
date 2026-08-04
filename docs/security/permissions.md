@@ -153,3 +153,27 @@ request so RLS is actually enforced at runtime — is likewise a separate slice.
 
 Behaviour is pinned by `apps/api/src/permissions.guard.test.ts` and
 `apps/api/src/request-context.test.ts`.
+
+## Runtime RLS enforcement (database connection)
+
+The tenant Row-Level Security policies (migration `20260803120000_tenant_rls`)
+only bite when the connection is a non-superuser role with
+`app.current_cabinet_id` set. `PrismaService.withTenant(cabinetId, work)`
+enforces this at runtime: it opens a transaction, issues `SET LOCAL ROLE
+dossier_app`, sets the GUC with `cabinetId` as a bound parameter, and runs
+`work` on that transaction client. `SET LOCAL` scopes both to the transaction so
+pooled connections never carry tenant context between requests.
+
+Dropping to `dossier_app` inside the transaction means RLS is enforced even when
+the process connects as a superuser (local and CI), which is exactly what the
+integration test relies on. In production the app connects as `dossier_app`
+directly and the role change is a harmless no-op.
+
+`cabinetId` is validated as a UUID before any SQL runs. Behaviour is pinned by
+`apps/api/src/prisma.service.integration.test.ts` (read isolation, cross-cabinet
+write rejection, non-UUID rejection), which runs against the CI Postgres service
+and skips when no `DATABASE_URL` is configured.
+
+Deciding which cabinet a request is scoped to — reading it from the caller's
+resolved membership — is the OIDC session layer's job and lands with that slice;
+`withTenant` is the mechanism it will call.

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/prisma.mjs validate --schema prisma/schema.prisma",
+    "build": "node scripts/prisma.mjs generate --schema prisma/schema.prisma",
     "lint": "node scripts/prisma.mjs validate --schema prisma/schema.prisma",
     "typecheck": "node scripts/prisma.mjs validate --schema prisma/schema.prisma",
     "test": "vitest run --passWithNoTests",
