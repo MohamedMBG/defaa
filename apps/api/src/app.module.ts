@@ -12,6 +12,7 @@ import { HealthController } from "./health.controller.js";
 import { PermissionsGuard } from "./permissions.guard.js";
 import { PrismaService } from "./prisma.service.js";
 import { RequestContextMiddleware } from "./request-context.middleware.js";
+import { InvitationService } from "./team/invitation.service.js";
 import { TeamController } from "./team/team.controller.js";
 import { TeamService } from "./team/team.service.js";
 
@@ -26,6 +27,7 @@ import { TeamService } from "./team/team.service.js";
     AuthService,
     AuditService,
     TeamService,
+    InvitationService,
   ],
   exports: [PrismaService],
 })

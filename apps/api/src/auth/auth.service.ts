@@ -2,6 +2,7 @@ import type { AuthSessionConfig } from "@dossier-calm/config";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../prisma.service.js";
+import { InvitationService } from "../team/invitation.service.js";
 import { AUTH_SESSION_CONFIG } from "./auth-session.config.js";
 import { OIDC_CLIENT } from "./oidc.providers.js";
 import { OidcClient } from "./oidc-client.js";
@@ -54,6 +55,7 @@ export class AuthService {
     @Inject(OIDC_CLIENT) private readonly oidc: OidcClient | null,
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
+    private readonly invitations: InvitationService,
   ) {}
 
   get enabled(): boolean {
@@ -128,11 +130,20 @@ export class AuthService {
     });
 
     // A user may hold memberships in several cabinets; cabinet selection is a
-    // later slice. For now the first active membership scopes the session.
-    const membership = await this.prisma.membership.findFirst({
+    // later slice. For now the first active membership scopes the session. A
+    // first-time invitee has no membership yet — consume a pending invitation
+    // matching their verified email to create and activate one.
+    let membership = await this.prisma.membership.findFirst({
       where: { userId: user.id, status: "ACTIVE" },
       select: { id: true, cabinetId: true },
     });
+    if (!membership && verified.identity.email) {
+      membership = await this.invitations.acceptForLogin(
+        user.id,
+        verified.identity.email,
+        new Date(input.now * 1000),
+      );
+    }
     if (!membership) return { ok: false, reason: "NO_ACTIVE_MEMBERSHIP" };
 
     const session = await this.sessions.create({
