@@ -200,3 +200,21 @@ supplied from discovery rather than hard-coded, keeping the integration
 provider-independent (Keycloak in local development).
 
 Behaviour is pinned by `apps/api/src/auth/oidc.test.ts`.
+
+## Session cookie (signed)
+
+The session cookie carries only an opaque session id and its expiry, signed with
+`SESSION_SECRET` (HMAC-SHA256). `createSessionToken` /
+`readSessionToken` (`apps/api/src/auth/session-cookie.ts`) let the middleware
+reject a tampered, wrong-secret, malformed, or expired cookie in constant time
+before any database lookup. The cookie is never trusted for identity beyond the
+session id it names.
+
+The authoritative session record — user, membership, revocation, device/login
+metadata — lives in the database. The session store (a `Session` table) and the
+middleware that reads the cookie, loads the session and membership, and sets
+`request.authzSubject` plus the request's cabinet id (which
+`PrismaService.withTenant` consumes) are delivered in following slices, along
+with the OIDC login/callback/logout endpoints that create and revoke sessions.
+
+Behaviour is pinned by `apps/api/src/auth/session-cookie.test.ts`.

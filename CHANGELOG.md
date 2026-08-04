@@ -9,6 +9,13 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Signed session-cookie core in `apps/api` (`auth/session-cookie.ts`):
+  HMAC-SHA256 signing of an opaque session id + expiry with `SESSION_SECRET`,
+  and constant-time verification that rejects tampered, wrong-secret, malformed,
+  or expired cookies before any database lookup. The authoritative session
+  record (user, membership, revocation) lives in the database; the session store
+  and the middleware that resolves a cookie to `request.authzSubject` land in
+  following slices.
 - NestJS request tenant-context and permission enforcement in `apps/api`: a
   request-context middleware that stamps every request with a correlation
   `requestId` (honouring an inbound `x-request-id`), a `@RequirePermission`
