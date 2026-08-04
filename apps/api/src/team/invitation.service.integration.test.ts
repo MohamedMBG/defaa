@@ -125,4 +125,81 @@ describeDb("InvitationService", () => {
     });
     expect(invitation.status).toBe("ACCEPTED");
   });
+
+  it("lists only still-pending invitations", async () => {
+    const pendingEmail = `pending-${randomUUID()}@x.test`;
+    const created = await invitations.create(context, {
+      email: pendingEmail,
+      rolePreset: "SECRETARY",
+      accessMode: "ASSIGNED_ONLY",
+      language: "fr",
+    });
+    expect(created.status).toBe("OK");
+
+    const listed = await invitations.listPending(cabinetId);
+    const emails = listed.map((i) => i.email);
+    expect(emails).toContain(pendingEmail);
+    // The accepted invitation from the earlier test is no longer pending.
+    expect(emails).not.toContain(invitedEmail);
+    expect(listed.every((i) => i.status === "PENDING")).toBe(true);
+  });
+
+  it("revokes a pending invitation so it can no longer be accepted, then 404s on repeat", async () => {
+    const revokeEmail = `revoke-${randomUUID()}@x.test`;
+    const created = await invitations.create(context, {
+      email: revokeEmail,
+      rolePreset: "SECRETARY",
+      accessMode: "ASSIGNED_ONLY",
+      language: "fr",
+    });
+    expect(created.status).toBe("OK");
+    if (created.status !== "OK") return;
+
+    const revoked = await invitations.revoke(context, created.invitation.id);
+    expect(revoked).toMatchObject({ status: "OK", invitation: { status: "REVOKED" } });
+
+    // A revoked invitation must drop out of the pending list and be unusable.
+    const listed = await invitations.listPending(cabinetId);
+    expect(listed.map((i) => i.id)).not.toContain(created.invitation.id);
+
+    const user = randomUUID();
+    await prisma.user.create({
+      data: { id: user, oidcSubject: `s-${user}`, email: revokeEmail, displayName: "R" },
+    });
+    const accepted = await invitations.acceptForLogin(user, revokeEmail, new Date());
+    expect(accepted).toBeNull();
+
+    // Idempotent-safe and non-disclosing: revoking again is NOT_FOUND.
+    const again = await invitations.revoke(context, created.invitation.id);
+    expect(again).toEqual({ status: "NOT_FOUND" });
+  });
+
+  it("does not revoke an invitation in another cabinet (NOT_FOUND)", async () => {
+    const otherCabinet = randomUUID();
+    await prisma.cabinet.create({ data: { id: otherCabinet, name: "Other" } });
+    const foreign = await prisma.invitation.create({
+      data: {
+        cabinetId: otherCabinet,
+        email: `foreign-${randomUUID()}@x.test`,
+        rolePreset: "SECRETARY",
+        accessMode: "ASSIGNED_ONLY",
+        language: "fr",
+        permissions: [],
+      },
+      select: { id: true },
+    });
+
+    const outcome = await invitations.revoke(context, foreign.id);
+    expect(outcome).toEqual({ status: "NOT_FOUND" });
+
+    // Untouched in its own cabinet.
+    const row = await prisma.invitation.findUniqueOrThrow({
+      where: { id: foreign.id },
+      select: { status: true },
+    });
+    expect(row.status).toBe("PENDING");
+
+    await prisma.invitation.deleteMany({ where: { cabinetId: otherCabinet } });
+    await prisma.cabinet.delete({ where: { id: otherCabinet } });
+  });
 });

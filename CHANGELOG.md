@@ -9,6 +9,14 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Invitation list & revoke in `apps/api`: `GET /api/v1/team/invitations`
+  (`team.view`) lists the cabinet's still-pending invitations, and
+  `POST /api/v1/team/invitations/:id/revoke` (`team.invite`) sets a pending
+  invitation to `REVOKED` so `acceptForLogin` can no longer consume it. Both
+  are tenant-scoped through `withTenant`; revoke is non-disclosing
+  (`404` for missing, already-revoked, or cross-cabinet invitations) and
+  audited (`team.invitation.revoked`). Resend is intentionally omitted until
+  email delivery exists — there is nothing to send yet.
 - Cross-cabinet tenant-isolation integration suite in `apps/api`
   (`tenant-isolation.integration.test.ts`, M1 exit gate): proves the
   `withTenant` + RLS repository pattern denies cross-cabinet access at the
