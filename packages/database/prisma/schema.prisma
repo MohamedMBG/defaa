@@ -92,6 +92,7 @@ model User {
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
   memberships Membership[]
+  sessions    Session[]
 
   @@map("users")
 }
@@ -122,10 +123,35 @@ model Membership {
   user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
   permissions  PermissionGrant[]
   accessRules  DossierAccessRule[]
+  sessions     Session[]
 
   @@unique([cabinetId, userId])
   @@index([cabinetId, status])
   @@map("memberships")
+}
+
+/// An authenticated session scoped to one membership (one cabinet). The signed
+/// session cookie carries only this row's id; identity, revocation, and expiry
+/// are authoritative here. `cabinetId` makes the row tenant-owned (RLS) and lets
+/// the auth middleware scope the request without a second lookup.
+///
+/// Session resolution runs before the tenant context is known, so the auth path
+/// reads this table by primary key on the base (unscoped) connection; RLS still
+/// confines any in-cabinet session queries (e.g. a future "my sessions" view).
+model Session {
+  id           String     @id @default(uuid()) @db.Uuid
+  cabinetId    String     @map("cabinet_id") @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  membershipId String     @map("membership_id") @db.Uuid
+  expiresAt    DateTime   @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@index([membershipId])
+  @@index([userId])
+  @@map("sessions")
 }
 
 /// One explicit functional-permission grant on a membership. Presence == granted.

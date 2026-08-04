@@ -14,6 +14,8 @@ import type { ApiAuthorizationContext } from "./authorization.js";
 export interface TenantRequest {
   requestId?: string;
   authzSubject?: AuthzSubject;
+  /** Active cabinet for the request, set by the auth layer from the session. */
+  cabinetId?: string;
   headers?: Record<string, string | string[] | undefined>;
 }
 

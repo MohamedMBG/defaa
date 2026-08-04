@@ -25,6 +25,7 @@ const EXPECTED_TABLES = [
   "memberships",
   "permission_grants",
   "dossier_access_rules",
+  "sessions",
 ];
 
 describe("prisma schema / migration parity", () => {
@@ -42,6 +43,7 @@ describe("prisma schema / migration parity", () => {
       "memberships",
       "permission_grants",
       "dossier_access_rules",
+      "sessions",
     ]) {
       const create = migrationSql.match(new RegExp(`CREATE TABLE "${table}" \\(([\\s\\S]*?)\\);`));
       expect(create, `${table} missing`).not.toBeNull();
