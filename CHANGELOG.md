@@ -9,6 +9,16 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Runtime tenant Row-Level Security enforcement: `PrismaService.withTenant`
+  runs each tenant-scoped query in a transaction that drops to the non-superuser
+  `dossier_app` role and sets the `app.current_cabinet_id` GUC via bound
+  parameter (`SET LOCAL`, so pooled connections never leak tenant context), so
+  RLS is enforced at runtime rather than bypassed by a superuser connection. The
+  `cabinetId` is UUID-validated before it reaches the database. A live-Postgres
+  integration test proves per-cabinet read isolation, `WITH CHECK` rejection of
+  cross-cabinet writes, and non-UUID rejection. The database package now
+  generates the Prisma client as its build step so dependent apps type-check and
+  build against it.
 - Identity and tenancy schema: `User` (global OIDC identity), `Membership`,
   `PermissionGrant`, and `DossierAccessRule` Prisma models with the first real
   migration (`20260730000000_init`) and an offline schema/migration parity test.
