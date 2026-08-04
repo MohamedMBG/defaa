@@ -271,3 +271,26 @@ wrong-nonce / wrong-key verification paths are pinned offline by
 `apps/api/src/auth/oidc-client.test.ts` (which mints RS256 keys with `jose`).
 The endpoints that call this client — login redirect, callback, logout — arrive
 in the following slice.
+
+## OIDC login endpoints (implemented)
+
+`AuthController` exposes the authorization-code flow; `AuthService` holds the
+logic (framework-free, fully unit-tested):
+
+- `GET /api/v1/auth/login` — `beginLogin` builds the provider authorization URL
+  and stores `state`, `nonce`, and the PKCE `codeVerifier` in a short-lived
+  HMAC-signed **auth-request cookie**, then redirects to the provider.
+- `GET /api/v1/auth/callback` — `completeLogin` reads the auth-request cookie,
+  validates the returned `state` (CSRF) against it, exchanges the code, verifies
+  the id_token (signature + claims + `nonce`), upserts the `User` by OIDC
+  subject, resolves the first active membership, opens a `Session`, and sets the
+  signed session cookie. Any failure clears the auth-request cookie and redirects
+  with an `auth_error` code — never a partial session.
+- `POST /api/v1/auth/logout` — revokes the cookie's session and clears it.
+
+Session and auth-request cookies are `HttpOnly`, `Secure`/`SameSite` per config,
+and `Path=/`. When sessions are disabled the endpoints answer 404. Users holding
+memberships in more than one cabinet currently get their first active membership;
+explicit cabinet selection is a later slice.
+
+Behaviour is pinned by `apps/api/src/auth/auth.service.test.ts`.

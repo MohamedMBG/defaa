@@ -9,6 +9,18 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- OIDC login endpoints in `apps/api` (`GET /api/v1/auth/login`,
+  `GET /api/v1/auth/callback`, `POST /api/v1/auth/logout`) completing the
+  authentication loop. `AuthService` drives the authorization-code flow
+  framework-free: `beginLogin` stores state/nonce/PKCE-verifier in a short-lived
+  HMAC-signed auth-request cookie and redirects to the provider; `completeLogin`
+  validates the returned state (CSRF), exchanges the code, verifies the id_token,
+  provisions the `User`, resolves the first active membership, and opens a
+  session; `logout` revokes it. The controller is thin Express glue setting
+  HTTP-only/`Secure`/`SameSite` cookies. Every `completeLogin` branch (disabled,
+  missing/expired auth request, state mismatch, verification failure, no active
+  membership, success) is unit-tested with mocked collaborators. Cabinet
+  selection for users with multiple memberships is deferred.
 - OpenID Connect client in `apps/api` (`auth/oidc-client.ts`) adding the network
   and signature steps to the protocol core: provider discovery
   (`/.well-known/openid-configuration`), authorization-code exchange at the token

@@ -1,0 +1,163 @@
+import type { AuthSessionConfig } from "@dossier-calm/config";
+import { Inject, Injectable } from "@nestjs/common";
+
+import { PrismaService } from "../prisma.service.js";
+import { AUTH_SESSION_CONFIG } from "./auth-session.config.js";
+import { OIDC_CLIENT } from "./oidc.providers.js";
+import { OidcClient } from "./oidc-client.js";
+import { validateCallbackParams, type CallbackParams } from "./oidc.js";
+import { createSessionToken, readSessionToken } from "./session-cookie.js";
+import { readCookiePayload, signCookiePayload } from "./signed-cookie.js";
+import { SessionService } from "./session.service.js";
+
+export const AUTH_REQUEST_COOKIE = "dc_auth_request";
+const AUTH_REQUEST_TTL_SECONDS = 600;
+
+interface AuthRequestPayload {
+  state: string;
+  nonce: string;
+  codeVerifier: string;
+  redirectUri: string;
+  exp: number;
+}
+
+export interface BeginLogin {
+  redirectUrl: string;
+  cookie: { value: string; maxAgeSeconds: number };
+}
+
+export type CompleteLogin =
+  | { ok: true; sessionToken: string; maxAgeSeconds: number }
+  | {
+      ok: false;
+      reason:
+        | "DISABLED"
+        | "NO_AUTH_REQUEST"
+        | "AUTH_REQUEST_INVALID"
+        | "PROVIDER_ERROR"
+        | "STATE_MISMATCH"
+        | "MISSING_CODE"
+        | "SIGNATURE_INVALID"
+        | "CLAIMS_INVALID"
+        | "NO_ACTIVE_MEMBERSHIP";
+    };
+
+/**
+ * Drives the OIDC authorization-code login and logout without touching the web
+ * framework, so every branch is testable. The controller is thin Express glue
+ * over these methods. `now` is seconds since epoch, supplied by the caller.
+ */
+@Injectable()
+export class AuthService {
+  constructor(
+    @Inject(AUTH_SESSION_CONFIG) private readonly config: AuthSessionConfig,
+    @Inject(OIDC_CLIENT) private readonly oidc: OidcClient | null,
+    private readonly prisma: PrismaService,
+    private readonly sessions: SessionService,
+  ) {}
+
+  get enabled(): boolean {
+    return this.config.enabled && this.oidc !== null;
+  }
+
+  private callbackUri(): string {
+    if (!this.config.enabled) throw new Error("sessions disabled");
+    return new URL("api/v1/auth/callback", `${this.config.appBaseUrl}/`).toString();
+  }
+
+  async beginLogin(now: number): Promise<BeginLogin> {
+    if (!this.config.enabled || !this.oidc) throw new Error("sessions disabled");
+
+    const redirectUri = this.callbackUri();
+    const request = await this.oidc.createLoginRequest(redirectUri);
+    const payload: AuthRequestPayload = {
+      state: request.state,
+      nonce: request.nonce,
+      codeVerifier: request.codeVerifier,
+      redirectUri,
+      exp: now + AUTH_REQUEST_TTL_SECONDS,
+    };
+
+    return {
+      redirectUrl: request.url,
+      cookie: {
+        value: signCookiePayload(payload, this.config.sessionSecret),
+        maxAgeSeconds: AUTH_REQUEST_TTL_SECONDS,
+      },
+    };
+  }
+
+  async completeLogin(input: {
+    query: CallbackParams;
+    authRequestToken: string | null;
+    now: number;
+  }): Promise<CompleteLogin> {
+    if (!this.config.enabled || !this.oidc) return { ok: false, reason: "DISABLED" };
+    if (!input.authRequestToken) return { ok: false, reason: "NO_AUTH_REQUEST" };
+
+    const request = readCookiePayload<AuthRequestPayload>(
+      input.authRequestToken,
+      this.config.sessionSecret,
+    );
+    if (!request || request.exp <= input.now) return { ok: false, reason: "AUTH_REQUEST_INVALID" };
+
+    const callback = validateCallbackParams(input.query, request.state);
+    if (!callback.ok) return { ok: false, reason: callback.reason };
+
+    const { idToken } = await this.oidc.exchangeCode({
+      code: callback.code,
+      codeVerifier: request.codeVerifier,
+      redirectUri: request.redirectUri,
+    });
+
+    const verified = await this.oidc.verifyIdToken(idToken, request.nonce);
+    if (!verified.ok) return { ok: false, reason: verified.reason };
+
+    const user = await this.prisma.user.upsert({
+      where: { oidcSubject: verified.identity.subject },
+      create: {
+        oidcSubject: verified.identity.subject,
+        email: verified.identity.email ?? `${verified.identity.subject}@users.noreply`,
+        displayName: verified.identity.name ?? verified.identity.email ?? verified.identity.subject,
+      },
+      update: {
+        email: verified.identity.email ?? undefined,
+        displayName: verified.identity.name ?? undefined,
+      },
+      select: { id: true },
+    });
+
+    // A user may hold memberships in several cabinets; cabinet selection is a
+    // later slice. For now the first active membership scopes the session.
+    const membership = await this.prisma.membership.findFirst({
+      where: { userId: user.id, status: "ACTIVE" },
+      select: { id: true, cabinetId: true },
+    });
+    if (!membership) return { ok: false, reason: "NO_ACTIVE_MEMBERSHIP" };
+
+    const session = await this.sessions.create({
+      userId: user.id,
+      membershipId: membership.id,
+      cabinetId: membership.cabinetId,
+      ttlSeconds: this.config.cookie.ttlSeconds,
+      now: new Date(input.now * 1000),
+    });
+
+    const sessionToken = createSessionToken(
+      { sid: session.id, exp: Math.floor(session.expiresAt.getTime() / 1000) },
+      this.config.sessionSecret,
+    );
+
+    return { ok: true, sessionToken, maxAgeSeconds: this.config.cookie.ttlSeconds };
+  }
+
+  /** Revokes the cookie's session if present. Always safe to call. */
+  async logout(sessionToken: string | null, now: number): Promise<void> {
+    if (!this.config.enabled || !sessionToken) return;
+
+    const payload = readSessionToken(sessionToken, this.config.sessionSecret, now);
+    if (!payload) return;
+
+    await this.sessions.revoke(payload.sid, new Date(now * 1000));
+  }
+}
