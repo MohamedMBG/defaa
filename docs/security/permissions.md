@@ -107,3 +107,27 @@ The policy returns machine-readable deny reasons for audit and non-disclosing
 HTTP mapping. Behaviour is pinned by
 `packages/contracts/src/team-policy.test.ts`, including self-escalation and
 mass-assignment cases.
+
+## Request enforcement (API)
+
+The pure decisions above are enforced on every HTTP request by the NestJS API:
+
+- `RequestContextMiddleware` stamps each request with a correlation `requestId`,
+  reusing an inbound `x-request-id` when present. Problem-details error bodies
+  and logs carry this id.
+- `@RequirePermission('<permission>')` marks a route or controller as requiring
+  a functional permission. Undecorated routes (health, version, and future OIDC
+  callbacks) are public.
+- The global `PermissionsGuard` reads that metadata and calls
+  `assertFunctionalPermission`, which maps deny reasons to non-disclosing
+  responses: `401 AUTHENTICATION_REQUIRED` when no subject is resolved, and
+  `403 AUTHORIZATION_DENIED` for an inactive membership or a missing permission.
+
+The authenticated subject (`request.authzSubject`) is populated by the OIDC
+session layer, delivered in a separate slice; until then protected routes
+correctly answer 401. Database-connection tenant scoping — connecting as the
+non-superuser `dossier_app` role and setting `app.current_cabinet_id` per
+request so RLS is actually enforced at runtime — is likewise a separate slice.
+
+Behaviour is pinned by `apps/api/src/permissions.guard.test.ts` and
+`apps/api/src/request-context.test.ts`.
