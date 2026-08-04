@@ -7,7 +7,8 @@ export type ProblemCode =
   | "AUTHENTICATION_REQUIRED"
   | "AUTHORIZATION_DENIED"
   | "RESOURCE_NOT_FOUND"
-  | "VALIDATION_FAILED";
+  | "VALIDATION_FAILED"
+  | "CONFLICT";
 
 export interface ProblemDetailsInput {
   status: number;

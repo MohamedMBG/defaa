@@ -317,3 +317,28 @@ deactivated target — return a non-disclosing `403`. An unknown membership retu
 
 Behaviour is pinned by `apps/api/src/team/team.service.integration.test.ts`
 (apply path plus every deny path) against the CI Postgres service.
+
+## Team invitations (implemented)
+
+Invitees have no OIDC identity until they first sign in, so a pending
+`Invitation` (tenant-owned, RLS; migration `20260804010000_invitation`) holds the
+state rather than a placeholder user.
+
+- `POST /api/v1/team/invitations` (`team.invite`) — parses
+  `invitationCreateSchema`, runs `canInviteMembership` server-side (active +
+  `team.invite`; `OWNER` preset needs `cabinet.manage`; an actor without
+  `cabinet.manage` cannot seed a permission it does not hold), then creates a
+  `PENDING` invitation (tenant-scoped) seeding the accepted membership's grants.
+  A duplicate email in the cabinet returns `409`; a policy denial returns `403`.
+- On the invitee's first sign-in, `AuthService.completeLogin` finds no active
+  membership and consumes a `PENDING` invitation matching the **verified** email,
+  creating (or activating) their membership with the seeded grants and marking
+  the invitation `ACCEPTED`. Matching by verified email prevents a different
+  signed-in user claiming someone else's invitation.
+
+Both creation and acceptance are audited. The acceptance path runs on the base
+connection (it spans the global users table and matches by email before the
+tenant context exists); creation is tenant-scoped via `withTenant`.
+
+Behaviour is pinned by `apps/api/src/team/invitation.service.integration.test.ts`
+(create, duplicate, deny, accept-on-login) against the CI Postgres service.

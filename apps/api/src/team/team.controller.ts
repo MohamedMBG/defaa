@@ -1,14 +1,18 @@
-import { membershipAdminUpdateSchema } from "@dossier-calm/contracts";
-import { Body, Controller, Get, Param, Patch, Req } from "@nestjs/common";
+import { invitationCreateSchema, membershipAdminUpdateSchema } from "@dossier-calm/contracts";
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req } from "@nestjs/common";
 
 import { RequirePermission } from "../permissions.guard.js";
 import { ProblemDetailsException } from "../problem-details.js";
 import { resolveRequestId, type TenantRequest } from "../request-context.js";
+import { InvitationService, type InvitationSummary } from "./invitation.service.js";
 import { TeamService, type MembershipSummary } from "./team.service.js";
 
 @Controller("team")
 export class TeamController {
-  constructor(private readonly team: TeamService) {}
+  constructor(
+    private readonly team: TeamService,
+    private readonly invitations: InvitationService,
+  ) {}
 
   @Get("memberships")
   @RequirePermission("team.view")
@@ -74,5 +78,60 @@ export class TeamController {
     }
 
     return outcome.membership;
+  }
+
+  @Post("invitations")
+  @RequirePermission("team.invite")
+  @HttpCode(201)
+  async invite(@Req() request: TenantRequest, @Body() body: unknown): Promise<InvitationSummary> {
+    const requestId = resolveRequestId(request);
+
+    const parsed = invitationCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new ProblemDetailsException({
+        status: 422,
+        code: "VALIDATION_FAILED",
+        title: "Validation failed",
+        detail: "One or more fields are invalid.",
+        requestId,
+        errors: parsed.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          code: "INVALID",
+          messageKey: "validation.invalid",
+        })),
+      });
+    }
+
+    const outcome = await this.invitations.create(
+      {
+        cabinetId: request.cabinetId as string,
+        actorUserId: request.userId as string,
+        actorSubject: request.authzSubject!,
+        requestId,
+      },
+      parsed.data,
+    );
+
+    if (outcome.status === "CONFLICT") {
+      throw new ProblemDetailsException({
+        status: 409,
+        code: "CONFLICT",
+        title: "Already invited",
+        detail: "An invitation for this email already exists in the cabinet.",
+        requestId,
+      });
+    }
+
+    if (outcome.status === "DENIED") {
+      throw new ProblemDetailsException({
+        status: 403,
+        code: "AUTHORIZATION_DENIED",
+        title: "Access denied",
+        detail: "Creating this invitation is not permitted.",
+        requestId,
+      });
+    }
+
+    return outcome.invitation;
   }
 }

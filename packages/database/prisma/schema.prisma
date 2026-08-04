@@ -53,6 +53,12 @@ enum DossierAccessEffect {
   DENY
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
 model Cabinet {
   id          String        @id @default(uuid()) @db.Uuid
   name        String
@@ -63,6 +69,7 @@ model Cabinet {
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   audit       AuditEvent[]
   memberships Membership[]
+  invitations Invitation[]
 
   @@map("cabinets")
 }
@@ -198,4 +205,29 @@ model DossierAccessRule {
   @@unique([membershipId, dossierId])
   @@index([cabinetId, dossierId])
   @@map("dossier_access_rules")
+}
+
+/// A pending team invitation. Invited people have no OIDC identity yet, so the
+/// invitation lives here (not as a User/Membership) until the person signs in
+/// with a matching email, at which point a Membership is created and activated.
+/// `permissions` seeds the accepted membership's grants. Tenant-owned (RLS);
+/// acceptance matches by email on the base connection before the tenant is known.
+model Invitation {
+  id              String           @id @default(uuid()) @db.Uuid
+  cabinetId       String           @map("cabinet_id") @db.Uuid
+  email           String
+  rolePreset      RolePreset       @map("role_preset")
+  accessMode      DossierAccessMode @default(ASSIGNED_ONLY) @map("access_mode")
+  language        String           @default("fr")
+  permissions     String[]
+  status          InvitationStatus @default(PENDING)
+  invitedByUserId String?          @map("invited_by_user_id") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt       DateTime?        @map("expires_at") @db.Timestamptz(6)
+  acceptedAt      DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  cabinet         Cabinet          @relation(fields: [cabinetId], references: [id], onDelete: Cascade)
+
+  @@unique([cabinetId, email])
+  @@index([email, status])
+  @@map("invitations")
 }

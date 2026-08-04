@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTH_REQUEST_COOKIE, AuthService } from "./auth.service.js";
 import type { OidcClient } from "./oidc-client.js";
 import type { PrismaService } from "../prisma.service.js";
+import type { InvitationService } from "../team/invitation.service.js";
 import { readSessionToken } from "./session-cookie.js";
 import { readCookiePayload, signCookiePayload } from "./signed-cookie.js";
 import type { SessionService } from "./session.service.js";
@@ -69,17 +70,25 @@ function sessionsStub(revoke = vi.fn()): SessionService {
   } as unknown as SessionService;
 }
 
+function invitationsStub(
+  membership: { id: string; cabinetId: string } | null = null,
+): InvitationService {
+  return { acceptForLogin: vi.fn(async () => membership) } as unknown as InvitationService;
+}
+
 function service(overrides: {
   config?: AuthSessionConfig;
   oidc?: OidcClient | null;
   prisma?: PrismaService;
   sessions?: SessionService;
+  invitations?: InvitationService;
 }): AuthService {
   return new AuthService(
     overrides.config ?? config,
     overrides.oidc === undefined ? oidcStub() : overrides.oidc,
     overrides.prisma ?? prismaStub({ id: "m1", cabinetId: "c1" }),
     overrides.sessions ?? sessionsStub(),
+    overrides.invitations ?? invitationsStub(),
   );
 }
 
@@ -163,13 +172,22 @@ describe("AuthService.completeLogin", () => {
     expect(result).toEqual({ ok: false, reason: "SIGNATURE_INVALID" });
   });
 
-  it("fails when the user has no active membership", async () => {
+  it("fails when the user has no active membership and no invitation", async () => {
     const result = await service({ prisma: prismaStub(null) }).completeLogin({
       query,
       authRequestToken: authRequestToken(),
       now: NOW,
     });
     expect(result).toEqual({ ok: false, reason: "NO_ACTIVE_MEMBERSHIP" });
+  });
+
+  it("accepts a pending invitation when the user has no membership yet", async () => {
+    const result = await service({
+      prisma: prismaStub(null),
+      invitations: invitationsStub({ id: "m2", cabinetId: "c2" }),
+    }).completeLogin({ query, authRequestToken: authRequestToken(), now: NOW });
+
+    expect(result.ok).toBe(true);
   });
 });
 

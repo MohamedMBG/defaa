@@ -9,6 +9,16 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Team invitations end-to-end in `apps/api`: `POST /api/v1/team/invitations`
+  (`team.invite`) creates a pending `Invitation` (migration
+  `20260804010000_invitation`, tenant-owned with RLS) after the
+  `canInviteMembership` policy, seeding the accepted membership's grants;
+  duplicate emails return `409`. Invitees have no OIDC identity yet, so the
+  invitation — not a placeholder user — holds the pending state. On the invitee's
+  first sign-in, `completeLogin` consumes a pending invitation matching their
+  verified email, creating and activating their membership with the seeded
+  grants and marking the invitation accepted. Both paths are audited. Verified
+  end-to-end against a live Postgres (create, duplicate, deny, and accept-on-login).
 - Team membership administration API in `apps/api`: `GET /api/v1/team/memberships`
   (lists the cabinet's memberships) and `PATCH /api/v1/team/memberships/:id`
   (role preset, granular permissions, access mode, status, language). The
