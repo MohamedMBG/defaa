@@ -13,7 +13,9 @@ export interface CreateSessionInput {
 /** A valid session with the membership fields the auth middleware needs. */
 export interface ResolvedSession {
   id: string;
+  userId: string;
   membership: {
+    id: string;
     cabinetId: string;
     status: string;
     accessMode: string;
@@ -49,8 +51,10 @@ export class SessionService {
       where: { id: sessionId, revokedAt: null, expiresAt: { gt: now } },
       select: {
         id: true,
+        userId: true,
         membership: {
           select: {
+            id: true,
             cabinetId: true,
             status: true,
             accessMode: true,

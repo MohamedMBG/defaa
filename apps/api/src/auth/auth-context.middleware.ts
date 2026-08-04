@@ -60,6 +60,8 @@ export class AuthContextMiddleware implements NestMiddleware {
       permissions: session.membership.permissions.map((grant) => grant.permission),
     });
     request.cabinetId = session.membership.cabinetId;
+    request.userId = session.userId;
+    request.membershipId = session.membership.id;
     next();
   }
 }

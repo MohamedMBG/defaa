@@ -9,6 +9,24 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Team membership administration API in `apps/api`: `GET /api/v1/team/memberships`
+  (lists the cabinet's memberships) and `PATCH /api/v1/team/memberships/:id`
+  (role preset, granular permissions, access mode, status, language). The
+  permission guard gates the routes; `TeamService` re-checks the full
+  `canAdministerMembershipUpdate` policy server-side, applies the change and any
+  permission-grant replacement in one tenant-scoped (`withTenant`) transaction,
+  bumps `accessVersion` so the change takes effect on the next request, and
+  writes an audit event. Denials (self-modification, missing permission,
+  deactivated target, unheld-permission grant, owner-preset without
+  `cabinet.manage`) return non-disclosing responses. A live-Postgres integration
+  test covers the apply path (grants, `accessVersion`, audit) and every deny
+  path.
+- Append-only `AuditService` writing security/administrative events on the base
+  connection (outside the tenant transaction, so a tenant-scoped failure cannot
+  roll back the audit trail), with redacted id-only metadata.
+- The authentication middleware now also exposes the resolved caller's user and
+  membership ids on the request, for audit attribution and self-modification
+  checks.
 - OIDC login endpoints in `apps/api` (`GET /api/v1/auth/login`,
   `GET /api/v1/auth/callback`, `POST /api/v1/auth/logout`) completing the
   authentication loop. `AuthService` drives the authorization-code flow
