@@ -152,6 +152,37 @@ export const dossierAccessRuleListQuerySchema = z
 
 export type DossierAccessRuleListQuery = z.infer<typeof dossierAccessRuleListQuerySchema>;
 
+// --- Emergency access recovery ----------------------------------------------
+
+/**
+ * Break-glass recovery on one dossier (ADR 0012). Body of
+ * `POST /dossiers/:id/emergency-access`.
+ *
+ * The justification is the whole point of the operation: `canAccessDossier`
+ * grants `OWNER_EMERGENCY` only on the understanding that the caller "MUST audit
+ * and visibly justify it" (permissions.ts). It is stored on the resulting access
+ * rule, where a reviewer sees it beside the access it created — never copied into
+ * audit metadata, which stays ids and closed vocabulary.
+ *
+ * Nothing else is accepted: no cabinet, no membership, no effect, no validity
+ * window. The rule this writes is always an open-ended ALLOW for the caller's own
+ * membership on the dossier named in the route.
+ */
+export const dossierEmergencyAccessSchema = z
+  .object({
+    justification: reasonField,
+  })
+  .strict();
+
+export type DossierEmergencyAccess = z.infer<typeof dossierEmergencyAccessSchema>;
+
+/**
+ * Marks a rule as break-glass in the rule listing itself, so an administrator
+ * reviewing who may open a file can see at a glance which ALLOW was granted
+ * under emergency recovery rather than deliberately.
+ */
+export const EMERGENCY_ACCESS_REASON_PREFIX = "Emergency recovery: ";
+
 export interface DossierAccessActor extends AuthzSubject {
   membershipId: string;
 }

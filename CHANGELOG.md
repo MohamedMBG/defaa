@@ -11,6 +11,20 @@ surfaces — and is exercised only through its own tests and by hand.
 
 ### Added
 
+- Emergency access recovery — `POST /api/v1/dossiers/:id/emergency-access`
+  (ADR 0012). Access rules are revocable, so a cabinet could revoke the last
+  effective ALLOW on a confidential file and strand it permanently: nobody could
+  open it, and nobody could write a rule for it either, because the write path
+  resolves dossier access first. An owner or administrator (`cabinet.manage`) can
+  now recover one such file with a required justification. It is not a bypass —
+  the service feeds the evaluator's own `ownerEmergencyAccess` input and takes its
+  answer, so an explicit DENY still refuses, a membership with no dossier access
+  still refuses, and an existing rule is never rewritten. Recovery persists an
+  open-ended ALLOW for the caller on that one dossier and nothing else: no
+  cabinet-wide grant, no functional permission, no second file. Repeating it
+  writes no second rule. Every recovery is audited at CRITICAL severity and every
+  refusal at WARNING, with ids only — the justification is stored on the rule,
+  labelled as break-glass, where a reviewer sees it beside the access it bought.
 - Per-dossier access rules under `/api/v1/dossiers/:id/access-rules` — list,
   create, update, and revoke the explicit ALLOW/DENY exceptions that decide who
   may open one file (ADR 0011). `DossierAccessRule` and

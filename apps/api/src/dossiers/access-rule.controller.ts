@@ -2,6 +2,7 @@ import {
   dossierAccessRuleCreateSchema,
   dossierAccessRuleListQuerySchema,
   dossierAccessRuleUpdateSchema,
+  dossierEmergencyAccessSchema,
   type DossierAccessRuleValidationIssue,
 } from "@dossier-calm/contracts";
 import {
@@ -209,5 +210,72 @@ export class DossierAccessRuleController {
       );
     }
     if (outcome.status !== "OK") throw notFound(requestId);
+  }
+
+  /**
+   * Break-glass recovery (ADR 0012). Restores the caller's access to ONE
+   * restricted dossier that no longer has an effective ALLOW — the state a
+   * cabinet can otherwise reach by revoking the last rule, after which nobody,
+   * owner included, can open the file or write a rule for it.
+   *
+   * `cabinet.manage` gates it, which exactly the OWNER and ADMINISTRATOR presets
+   * hold, so no new permission was needed. The service re-checks it and feeds the
+   * evaluator's own `ownerEmergencyAccess` input rather than bypassing it: an
+   * explicit DENY still wins, `NONE` still refuses, and an ordinary dossier is
+   * still decided by the access mode.
+   *
+   * It grants one membership access to one dossier. Not cabinet-wide, not a
+   * functional permission, and never a second file.
+   */
+  @Post(":id/emergency-access")
+  @RequirePermission("cabinet.manage")
+  @HttpCode(200)
+  async recoverEmergencyAccess(
+    @Req() request: TenantRequest,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ): Promise<AccessRuleSummary> {
+    const requestId = resolveRequestId(request);
+    const parsed = dossierEmergencyAccessSchema.safeParse(body);
+    if (!parsed.success) throw validationFailed(requestId, parsed.error.issues);
+
+    const outcome = await this.accessRules.recoverEmergencyAccess(
+      this.context(request),
+      id,
+      parsed.data,
+    );
+
+    if (outcome.status === "DENIED") {
+      throw denied(requestId, "Emergency access recovery requires an additional permission.");
+    }
+    if (outcome.status === "BLOCKED_BY_DENY") {
+      throw new ProblemDetailsException({
+        status: 409,
+        code: "CONFLICT",
+        title: "Blocked by an explicit deny",
+        detail:
+          "An explicit DENY rule on this dossier names your membership. Emergency access does not override it, and it is not rewritten automatically. Have the deny revoked first.",
+        requestId,
+      });
+    }
+    if (outcome.status === "BLOCKED_BY_INEFFECTIVE_RULE") {
+      throw new ProblemDetailsException({
+        status: 409,
+        code: "CONFLICT",
+        title: "An access rule already names you",
+        detail:
+          "Your access rule on this dossier is not an ALLOW in effect right now. Recovery does not rewrite an existing decision. Amend that rule instead.",
+        requestId,
+      });
+    }
+    if (outcome.status === "BLOCKED_BY_ACCESS_MODE") {
+      throw denied(
+        requestId,
+        "Your cabinet membership's access mode does not permit reaching this dossier.",
+      );
+    }
+    // A dossier in another cabinet and one that does not exist are the same 404.
+    if (outcome.status !== "OK") throw notFound(requestId);
+    return outcome.rule;
   }
 }

@@ -9,6 +9,7 @@ import {
   dossierAccessRuleInputSchema,
   dossierAccessRuleListQuerySchema,
   dossierAccessRuleUpdateSchema,
+  dossierEmergencyAccessSchema,
   isAccessRuleEffectiveAt,
   validateAccessRuleWindow,
 } from "./index.js";
@@ -322,5 +323,35 @@ describe("dossierAccessRuleListQuerySchema", () => {
 
   it("rejects an unknown filter", () => {
     expect(dossierAccessRuleListQuerySchema.safeParse({ membershipId: "x" }).success).toBe(false);
+  });
+});
+
+describe("dossierEmergencyAccessSchema", () => {
+  it("accepts a trimmed justification", () => {
+    expect(dossierEmergencyAccessSchema.parse({ justification: "  last allow revoked  " })).toEqual(
+      { justification: "last allow revoked" },
+    );
+  });
+
+  it("requires a non-empty, bounded justification", () => {
+    // canAccessDossier grants OWNER_EMERGENCY only on the understanding that the
+    // caller visibly justifies it; an empty reason defeats the whole point.
+    expect(dossierEmergencyAccessSchema.safeParse({}).success).toBe(false);
+    expect(dossierEmergencyAccessSchema.safeParse({ justification: "   " }).success).toBe(false);
+    expect(dossierEmergencyAccessSchema.safeParse({ justification: "x".repeat(501) }).success).toBe(
+      false,
+    );
+  });
+
+  it("accepts nothing else", () => {
+    // The rule it writes is always an open-ended ALLOW for the caller's own
+    // membership on the dossier named in the route.
+    for (const field of ["membershipId", "dossierId", "cabinetId", "effect", "validUntil"]) {
+      expect(
+        dossierEmergencyAccessSchema.safeParse({ justification: "ok", [field]: TARGET_MEMBERSHIP })
+          .success,
+        field,
+      ).toBe(false);
+    }
   });
 });

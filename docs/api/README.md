@@ -62,6 +62,7 @@ Per-dossier access rules (ADR 0011), implemented in
 | POST   | `/api/v1/dossiers/:id/access-rules`         | `dossier.manage_access` |
 | PATCH  | `/api/v1/dossiers/:id/access-rules/:ruleId` | `dossier.manage_access` |
 | DELETE | `/api/v1/dossiers/:id/access-rules/:ruleId` | `dossier.manage_access` |
+| POST   | `/api/v1/dossiers/:id/emergency-access`     | `cabinet.manage`        |
 
 Contracts and behaviour:
 
@@ -137,6 +138,29 @@ Access rules — behaviour:
   `PATCH`, since only one bound may be supplied. `GET` returns expired and
   not-yet-active rules with `isEffective: false`; `?effectiveOnly=true` narrows to
   what `canAccessDossier` would apply right now.
+- **Emergency access recovery** (ADR 0012) — `POST /dossiers/:id/emergency-access`
+  with `{ "justification": "…" }` repairs the one unreachable state the API can
+  otherwise produce: a restricted dossier whose last effective ALLOW was revoked,
+  which nobody can open and for which nobody can write a rule. Gated on
+  `cabinet.manage`, held by exactly the OWNER and ADMINISTRATOR presets.
+
+  It is not a bypass: the service feeds the evaluator's own
+  `ownerEmergencyAccess` input and takes its answer, so an explicit DENY still
+  refuses (`409`), `accessMode: NONE` and an inactive membership still refuse
+  (`403`), and a non-restricted dossier is decided by the ordinary access mode.
+  A rule that exists but is not an effective ALLOW is refused (`409`), never
+  rewritten.
+
+  On success it persists an open-ended ALLOW for the caller's own membership on
+  that one dossier, carrying the justification as the rule's `reason` behind an
+  `Emergency recovery: ` prefix. Nothing cabinet-wide, no functional permission,
+  no second file. Repeating it writes no second rule (`created: false`), and a
+  dossier in another cabinet is the same `404` as one that does not exist.
+
+  Audited as `dossier.emergency_access_recovered` at **CRITICAL** severity; a
+  refused attempt on an existing dossier is `dossier.emergency_access_refused` at
+  `WARNING`. Metadata is ids only — the justification stays on the rule.
+
 - **Restriction never removes the restrictor's own access** (ADR 0011). Setting
   `isRestricted=true` — or creating a dossier already restricted — guarantees the
   caller an effective ALLOW in the same transaction: one is created if none

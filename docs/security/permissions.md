@@ -153,7 +153,8 @@ aggregate shown on a screen is computed over the records the viewer may see.
   mode, and owner emergency access.
 - **Restricted dossiers require an explicit allow** — assignment or a broad
   access mode is not enough. Cabinet owner emergency access may open one without
-  an allow, but the caller MUST audit and visibly justify it.
+  an allow, but the caller MUST audit and visibly justify it — implemented as
+  `POST /api/v1/dossiers/:id/emergency-access` (ADR 0012).
 - Access modes: `ALL_NON_RESTRICTED`, `ASSIGNED_ONLY`, `SELECTED_ONLY`,
   `ALL_EXCEPT_DENIED`, `NONE`.
 
@@ -262,6 +263,30 @@ Behaviour is pinned by
 `apps/api/src/dossiers/access-rule.service.integration.test.ts` (authorization,
 tenancy, duplicates, windows, DENY precedence, the restriction guarantee, and the
 audit trail) against a real Postgres.
+
+### Emergency access recovery (ADR 0012)
+
+Rules are revocable, so a cabinet can revoke the last effective ALLOW on a
+restricted dossier and strand it: nobody can open it, and nobody can write a rule
+for it either, because the write path resolves dossier access first.
+
+`POST /api/v1/dossiers/:id/emergency-access` recovers it, gated on
+`cabinet.manage` (exactly the OWNER and ADMINISTRATOR presets — break-glass is
+not a capability to delegate, so it gets no permission of its own). The service
+re-checks the permission, then supplies the evaluator's `ownerEmergencyAccess`
+input and takes `canAccessDossier`'s answer. There is no second authorization
+path: explicit DENY, `ACCESS_MODE_NONE`, and an inactive membership all still
+refuse, because each is evaluated before the emergency branch.
+
+On success it persists an open-ended ALLOW for the caller's own membership on
+that one dossier — nothing cabinet-wide, no functional permission, no second file
+— carrying the required justification as the rule's `reason`. An existing rule
+that is not an effective ALLOW is refused rather than rewritten, matching the
+ADR 0011 restriction rule. Repeating the call writes no second rule.
+
+Recoveries are audited as `dossier.emergency_access_recovered` at **CRITICAL**
+severity and refusals as `dossier.emergency_access_refused` at `WARNING`, with
+ids and closed vocabulary only; the justification stays on the rule.
 
 ## Request enforcement (API)
 

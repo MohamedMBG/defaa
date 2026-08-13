@@ -1,10 +1,16 @@
 import {
+  EMERGENCY_ACCESS_REASON_PREFIX,
+  type DenyReason,
+  type DossierAccessContext,
   type DossierAccessRuleCreate,
   type DossierAccessRuleListQuery,
   type DossierAccessRuleUpdate,
   type DossierAccessRuleValidationIssue,
   type DossierAccessManageDecision,
+  type DossierEmergencyAccess,
+  canAccessDossier,
   canManageDossierAccessRule,
+  hasPermission,
   isAccessRuleEffectiveAt,
   validateAccessRuleWindow,
 } from "@dossier-calm/contracts";
@@ -78,6 +84,26 @@ export type RevokeAccessRuleOutcome =
   | { status: "DOSSIER_NOT_ACCESSIBLE" }
   | { status: "NOT_FOUND" }
   | { status: "DENIED"; decision: Extract<DossierAccessManageDecision, { granted: false }> };
+
+export type EmergencyAccessOutcome =
+  | {
+      status: "OK";
+      rule: AccessRuleSummary;
+      /** False when an effective ALLOW already existed — the repeat case. */
+      created: boolean;
+      /** `OWNER_EMERGENCY` when break-glass was what granted it. */
+      decisionReason: "OWNER_EMERGENCY" | "ALLOWED";
+    }
+  /** No such dossier in the caller's cabinet. Indistinguishable from another cabinet's. */
+  | { status: "NOT_FOUND" }
+  /** The caller lacks `cabinet.manage`. */
+  | { status: "DENIED" }
+  /** An explicit DENY names the caller; emergency access does not override it. */
+  | { status: "BLOCKED_BY_DENY" }
+  /** The caller's own rule is not an effective ALLOW; it is not rewritten. */
+  | { status: "BLOCKED_BY_INEFFECTIVE_RULE" }
+  /** The caller's access mode refuses the dossier for a reason break-glass does not address. */
+  | { status: "BLOCKED_BY_ACCESS_MODE"; reason: DenyReason };
 
 const RULE_SELECT = {
   id: true,
@@ -311,6 +337,172 @@ export class DossierAccessRuleService {
     }
 
     return outcome.status === "OK" ? { status: "OK" } : outcome;
+  }
+
+  /**
+   * Break-glass recovery on one dossier (ADR 0012).
+   *
+   * The failure this repairs: a restricted dossier whose last effective ALLOW is
+   * revoked becomes unreachable by everyone, including the cabinet owner —
+   * `canAccessDossier` requires an explicit ALLOW on a restricted file under
+   * every access mode, and nobody can write one for a file they cannot open.
+   *
+   * This is NOT a bypass. It feeds the evaluator's own `ownerEmergencyAccess`
+   * input and takes its answer, so every existing rule still holds:
+   *
+   * - an explicit DENY still wins — it is checked before the emergency branch;
+   * - `ACCESS_MODE_NONE` and an inactive membership still refuse;
+   * - a non-restricted dossier is decided by the ordinary access mode, because
+   *   emergency access only speaks to the restricted-without-ALLOW case.
+   *
+   * What it adds is durability and a record. Emergency access alone would open
+   * the file for exactly one evaluation, so recovery persists an open-ended ALLOW
+   * for the caller carrying their justification, and audits the invocation at
+   * CRITICAL severity. The access it grants is one dossier for one membership:
+   * no cabinet-wide grant, no new functional permission, nothing that reaches a
+   * second file.
+   *
+   * Repeating it is safe. A second call finds the effective ALLOW and writes no
+   * second rule, and a rule that appears concurrently is treated the same way.
+   * A rule that exists but is not an effective ALLOW is never rewritten — the
+   * same refusal ADR 0011 makes when restricting.
+   */
+  async recoverEmergencyAccess(
+    context: DossierContext,
+    dossierId: string,
+    input: DossierEmergencyAccess,
+  ): Promise<EmergencyAccessOutcome> {
+    // Owner/administrator only. `cabinet.manage` is held by exactly those two
+    // presets, so break-glass needs no permission of its own. Re-checked here
+    // rather than trusting the route guard alone.
+    if (!hasPermission(context.actorSubject, "cabinet.manage")) {
+      return { status: "DENIED" };
+    }
+
+    const now = new Date();
+
+    const outcome = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      // RLS-confined: another cabinet's dossier has no row here, so a foreign id
+      // and a nonexistent one are the same answer.
+      const dossier = await tx.dossier.findFirst({
+        where: { id: dossierId },
+        select: { id: true, isRestricted: true },
+      });
+      if (!dossier) return { status: "NOT_FOUND" } as const;
+
+      const own = await tx.dossierAccessRule.findFirst({
+        where: { dossierId, membershipId: context.actorMembershipId },
+        select: RULE_SELECT,
+      });
+      const assignment = await tx.dossierAssignment.findFirst({
+        where: { dossierId, membershipId: context.actorMembershipId },
+        select: { id: true },
+      });
+
+      const effective = own !== null && isAccessRuleEffectiveAt(own, now);
+      const accessContext: DossierAccessContext = {
+        isRestricted: dossier.isRestricted,
+        isAssigned: assignment !== null,
+        isExplicitlyAllowed: effective && own.effect === "ALLOW",
+        isExplicitlyDenied: effective && own.effect === "DENY",
+        // The one input this operation supplies. Everything else is stored fact.
+        ownerEmergencyAccess: true,
+      };
+
+      const decision = canAccessDossier(context.actorSubject, accessContext);
+      if (!decision.granted) {
+        if (decision.reason === "EXPLICIT_DENY") return { status: "BLOCKED_BY_DENY" } as const;
+        return { status: "BLOCKED_BY_ACCESS_MODE", reason: decision.reason } as const;
+      }
+
+      if (own) {
+        // A lapsed ALLOW, or a lapsed DENY that no longer blocks: either way it
+        // is a decision a human wrote, and recovery does not rewrite it.
+        if (!(effective && own.effect === "ALLOW")) {
+          return { status: "BLOCKED_BY_INEFFECTIVE_RULE" } as const;
+        }
+        return {
+          status: "OK",
+          rule: this.toSummary(own, now),
+          created: false,
+          decisionReason: decision.reason,
+        } as const;
+      }
+
+      try {
+        const rule = await tx.dossierAccessRule.create({
+          data: {
+            cabinetId: context.cabinetId,
+            dossierId,
+            membershipId: context.actorMembershipId,
+            effect: "ALLOW",
+            reason: `${EMERGENCY_ACCESS_REASON_PREFIX}${input.justification}`,
+            createdBy: context.actorUserId,
+          },
+          select: RULE_SELECT,
+        });
+        return {
+          status: "OK",
+          rule: this.toSummary(rule, now),
+          created: true,
+          decisionReason: decision.reason,
+        } as const;
+      } catch (error) {
+        // Another administrator recovered the same dossier a moment ago. The
+        // unique constraint held; report the existing rule rather than failing.
+        if (!isUniqueViolation(error)) throw error;
+        const existing = await tx.dossierAccessRule.findFirstOrThrow({
+          where: { dossierId, membershipId: context.actorMembershipId },
+          select: RULE_SELECT,
+        });
+        return {
+          status: "OK",
+          rule: this.toSummary(existing, now),
+          created: false,
+          decisionReason: decision.reason,
+        } as const;
+      }
+    });
+
+    if (outcome.status === "OK") {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: "dossier.emergency_access_recovered",
+        // Break-glass. The one action in this codebase that warrants CRITICAL.
+        severity: "CRITICAL",
+        requestId: context.requestId,
+        // Ids and closed vocabulary. The justification lives on the rule, and no
+        // title, note, or party ever reaches the trail (AGENTS.md §6).
+        metadata: {
+          dossierId,
+          accessRuleId: outcome.rule.id,
+          membershipId: context.actorMembershipId,
+          created: outcome.created,
+          decisionReason: outcome.decisionReason,
+        },
+      });
+    } else if (
+      outcome.status === "BLOCKED_BY_DENY" ||
+      outcome.status === "BLOCKED_BY_INEFFECTIVE_RULE"
+    ) {
+      // A refused break-glass attempt on a file that exists is worth recording:
+      // it is someone reaching for a dossier they were deliberately kept out of.
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: "dossier.emergency_access_refused",
+        severity: "WARNING",
+        requestId: context.requestId,
+        metadata: {
+          dossierId,
+          membershipId: context.actorMembershipId,
+          reason: outcome.status,
+        },
+      });
+    }
+
+    return outcome;
   }
 
   /**

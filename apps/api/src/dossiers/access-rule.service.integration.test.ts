@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  EMERGENCY_ACCESS_REASON_PREFIX,
   ROLE_PRESET_PERMISSIONS,
   type AuthzSubject,
   type DossierAccessMode,
@@ -703,6 +704,379 @@ describeDb("dossier access rules", () => {
       where: { dossierId, membershipId: lawyerMembershipA },
     });
     expect(rules).toBe(1);
+  });
+
+  // --- Emergency access recovery (ADR 0012) ---------------------------------
+
+  describe("emergency access recovery", () => {
+    const justification = "الملف الوحيد المصرح به أُلغي بالخطأ";
+
+    /** An owner: `cabinet.manage` is held by the OWNER and ADMINISTRATOR presets. */
+    function ownerContext(preset: "OWNER" | "ADMINISTRATOR" = "OWNER"): DossierContext {
+      return {
+        ...lawyerContext(),
+        actorSubject: subject([...ROLE_PRESET_PERMISSIONS[preset]] as FunctionalPermission[]),
+      };
+    }
+
+    /**
+     * The failure this repairs: a restricted dossier whose only ALLOW is gone.
+     * Built through the real API — restrict (which self-preserves), then revoke
+     * that rule with a second authorized member.
+     */
+    async function strandedDossier(): Promise<string> {
+      const dossierId = await createDossier();
+      expect(
+        (await dossiers.update(ownerContext(), dossierId, { isRestricted: true })).status,
+      ).toBe("OK");
+
+      const own = await prisma.dossierAccessRule.findFirstOrThrow({
+        where: { dossierId, membershipId: lawyerMembershipA },
+        select: { id: true },
+      });
+      // Revoked by someone else: nobody may revoke a rule on their own membership.
+      await prisma.dossierAccessRule.delete({ where: { id: own.id } });
+
+      // Confirm the dossier really is unreachable before recovering it.
+      expect(await dossiers.findById(ownerContext(), dossierId)).toBeNull();
+      return dossierId;
+    }
+
+    it("an owner recovers a stranded dossier and access persists", async () => {
+      const dossierId = await strandedDossier();
+
+      const outcome = await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, {
+        justification,
+      });
+
+      expect(outcome.status).toBe("OK");
+      if (outcome.status === "OK") {
+        expect(outcome.created).toBe(true);
+        expect(outcome.decisionReason).toBe("OWNER_EMERGENCY");
+        expect(outcome.rule.effect).toBe("ALLOW");
+        expect(outcome.rule.isEffective).toBe(true);
+      }
+
+      // Durable, not a one-shot evaluation: an ordinary read now succeeds.
+      expect(await dossiers.findById(ownerContext(), dossierId)).not.toBeNull();
+
+      const rule = await prisma.dossierAccessRule.findFirstOrThrow({
+        where: { dossierId, membershipId: lawyerMembershipA },
+        select: { effect: true, reason: true, validFrom: true, validUntil: true, createdBy: true },
+      });
+      expect(rule.effect).toBe("ALLOW");
+      expect(rule.validFrom).toBeNull();
+      expect(rule.validUntil).toBeNull();
+      expect(rule.createdBy).toBe(lawyerA);
+      // The justification is stored where a reviewer sees it beside the access.
+      expect(rule.reason).toBe(`${EMERGENCY_ACCESS_REASON_PREFIX}${justification}`);
+    });
+
+    it("an administrator can recover too", async () => {
+      const dossierId = await strandedDossier();
+
+      const outcome = await accessRules.recoverEmergencyAccess(
+        ownerContext("ADMINISTRATOR"),
+        dossierId,
+        { justification },
+      );
+      expect(outcome.status).toBe("OK");
+    });
+
+    it("grants exactly one dossier — nothing cabinet-wide, no new permissions", async () => {
+      const stranded = await strandedDossier();
+      const otherStranded = await strandedDossier();
+
+      await accessRules.recoverEmergencyAccess(ownerContext(), stranded, { justification });
+
+      // The second restricted file stays shut.
+      expect(await dossiers.findById(ownerContext(), otherStranded)).toBeNull();
+      // One rule, on one dossier, for one membership.
+      const rules = await prisma.dossierAccessRule.findMany({
+        where: { membershipId: lawyerMembershipA, dossierId: { in: [stranded, otherStranded] } },
+        select: { dossierId: true },
+      });
+      expect(rules.map((r) => r.dossierId)).toEqual([stranded]);
+      // No functional permission was granted anywhere.
+      expect(
+        await prisma.permissionGrant.count({ where: { membershipId: lawyerMembershipA } }),
+      ).toBe(0);
+    });
+
+    it("is safely repeatable and writes no second rule", async () => {
+      const dossierId = await strandedDossier();
+
+      const first = await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, {
+        justification,
+      });
+      const second = await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, {
+        justification: "second attempt",
+      });
+
+      expect(first.status).toBe("OK");
+      expect(second.status).toBe("OK");
+      if (first.status === "OK" && second.status === "OK") {
+        expect(first.created).toBe(true);
+        expect(second.created).toBe(false);
+        expect(second.rule.id).toBe(first.rule.id);
+        // Once reachable, the ordinary evaluator grants it — no break-glass needed.
+        expect(second.decisionReason).toBe("ALLOWED");
+      }
+
+      expect(
+        await prisma.dossierAccessRule.count({
+          where: { dossierId, membershipId: lawyerMembershipA },
+        }),
+      ).toBe(1);
+      // The original justification is not overwritten by the repeat.
+      const rule = await prisma.dossierAccessRule.findFirstOrThrow({
+        where: { dossierId, membershipId: lawyerMembershipA },
+        select: { reason: true },
+      });
+      expect(rule.reason).toContain(justification);
+    });
+
+    it("concurrent recovery still yields exactly one rule", async () => {
+      const dossierId = await strandedDossier();
+
+      const [a, b] = await Promise.all([
+        accessRules.recoverEmergencyAccess(ownerContext(), dossierId, { justification }),
+        accessRules.recoverEmergencyAccess(ownerContext(), dossierId, { justification }),
+      ]);
+
+      expect([a.status, b.status]).toEqual(["OK", "OK"]);
+      expect(
+        await prisma.dossierAccessRule.count({
+          where: { dossierId, membershipId: lawyerMembershipA },
+        }),
+      ).toBe(1);
+    });
+
+    it("an explicit DENY is not overridden, and nothing is written", async () => {
+      const dossierId = await createDossier();
+      await dossiers.update(ownerContext(), dossierId, { isRestricted: true });
+      // Replace the self-preserved ALLOW with a deliberate DENY.
+      await prisma.dossierAccessRule.deleteMany({
+        where: { dossierId, membershipId: lawyerMembershipA },
+      });
+      await prisma.dossierAccessRule.create({
+        data: {
+          cabinetId: cabinetA,
+          dossierId,
+          membershipId: lawyerMembershipA,
+          effect: "DENY",
+          reason: "excluded by the managing partner",
+        },
+      });
+
+      const outcome = await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, {
+        justification,
+      });
+      expect(outcome.status).toBe("BLOCKED_BY_DENY");
+
+      // The deny stands, unrewritten, and no ALLOW appeared beside it.
+      const rules = await prisma.dossierAccessRule.findMany({
+        where: { dossierId, membershipId: lawyerMembershipA },
+        select: { effect: true, reason: true },
+      });
+      expect(rules).toHaveLength(1);
+      expect(rules[0]?.effect).toBe("DENY");
+      expect(rules[0]?.reason).toBe("excluded by the managing partner");
+      expect(await dossiers.findById(ownerContext(), dossierId)).toBeNull();
+    });
+
+    it("a lapsed rule is refused rather than rewritten", async () => {
+      const dossierId = await createDossier();
+      await dossiers.update(ownerContext(), dossierId, { isRestricted: true });
+      await prisma.dossierAccessRule.deleteMany({
+        where: { dossierId, membershipId: lawyerMembershipA },
+      });
+      await prisma.dossierAccessRule.create({
+        data: {
+          cabinetId: cabinetA,
+          dossierId,
+          membershipId: lawyerMembershipA,
+          effect: "ALLOW",
+          reason: "lapsed cover",
+          validUntil: new Date("2020-01-01T00:00:00.000Z"),
+        },
+      });
+
+      const outcome = await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, {
+        justification,
+      });
+      expect(outcome.status).toBe("BLOCKED_BY_INEFFECTIVE_RULE");
+
+      const rule = await prisma.dossierAccessRule.findFirstOrThrow({
+        where: { dossierId, membershipId: lawyerMembershipA },
+        select: { reason: true, validUntil: true },
+      });
+      expect(rule.reason).toBe("lapsed cover");
+      expect(rule.validUntil).not.toBeNull();
+    });
+
+    it("a member without cabinet.manage is refused and writes nothing", async () => {
+      const dossierId = await strandedDossier();
+
+      // The LAWYER preset holds dossier.manage_access but not cabinet.manage.
+      expect(lawyerPreset).not.toContain("cabinet.manage");
+      const asLawyer = await accessRules.recoverEmergencyAccess(lawyerContext(), dossierId, {
+        justification,
+      });
+      expect(asLawyer.status).toBe("DENIED");
+
+      const asAssistant = await accessRules.recoverEmergencyAccess(assistantContext(), dossierId, {
+        justification,
+      });
+      expect(asAssistant.status).toBe("DENIED");
+
+      expect(await prisma.dossierAccessRule.count({ where: { dossierId } })).toBe(0);
+      expect(await dossiers.findById(ownerContext(), dossierId)).toBeNull();
+    });
+
+    it("an inactive membership cannot recover", async () => {
+      const dossierId = await strandedDossier();
+      const suspended: DossierContext = {
+        ...ownerContext(),
+        actorSubject: {
+          membershipStatus: "SUSPENDED",
+          accessMode: "ALL_NON_RESTRICTED",
+          permissions: new Set([...ROLE_PRESET_PERMISSIONS.OWNER] as FunctionalPermission[]),
+        },
+      };
+
+      const outcome = await accessRules.recoverEmergencyAccess(suspended, dossierId, {
+        justification,
+      });
+      // hasPermission refuses an inactive membership before anything else.
+      expect(outcome.status).toBe("DENIED");
+      expect(await prisma.dossierAccessRule.count({ where: { dossierId } })).toBe(0);
+    });
+
+    it("an access mode of NONE still refuses", async () => {
+      // Break-glass speaks only to the restricted-without-ALLOW case; it does not
+      // undo a membership deliberately given no dossier access at all.
+      const dossierId = await strandedDossier();
+      const noAccess: DossierContext = {
+        ...ownerContext(),
+        actorSubject: subject([...ROLE_PRESET_PERMISSIONS.OWNER] as FunctionalPermission[], "NONE"),
+      };
+
+      const outcome = await accessRules.recoverEmergencyAccess(noAccess, dossierId, {
+        justification,
+      });
+      expect(outcome.status).toBe("BLOCKED_BY_ACCESS_MODE");
+      if (outcome.status === "BLOCKED_BY_ACCESS_MODE") {
+        expect(outcome.reason).toBe("ACCESS_MODE_NONE");
+      }
+      expect(await prisma.dossierAccessRule.count({ where: { dossierId } })).toBe(0);
+    });
+
+    it("another cabinet's dossier is not found, and RLS writes nothing into it", async () => {
+      const inA = await strandedDossier();
+      const ownerB: DossierContext = {
+        ...lawyerContextB(),
+        actorSubject: subject([...ROLE_PRESET_PERMISSIONS.OWNER] as FunctionalPermission[]),
+      };
+
+      const outcome = await accessRules.recoverEmergencyAccess(ownerB, inA, { justification });
+      expect(outcome.status).toBe("NOT_FOUND");
+
+      // No rule for cabinet B's owner, and none created in cabinet A at all.
+      expect(
+        await prisma.dossierAccessRule.count({ where: { membershipId: lawyerMembershipB } }),
+      ).toBe(0);
+      expect(await prisma.dossierAccessRule.count({ where: { dossierId: inA } })).toBe(0);
+    });
+
+    it("a nonexistent dossier is the same 404 as another cabinet's", async () => {
+      const outcome = await accessRules.recoverEmergencyAccess(ownerContext(), randomUUID(), {
+        justification,
+      });
+      expect(outcome.status).toBe("NOT_FOUND");
+    });
+
+    it("recovers a dossier restricted with no rule at all", async () => {
+      // The self-preserve guarantee covers the API path; a row restricted by an
+      // administrator working directly in the database has no rule to inherit.
+      const dossierId = await createDossier();
+      await prisma.dossier.update({
+        where: { id: dossierId },
+        data: { isRestricted: true },
+      });
+      expect(await dossiers.findById(ownerContext(), dossierId)).toBeNull();
+
+      const outcome = await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, {
+        justification,
+      });
+      expect(outcome.status).toBe("OK");
+      expect(await dossiers.findById(ownerContext(), dossierId)).not.toBeNull();
+    });
+
+    describe("audit", () => {
+      let dossierId = "";
+
+      beforeEach(async () => {
+        dossierId = await strandedDossier();
+        await prisma.auditEvent.deleteMany({ where: { cabinetId: cabinetA } });
+      });
+
+      it("records the recovery at CRITICAL with ids only", async () => {
+        await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, { justification });
+
+        const events = await prisma.auditEvent.findMany({
+          where: { cabinetId: cabinetA },
+          select: { action: true, severity: true, actorUserId: true, metadata: true },
+        });
+        const recovery = events.find((e) => e.action === "dossier.emergency_access_recovered");
+
+        expect(recovery).toBeDefined();
+        expect(recovery?.severity).toBe("CRITICAL");
+        expect(recovery?.actorUserId).toBe(lawyerA);
+        const metadata = recovery?.metadata as Record<string, unknown>;
+        expect(metadata.dossierId).toBe(dossierId);
+        expect(metadata.membershipId).toBe(lawyerMembershipA);
+        expect(metadata.created).toBe(true);
+        expect(metadata.decisionReason).toBe("OWNER_EMERGENCY");
+
+        // No justification, title, notes, or party data in the trail.
+        const serialised = JSON.stringify(events);
+        expect(serialised).not.toContain(justification);
+        expect(serialised).not.toContain("ملف قواعد الوصول");
+      });
+
+      it("records a refused attempt at WARNING", async () => {
+        await prisma.dossierAccessRule.create({
+          data: {
+            cabinetId: cabinetA,
+            dossierId,
+            membershipId: lawyerMembershipA,
+            effect: "DENY",
+            reason: "deliberately excluded",
+          },
+        });
+        await prisma.auditEvent.deleteMany({ where: { cabinetId: cabinetA } });
+
+        const outcome = await accessRules.recoverEmergencyAccess(ownerContext(), dossierId, {
+          justification,
+        });
+        expect(outcome.status).toBe("BLOCKED_BY_DENY");
+
+        const refusal = await prisma.auditEvent.findFirstOrThrow({
+          where: { cabinetId: cabinetA, action: "dossier.emergency_access_refused" },
+          select: { severity: true, metadata: true },
+        });
+        expect(refusal.severity).toBe("WARNING");
+        expect((refusal.metadata as Record<string, unknown>).reason).toBe("BLOCKED_BY_DENY");
+      });
+
+      it("writes no audit event when the caller lacks the permission", async () => {
+        // A denial that never reached the tenant transaction has no dossier to
+        // reference, and logging it would let probing fill the trail.
+        await accessRules.recoverEmergencyAccess(lawyerContext(), dossierId, { justification });
+        expect(await prisma.auditEvent.count({ where: { cabinetId: cabinetA } })).toBe(0);
+      });
+    });
   });
 
   // --- Audit ----------------------------------------------------------------
