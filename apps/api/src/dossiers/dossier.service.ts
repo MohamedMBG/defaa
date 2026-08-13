@@ -4,6 +4,7 @@ import {
   type DossierListQuery,
   type DossierUpdate,
   hasPermission,
+  isAccessRuleEffectiveAt,
   updateChangesRestriction,
 } from "@dossier-calm/contracts";
 import { Injectable } from "@nestjs/common";
@@ -71,11 +72,26 @@ export type CreateDossierOutcome =
   /** Marking a file confidential is a separate permission from creating one. */
   | { status: "RESTRICTION_DENIED" };
 
+/**
+ * Why a restriction could not be applied without silently changing an existing
+ * access decision. See {@link DossierService.update} and ADR 0011.
+ */
+export type RestrictionBlockedReason =
+  /** The caller has an explicit DENY on this dossier. */
+  | "EXPLICIT_DENY"
+  /** The caller has a rule that is not an ALLOW in effect right now. */
+  | "INEFFECTIVE_RULE";
+
 export type UpdateDossierOutcome =
   | { status: "OK"; dossier: DossierSummary }
   | { status: "NOT_FOUND" }
   | { status: "CONFLICT" }
-  | { status: "RESTRICTION_DENIED" };
+  | { status: "RESTRICTION_DENIED" }
+  | { status: "RESTRICTION_BLOCKED"; reason: RestrictionBlockedReason };
+
+/** Written on the ALLOW the system creates to keep a restrictor in their file. */
+export const SELF_ACCESS_REASON =
+  "Automatic: preserved the restricting member's own access when the dossier was marked confidential.";
 
 export type ArchiveDossierOutcome = { status: "OK" | "NOT_FOUND" };
 
@@ -168,10 +184,10 @@ export class DossierService {
       return { status: "RESTRICTION_DENIED" };
     }
 
-    let dossier: DossierSummary;
+    let created: { dossier: DossierSummary; selfAccessRuleId?: string };
     try {
-      dossier = await this.prisma.withTenant(context.cabinetId, (tx) =>
-        tx.dossier.create({
+      created = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+        const dossier = await tx.dossier.create({
           data: {
             cabinetId: context.cabinetId,
             internalReference: input.internalReference,
@@ -192,12 +208,36 @@ export class DossierService {
             updatedBy: context.actorUserId,
           },
           select: DOSSIER_SELECT,
-        }),
-      );
+        });
+
+        // Opening a file already marked confidential has the same hazard as
+        // restricting one later: `canAccessDossier` needs an explicit ALLOW for
+        // every access mode, so without this the author could not reopen the
+        // dossier they just created. No rule can pre-exist on a brand-new id, so
+        // unlike the update path there is nothing here that could be overwritten.
+        if (dossier.isRestricted) {
+          const rule = await tx.dossierAccessRule.create({
+            data: {
+              cabinetId: context.cabinetId,
+              dossierId: dossier.id,
+              membershipId: context.actorMembershipId,
+              effect: "ALLOW",
+              reason: SELF_ACCESS_REASON,
+              createdBy: context.actorUserId,
+            },
+            select: { id: true },
+          });
+          return { dossier, selfAccessRuleId: rule.id };
+        }
+
+        return { dossier };
+      });
     } catch (error) {
       if (isUniqueViolation(error)) return { status: "CONFLICT" };
       throw error;
     }
+
+    const dossier = created.dossier;
 
     await this.audit.record({
       cabinetId: context.cabinetId,
@@ -214,6 +254,22 @@ export class DossierService {
         isRestricted: dossier.isRestricted,
       },
     });
+
+    if (created.selfAccessRuleId) {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: "dossier.access_rule.self_preserved",
+        severity: "WARNING",
+        requestId: context.requestId,
+        metadata: {
+          dossierId: dossier.id,
+          accessRuleId: created.selfAccessRuleId,
+          membershipId: context.actorMembershipId,
+          effect: "ALLOW",
+        },
+      });
+    }
 
     return { status: "OK", dossier };
   }
@@ -302,6 +358,26 @@ export class DossierService {
    * them. Changing confidentiality needs `dossier.restrict` on top of
    * `dossier.update`, because hiding a file from colleagues is a different act
    * from editing it.
+   *
+   * RESTRICTION AND SELF-ACCESS (ADR 0011)
+   *
+   * `canAccessDossier` requires an explicit ALLOW on a restricted dossier for
+   * EVERY access mode, so marking a file confidential would otherwise lock out
+   * the very person who did it — including the lawyer who owns the matter. When
+   * this update sets `isRestricted`, the same transaction therefore guarantees
+   * the caller keeps an effective ALLOW:
+   *
+   * - an effective ALLOW already exists → nothing is written;
+   * - no rule exists → one is created for the caller, audited;
+   * - an explicit DENY exists → the whole update is rejected. Overwriting a DENY
+   *   would silently reverse someone else's decision to shut this caller out;
+   * - a rule exists that is not an effective ALLOW (expired, or not yet active)
+   *   → also rejected, for the same reason: the fix is to amend that rule
+   *   deliberately, not to have it rewritten underneath its author.
+   *
+   * The dossier update and the ALLOW share one transaction: both land or
+   * neither does, so a restricted file with no reachable member is not a state
+   * this code can produce.
    */
   async update(
     context: DossierContext,
@@ -315,14 +391,19 @@ export class DossierService {
       return { status: "RESTRICTION_DENIED" };
     }
 
-    let outcome: UpdateDossierOutcome & { previousRestricted?: boolean };
+    let outcome: UpdateDossierOutcome & {
+      previousRestricted?: boolean;
+      selfAccessRuleId?: string;
+    };
     try {
       outcome = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+        const now = new Date();
         const canAccess = await this.dossierAccess.canAccess(
           tx,
           context.actorSubject,
           context.actorMembershipId,
           dossierId,
+          now,
         );
         if (!canAccess) return { status: "NOT_FOUND" } as const;
 
@@ -331,6 +412,39 @@ export class DossierService {
           select: { id: true, isRestricted: true },
         });
         if (!existing) return { status: "NOT_FOUND" } as const;
+
+        // Restricting a file the caller can currently reach must not remove
+        // their own access. Runs inside the same transaction as the update.
+        let selfAccessRuleId: string | undefined;
+        if (update.isRestricted === true) {
+          const own = await tx.dossierAccessRule.findFirst({
+            where: { dossierId, membershipId: context.actorMembershipId },
+            select: { id: true, effect: true, validFrom: true, validUntil: true },
+          });
+
+          if (own) {
+            const effectiveAllow = own.effect === "ALLOW" && isAccessRuleEffectiveAt(own, now);
+            if (!effectiveAllow) {
+              return {
+                status: "RESTRICTION_BLOCKED",
+                reason: own.effect === "DENY" ? "EXPLICIT_DENY" : "INEFFECTIVE_RULE",
+              } as const;
+            }
+          } else {
+            const created = await tx.dossierAccessRule.create({
+              data: {
+                cabinetId: context.cabinetId,
+                dossierId,
+                membershipId: context.actorMembershipId,
+                effect: "ALLOW",
+                reason: SELF_ACCESS_REASON,
+                createdBy: context.actorUserId,
+              },
+              select: { id: true },
+            });
+            selfAccessRuleId = created.id;
+          }
+        }
 
         const dossier = await tx.dossier.update({
           where: { id: existing.id },
@@ -341,6 +455,7 @@ export class DossierService {
           status: "OK",
           dossier,
           previousRestricted: existing.isRestricted,
+          selfAccessRuleId,
         } as const;
       });
     } catch (error) {
@@ -362,6 +477,25 @@ export class DossierService {
           ...(restrictionChanged ? { isRestricted: outcome.dossier.isRestricted } : {}),
         },
       });
+
+      if (outcome.selfAccessRuleId) {
+        // A rule the system wrote on the caller's own membership is exactly the
+        // kind of self-grant that must be visible in the trail, even though it
+        // preserves access rather than widening it.
+        await this.audit.record({
+          cabinetId: context.cabinetId,
+          actorUserId: context.actorUserId,
+          action: "dossier.access_rule.self_preserved",
+          severity: "WARNING",
+          requestId: context.requestId,
+          metadata: {
+            dossierId,
+            accessRuleId: outcome.selfAccessRuleId,
+            membershipId: context.actorMembershipId,
+            effect: "ALLOW",
+          },
+        });
+      }
     }
 
     return outcome.status === "OK" ? { status: "OK", dossier: outcome.dossier } : outcome;

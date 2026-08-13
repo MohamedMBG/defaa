@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DOSSIER_ACCESS_MANAGE_PERMISSIONS,
   type DossierAccessActor,
   type FunctionalPermission,
   canManageDossierAccessRule,
+  dossierAccessRuleCreateSchema,
   dossierAccessRuleInputSchema,
+  dossierAccessRuleListQuerySchema,
+  dossierAccessRuleUpdateSchema,
   isAccessRuleEffectiveAt,
+  validateAccessRuleWindow,
 } from "./index.js";
 
 const DOSSIER_ID = "11111111-1111-1111-1111-111111111111";
@@ -106,12 +111,30 @@ describe("canManageDossierAccessRule", () => {
     ).toEqual({ granted: false, reason: "MEMBERSHIP_INACTIVE" });
   });
 
-  it("requires team.manage_access", () => {
+  it("requires a dossier-access-management permission", () => {
     expect(canManageDossierAccessRule(actor(["team.view"]), rule)).toEqual({
       granted: false,
       reason: "MISSING_PERMISSION",
-      missingPermission: "team.manage_access",
+      missingPermission: "dossier.manage_access",
     });
+  });
+
+  it("accepts either the dossier-scoped or the cabinet-wide permission", () => {
+    // A lawyer holds dossier.manage_access and no team.manage_*; an owner or
+    // administrator reaches the same surface through team.manage_access.
+    for (const permission of DOSSIER_ACCESS_MANAGE_PERMISSIONS) {
+      expect(canManageDossierAccessRule(actor([permission]), rule), permission).toEqual({
+        granted: true,
+        reason: "ALLOWED",
+      });
+    }
+  });
+
+  it("holding the permission does not by itself reach a dossier", () => {
+    // The helper answers "may this actor write rules", never "on which file".
+    // The API resolves dossier access separately, so a member cannot hand out
+    // access to a file they cannot open themselves.
+    expect(canManageDossierAccessRule(actor(["dossier.manage_access"]), rule).granted).toBe(true);
   });
 
   it("forbids setting a rule on the actor's own membership", () => {
@@ -154,5 +177,150 @@ describe("isAccessRuleEffectiveAt", () => {
         at,
       ),
     ).toBe(true);
+  });
+});
+
+describe("dossierAccessRuleCreateSchema", () => {
+  const base = { membershipId: TARGET_MEMBERSHIP, effect: "ALLOW" as const, reason: "cover" };
+
+  it("accepts an ALLOW and a DENY with a reason", () => {
+    for (const effect of ["ALLOW", "DENY"] as const) {
+      expect(dossierAccessRuleCreateSchema.parse({ ...base, effect }).effect).toBe(effect);
+    }
+  });
+
+  it("accepts a validity window and coerces the dates", () => {
+    const parsed = dossierAccessRuleCreateSchema.parse({
+      ...base,
+      validFrom: "2026-01-01T00:00:00.000Z",
+      validUntil: "2026-02-01T00:00:00.000Z",
+    });
+    expect(parsed.validFrom).toBeInstanceOf(Date);
+    expect(parsed.validUntil).toBeInstanceOf(Date);
+  });
+
+  it("rejects a window that ends before or exactly when it starts", () => {
+    for (const validUntil of ["2025-12-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"]) {
+      const result = dossierAccessRuleCreateSchema.safeParse({
+        ...base,
+        validFrom: "2026-01-01T00:00:00.000Z",
+        validUntil,
+      });
+      expect(result.success, validUntil).toBe(false);
+      if (!result.success) expect(result.error.issues[0]?.path).toEqual(["validUntil"]);
+    }
+  });
+
+  it("requires a non-empty, bounded reason", () => {
+    // An access decision with no recorded justification is not auditable.
+    expect(dossierAccessRuleCreateSchema.safeParse({ ...base, reason: undefined }).success).toBe(
+      false,
+    );
+    expect(dossierAccessRuleCreateSchema.safeParse({ ...base, reason: "   " }).success).toBe(false);
+    expect(
+      dossierAccessRuleCreateSchema.safeParse({ ...base, reason: "x".repeat(501) }).success,
+    ).toBe(false);
+  });
+
+  it("requires a uuid membership", () => {
+    expect(
+      dossierAccessRuleCreateSchema.safeParse({ ...base, membershipId: "not-a-uuid" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects an unknown or client-supplied field", () => {
+    // dossierId comes from the route and cabinetId from the session; a rule that
+    // took its dossier from the body could be aimed at another cabinet's file.
+    for (const field of ["dossierId", "cabinetId", "createdBy", "id"]) {
+      expect(
+        dossierAccessRuleCreateSchema.safeParse({ ...base, [field]: DOSSIER_ID }).success,
+        field,
+      ).toBe(false);
+    }
+  });
+
+  it("rejects an unknown effect", () => {
+    expect(dossierAccessRuleCreateSchema.safeParse({ ...base, effect: "MAYBE" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("dossierAccessRuleUpdateSchema", () => {
+  it("accepts a single-field update", () => {
+    expect(dossierAccessRuleUpdateSchema.parse({ effect: "DENY" })).toEqual({ effect: "DENY" });
+  });
+
+  it("rejects an empty update", () => {
+    expect(dossierAccessRuleUpdateSchema.safeParse({}).success).toBe(false);
+  });
+
+  it("cannot repoint a rule at a different membership or dossier", () => {
+    // Moving a rule would carry the original justification with it.
+    for (const field of ["membershipId", "dossierId", "cabinetId"]) {
+      expect(
+        dossierAccessRuleUpdateSchema.safeParse({ effect: "DENY", [field]: TARGET_MEMBERSHIP })
+          .success,
+        field,
+      ).toBe(false);
+    }
+  });
+
+  it("still rejects an inverted window supplied in one payload", () => {
+    expect(
+      dossierAccessRuleUpdateSchema.safeParse({
+        validFrom: "2026-02-01T00:00:00.000Z",
+        validUntil: "2026-01-01T00:00:00.000Z",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("validateAccessRuleWindow", () => {
+  const from = new Date("2026-01-01T00:00:00.000Z");
+  const until = new Date("2026-02-01T00:00:00.000Z");
+
+  it("merges a partial update against the stored row", () => {
+    // Only one bound is supplied, so ordering can only be judged after merging.
+    expect(
+      validateAccessRuleWindow({ validFrom: from, validUntil: null }, { validUntil: until }).valid,
+    ).toBe(true);
+
+    const inverted = validateAccessRuleWindow(
+      { validFrom: until, validUntil: null },
+      { validUntil: from },
+    );
+    expect(inverted.valid).toBe(false);
+    if (!inverted.valid) expect(inverted.issues[0]?.path).toEqual(["validUntil"]);
+  });
+
+  it("accepts an open-ended rule", () => {
+    expect(
+      validateAccessRuleWindow({ validFrom: null, validUntil: null }, { effect: "DENY" }).valid,
+    ).toBe(true);
+  });
+
+  it("lets an update override a stored bound", () => {
+    expect(
+      validateAccessRuleWindow({ validFrom: from, validUntil: until }, { validFrom: until }).valid,
+    ).toBe(false);
+  });
+});
+
+describe("dossierAccessRuleListQuerySchema", () => {
+  it("shows expired and pending rules by default", () => {
+    // Reviewing who may open a file means seeing a DENY that lapsed yesterday.
+    expect(dossierAccessRuleListQuerySchema.parse({})).toEqual({ effectiveOnly: false });
+  });
+
+  it("can narrow to what is in effect now, or to one effect", () => {
+    expect(dossierAccessRuleListQuerySchema.parse({ effectiveOnly: "true" }).effectiveOnly).toBe(
+      true,
+    );
+    expect(dossierAccessRuleListQuerySchema.parse({ effect: "DENY" }).effect).toBe("DENY");
+  });
+
+  it("rejects an unknown filter", () => {
+    expect(dossierAccessRuleListQuerySchema.safeParse({ membershipId: "x" }).success).toBe(false);
   });
 });

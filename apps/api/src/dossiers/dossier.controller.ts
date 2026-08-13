@@ -78,6 +78,28 @@ function referenceConflict(requestId: string): ProblemDetailsException {
   });
 }
 
+/**
+ * Marking a dossier confidential would lock the caller out unless they hold an
+ * effective ALLOW, and the service will not silently overwrite an access
+ * decision someone made about them. A stable conflict code lets the client
+ * explain what to fix (ADR 0011).
+ */
+function restrictionBlocked(
+  requestId: string,
+  reason: "EXPLICIT_DENY" | "INEFFECTIVE_RULE",
+): ProblemDetailsException {
+  return new ProblemDetailsException({
+    status: 409,
+    code: "CONFLICT",
+    title: "Restriction would remove your own access",
+    detail:
+      reason === "EXPLICIT_DENY"
+        ? "An explicit DENY rule on this dossier names your membership. Marking the dossier confidential would lock you out, and the deny is not overwritten automatically. Have the deny revoked first."
+        : "Your access rule on this dossier is not an ALLOW in effect right now. Marking the dossier confidential would lock you out. Amend that rule first.",
+    requestId,
+  });
+}
+
 function assignmentDenied(requestId: string): ProblemDetailsException {
   // The caller's own permission, so refusing it discloses nothing about the
   // dossier. The route guard normally answers first; this covers the service
@@ -167,6 +189,9 @@ export class DossierController {
     if (outcome.status === "NOT_FOUND") throw notFound(requestId);
     if (outcome.status === "CONFLICT") throw referenceConflict(requestId);
     if (outcome.status === "RESTRICTION_DENIED") throw restrictionDenied(requestId);
+    if (outcome.status === "RESTRICTION_BLOCKED") {
+      throw restrictionBlocked(requestId, outcome.reason);
+    }
     return outcome.dossier;
   }
 

@@ -203,9 +203,21 @@ audit `reason`, and an optional `validFrom`/`validUntil` window
 `canManageDossierAccessRule(actor, rule)` enforces:
 
 - inactive actors cannot write access rules;
-- writing rules requires `team.manage_access`;
+- writing rules requires `dossier.manage_access` **or** `team.manage_access`
+  (`DOSSIER_ACCESS_MANAGE_PERMISSIONS`). The dossier-scoped permission is held by
+  the OWNER, ADMINISTRATOR, and LAWYER presets so the lawyer running a matter can
+  open their own confidential file to a colleague without cabinet-wide team
+  administration; `team.manage_access` (OWNER/ADMINISTRATOR only) is kept because
+  it has governed this surface since the helper was written and grants those two
+  presets nothing new. An assistant receives the capability only by explicit
+  membership grant. See ADR 0011 and migration
+  `20260813000300_dossier_manage_access_permission`;
 - an actor cannot set a rule on their own membership (no self-granting into a
   restricted dossier and no lifting a deny placed on themselves).
+
+Holding the permission is necessary, never sufficient: the API resolves access to
+the dossier **first**, so a member can never write a rule for a file they cannot
+open themselves, and an unreachable dossier stays a non-disclosing `404`.
 
 `isAccessRuleEffectiveAt(rule, at)` decides whether a stored rule is in effect
 at a given instant (`validFrom` inclusive, `validUntil` exclusive). An expired
@@ -213,6 +225,43 @@ ALLOW must not feed `isExplicitlyAllowed`, and an expired DENY must not keep
 blocking, when the stored rules are projected onto `canAccessDossier`.
 
 Behaviour is pinned by `packages/contracts/src/dossier-access.test.ts`.
+
+### Restriction self-access (ADR 0011)
+
+Because a restricted dossier requires an explicit ALLOW under **every** access
+mode, marking a file confidential would otherwise lock out the person doing it.
+`DossierService` therefore guarantees, in the same transaction as the write:
+
+- an effective ALLOW already held by the caller → nothing is written;
+- no rule → an open-ended ALLOW is created for the caller and audited as
+  `dossier.access_rule.self_preserved`;
+- an explicit DENY, or an ALLOW that is not in effect → the update is **rejected**
+  (`409 CONFLICT`). Neither is overwritten: doing so would silently reverse an
+  access decision someone else made.
+
+This is the only self-targeting ALLOW the system writes, and it deliberately does
+not pass through `canManageDossierAccessRule` — it preserves access the caller
+already had (they had to reach the file to restrict it) rather than granting new
+access. Creating a dossier already restricted carries the same guarantee.
+
+### Per-dossier access rules (API, implemented)
+
+`DossierAccessRuleController` / `DossierAccessRuleService`
+(`apps/api/src/dossiers/`) expose `GET`/`POST`/`PATCH`/`DELETE` on
+`/api/v1/dossiers/:id/access-rules`. Reading needs `dossier.view`; writing needs
+`dossier.manage_access`. Each operation checks the dossier, then the policy
+above, then the target membership — the order matters, and each denial maps to a
+non-disclosing response. One rule per `(dossier, membership)`: a duplicate is a
+`409`, never an overwrite, and revocation is a hard delete so a stale ALLOW can
+never keep granting access.
+
+The rule's `reason` is stored for review and never enters the audit trail;
+metadata is ids, the effect, and whether a window was set.
+
+Behaviour is pinned by
+`apps/api/src/dossiers/access-rule.service.integration.test.ts` (authorization,
+tenancy, duplicates, windows, DENY precedence, the restriction guarantee, and the
+audit trail) against a real Postgres.
 
 ## Request enforcement (API)
 

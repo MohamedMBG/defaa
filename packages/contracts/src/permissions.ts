@@ -34,6 +34,14 @@ export const FUNCTIONAL_PERMISSIONS = [
    * matter must not thereby be able to hand a colleague access to it.
    */
   "dossier.assign",
+  /**
+   * Write explicit per-membership ALLOW/DENY rules on a dossier. Dossier-scoped
+   * and held by the presets that run matters, so a lawyer can open a
+   * confidential file to a colleague without cabinet-wide team administration.
+   * `team.manage_access` (OWNER/ADMINISTRATOR only) also satisfies this — see
+   * `canManageDossierAccessRule`.
+   */
+  "dossier.manage_access",
   "party.view",
   "party.manage",
   "document.view",
@@ -106,9 +114,10 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "dossier.update",
     "dossier.restrict",
     "dossier.archive",
-    // A lawyer runs their own files and staffs them; this is the preset that
-    // makes "assign my assistant to this matter" work without a team admin.
+    // A lawyer runs their own files, staffs them, and decides who may open a
+    // confidential one — all without cabinet-wide team administration.
     "dossier.assign",
+    "dossier.manage_access",
     "party.view",
     "party.manage",
     "document.view",

@@ -53,6 +53,16 @@ from a request body or query.
 | POST   | `/api/v1/dossiers/:id/assignments`               | `dossier.assign`  |
 | DELETE | `/api/v1/dossiers/:id/assignments/:membershipId` | `dossier.assign`  |
 
+Per-dossier access rules (ADR 0011), implemented in
+`apps/api/src/dossiers/access-rule.controller.ts`:
+
+| Method | Path                                        | Permission              |
+| ------ | ------------------------------------------- | ----------------------- |
+| GET    | `/api/v1/dossiers/:id/access-rules`         | `dossier.view`          |
+| POST   | `/api/v1/dossiers/:id/access-rules`         | `dossier.manage_access` |
+| PATCH  | `/api/v1/dossiers/:id/access-rules/:ruleId` | `dossier.manage_access` |
+| DELETE | `/api/v1/dossiers/:id/access-rules/:ruleId` | `dossier.manage_access` |
+
 Contracts and behaviour:
 
 - Bodies are parsed with `dossierCreateSchema`, `dossierUpdateSchema`, and
@@ -96,9 +106,44 @@ Contracts and behaviour:
   and a restricted file still requires an explicit ALLOW.
 - Dossier writes are audited (`dossier.created`, `dossier.updated`,
   `dossier.restriction_changed`, `dossier.archived`, `dossier.assigned`,
-  `dossier.unassigned`) with ids and closed vocabulary only, never the title,
-  the parties, or the court reference. Confidentiality and assignment changes
-  are recorded at `WARNING` severity.
+  `dossier.unassigned`, `dossier.access_rule.created` / `.updated` / `.revoked` /
+  `.self_preserved`) with ids and closed vocabulary only, never the title, the
+  parties, the court reference, or an access rule's `reason`. Confidentiality,
+  assignment, and access-rule changes are recorded at `WARNING` severity.
+
+Access rules — behaviour:
+
+- Writes need `dossier.manage_access` (OWNER, ADMINISTRATOR, LAWYER presets, or
+  an explicit membership grant). `team.manage_access` also satisfies the
+  service-side policy, for cabinet administrators. Reading needs only
+  `dossier.view`: knowing who may open a matter you already work on is ordinary
+  case awareness, and rules name memberships, not personal data.
+- The dossier gate runs **before** the policy check, so a caller can never write
+  a rule for a file they cannot open themselves, and an unreachable dossier stays
+  a `404` with no policy detail attached. A policy denial on a dossier the caller
+  _can_ reach is a `403` — they have already proved they may see it.
+- Nobody may write a rule aimed at their own membership
+  (`canManageDossierAccessRule`). The single exception is the automatic ALLOW the
+  system writes when a caller restricts a dossier — see below.
+- One rule per `(dossier, membership)`. A second `POST` is `409 CONFLICT`, never
+  an overwrite: silently replacing an access decision is how a DENY becomes an
+  ALLOW. Use `PATCH` to change one; `PATCH` cannot repoint a rule at a different
+  membership or dossier. `DELETE` hard-deletes — a soft-deleted ALLOW that still
+  granted access would be a security bug.
+- `reason` is required on create, capped at 500 characters, stored on the rule
+  and never copied into audit metadata.
+- Validity windows are `validFrom` inclusive / `validUntil` exclusive, and
+  `validUntil` must be after `validFrom` — checked against the stored row on
+  `PATCH`, since only one bound may be supplied. `GET` returns expired and
+  not-yet-active rules with `isEffective: false`; `?effectiveOnly=true` narrows to
+  what `canAccessDossier` would apply right now.
+- **Restriction never removes the restrictor's own access** (ADR 0011). Setting
+  `isRestricted=true` — or creating a dossier already restricted — guarantees the
+  caller an effective ALLOW in the same transaction: one is created if none
+  exists, nothing is written if an effective ALLOW is already there, and the
+  whole update is rejected with `409 CONFLICT` if the caller has a DENY or a rule
+  that is not currently an effective ALLOW. Neither is overwritten silently.
+  Un-restricting leaves the rule for a human to review.
 
 ### Parties (الأطراف)
 

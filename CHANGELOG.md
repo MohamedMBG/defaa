@@ -11,6 +11,30 @@ surfaces — and is exercised only through its own tests and by hand.
 
 ### Added
 
+- Per-dossier access rules under `/api/v1/dossiers/:id/access-rules` — list,
+  create, update, and revoke the explicit ALLOW/DENY exceptions that decide who
+  may open one file (ADR 0011). `DossierAccessRule` and
+  `canManageDossierAccessRule` had existed since the foundation with nothing
+  calling them; this connects them. Rules carry a required reason and an optional
+  validity window (`validFrom` inclusive, `validUntil` exclusive), one per
+  (dossier, membership) — a duplicate is refused rather than overwriting an
+  existing decision, and revoking removes the row so a stale ALLOW can never keep
+  granting access. Reading needs `dossier.view`; writing needs the new
+  `dossier.manage_access`, held by the OWNER, ADMINISTRATOR, and LAWYER presets
+  (`20260813000300_dossier_manage_access_permission` backfills it) so a lawyer can
+  open their own confidential file to a colleague without cabinet-wide team
+  administration. An assistant receives it only by explicit grant. The dossier is
+  resolved before the policy check, so nobody can hand out access to a file they
+  cannot open themselves, and an unreachable file stays a `404`.
+- Restricting a dossier no longer locks out the person doing it. Because a
+  confidential file requires an explicit ALLOW under every access mode, marking
+  one — or creating one already marked — now guarantees the caller an effective
+  ALLOW in the same transaction: created if absent, left alone if already there,
+  and the whole operation refused with a stable `409` if the caller carries a DENY
+  or a lapsed rule, because reversing someone else's decision about them silently
+  would be worse than refusing. The dossier update and the rule both land or
+  neither does, and the automatic rule is audited as
+  `dossier.access_rule.self_preserved`.
 - الملف — `Dossier` and `DossierAssignment` in `packages/database`,
   `packages/contracts`, and `apps/api/src/dossiers/` (ADR 0010, migration
   `20260813000000_dossier`). A dossier carries the matter itself: the cabinet's

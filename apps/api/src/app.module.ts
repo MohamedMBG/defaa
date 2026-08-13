@@ -8,6 +8,8 @@ import { AuthController } from "./auth/auth.controller.js";
 import { AuthService } from "./auth/auth.service.js";
 import { oidcClientProvider } from "./auth/oidc.providers.js";
 import { SessionService } from "./auth/session.service.js";
+import { DossierAccessRuleController } from "./dossiers/access-rule.controller.js";
+import { DossierAccessRuleService } from "./dossiers/access-rule.service.js";
 import { DossierAssignmentService } from "./dossiers/assignment.service.js";
 import { DossierController } from "./dossiers/dossier.controller.js";
 import { DossierService } from "./dossiers/dossier.service.js";
@@ -30,6 +32,7 @@ import { TeamService } from "./team/team.service.js";
     TeamController,
     PartyController,
     DossierController,
+    DossierAccessRuleController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: PermissionsGuard },
@@ -46,6 +49,7 @@ import { TeamService } from "./team/team.service.js";
     CasePartyService,
     DossierService,
     DossierAssignmentService,
+    DossierAccessRuleService,
   ],
   exports: [PrismaService],
 })

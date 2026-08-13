@@ -100,11 +100,22 @@ Both widen or narrow who may open a file, and they are not the same thing:
   holds: editing a matter must not confer the power to give a colleague access
   to it.
 - `DossierAccessRule` — **exception**. An explicit `ALLOW` or `DENY` on one
-  membership for one dossier, with a reason and an optional validity window,
-  reserved for `team.manage_access`.
+  membership for one dossier, with a required reason and an optional validity
+  window, written by anyone holding `dossier.manage_access` (OWNER,
+  ADMINISTRATOR, LAWYER, or an explicit grant).
 
 An assignment is never an override: an explicit `DENY` still wins over it, and a
 restricted dossier still requires an explicit `ALLOW`.
+
+One rule exists per `(dossier, membership)`, so there is no such thing as two
+competing rules for one person on one file. A duplicate write is refused rather
+than merged or versioned, and revocation removes the row — the audit trail, not a
+tombstone, carries the history (ADR 0011).
+
+Marking a dossier confidential guarantees the person doing it keeps an effective
+`ALLOW`, created in the same transaction if they have none. If they instead carry
+a `DENY`, or an `ALLOW` that is not in effect, the restriction is refused rather
+than overwriting someone else's decision about them.
 
 ### الطرف vs الموكل
 
