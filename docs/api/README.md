@@ -12,14 +12,94 @@ The API is a NestJS REST service. API routes are versioned under `/api/v1`.
 
 ### Authentication
 
-Public by design (no `@RequirePermission`); all three answer `404` while
+Public by design (no `@RequirePermission`); all four answer `404` while
 `AUTH_SESSIONS_ENABLED=false`.
 
 | Method | Path                    | Purpose                            |
 | ------ | ----------------------- | ---------------------------------- |
 | GET    | `/api/v1/auth/login`    | Start the OIDC authorization flow  |
 | GET    | `/api/v1/auth/callback` | Complete login and set the session |
+| GET    | `/api/v1/auth/session`  | The caller's own session context   |
 | POST   | `/api/v1/auth/logout`   | Revoke the current session         |
+
+#### `GET /api/v1/auth/session`
+
+The one endpoint a client may call before it knows anything about itself. It
+answers: am I signed in, who am I, which cabinet is active, which membership is
+active, and what may that membership do.
+
+`200` — the active session context:
+
+```json
+{
+  "user": { "id": "uuid", "displayName": "…" },
+  "cabinet": { "id": "uuid", "name": "…" },
+  "membership": {
+    "id": "uuid",
+    "status": "ACTIVE",
+    "rolePreset": "LAWYER",
+    "accessMode": "ALL_NON_RESTRICTED",
+    "language": "ar",
+    "permissions": ["client.view", "dossier.view"]
+  }
+}
+```
+
+- The shape is `sessionIdentitySchema` in `@dossier-calm/contracts`
+  (`packages/contracts/src/session.ts`), so the web app parses the response with
+  the same definition the API answers with. `subjectFromSession` rebuilds an
+  `AuthzSubject` from it, so a client evaluating an affordance uses the shared
+  evaluator instead of a second, drifting copy of the rules.
+- **`permissions` is the membership's explicit grant set, not the role preset's
+  defaults**, and it is read from `request.authzSubject` — the very object
+  `PermissionsGuard` evaluates — rather than from a second query. What the UI is
+  told it may do and what the API will actually allow therefore cannot diverge.
+  Grant names outside the current `FUNCTIONAL_PERMISSIONS` vocabulary are already
+  dropped by `buildAuthzSubject`. The list is sorted, so the response is stable.
+- `status` and `accessMode` come from the same subject; `rolePreset`, `language`,
+  the user's `displayName`, and the cabinet's `name` are read from the database.
+- **The response describes the ACTIVE cabinet and membership only.** A user
+  holding memberships in several cabinets sees the one their session is scoped to
+  and learns nothing about the others — not their ids, names, role presets, or
+  permissions. Explicit cabinet selection remains a later slice; login still
+  scopes the session to the first active membership.
+- Nothing else is returned. No session id, cookie, expiry, or token; no OIDC
+  claim or OIDC subject; no email; no other membership; no permission grant
+  belonging to another membership; no internal column (`accessVersion`,
+  `version`, `createdBy`, `deletedAt`, cabinet `timezone`/`locale`/`status`). The
+  contract schema is `.strict()` so a future field cannot be added silently.
+
+`401 AUTHENTICATION_REQUIRED` — standard problem-details, for **every**
+unauthenticated cause: no cookie, a tampered or wrongly-signed cookie, an expired
+session, a revoked session, and a membership or cabinet that has since gone are
+all reported with an identical body. Only `requestId` differs. Which of them
+applied is not the caller's to learn.
+
+`404` — empty, exactly like the sibling auth routes, when
+`AUTH_SESSIONS_ENABLED=false`.
+
+**A non-ACTIVE membership is reported, not refused.** `INVITED`, `SUSPENDED`, and
+`DEACTIVATED` return `200` carrying that status. This preserves the existing
+middleware policy: `AuthContextMiddleware` resolves such a session and leaves the
+refusal to `PermissionsGuard`, which answers `403` on every protected route.
+Collapsing it into a `401` here would send a suspended member back to a login
+that keeps succeeding, and round again; the client needs to distinguish "not
+signed in" from "signed in but suspended" to say so in Arabic.
+
+The route is public at the controller level because a `@RequirePermission` on it
+would be circular — a client cannot know which permissions it holds until it has
+asked. Authentication still gates the answer: the handler reads only what
+`AuthContextMiddleware` already resolved from the session cookie and creates no
+second session-resolution path. No cabinet, user, or membership id is accepted
+from the request. The membership and cabinet are read under
+`PrismaService.withTenant` (RLS), bound additionally to the session's user;
+`users` is global identity with no cabinet column, no RLS policy, and no grant to
+the tenant role, so it is read by primary key on the base connection — the same
+pattern session resolution itself uses for `sessions`.
+
+Behaviour is pinned by `apps/api/src/auth/auth.controller.test.ts`,
+`apps/api/src/auth/session-identity.service.test.ts`, and the DATABASE_URL-gated
+`apps/api/src/auth/session-identity.service.integration.test.ts`.
 
 ### Team
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export * from "./permissions.js";
+export * from "./session.js";
 export * from "./team-policy.js";
 export * from "./invitations.js";
 export * from "./dossier-access.js";

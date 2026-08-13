@@ -486,6 +486,8 @@ logic (framework-free, fully unit-tested):
   subject, resolves the first active membership, opens a `Session`, and sets the
   signed session cookie. Any failure clears the auth-request cookie and redirects
   with an `auth_error` code — never a partial session.
+- `GET /api/v1/auth/session` — returns the caller's own session context. See
+  below.
 - `POST /api/v1/auth/logout` — revokes the cookie's session and clears it.
 
 Session and auth-request cookies are `HttpOnly`, `Secure`/`SameSite` per config,
@@ -494,6 +496,70 @@ memberships in more than one cabinet currently get their first active membership
 explicit cabinet selection is a later slice.
 
 Behaviour is pinned by `apps/api/src/auth/auth.service.test.ts`.
+
+## Session context endpoint (implemented)
+
+`GET /api/v1/auth/session` is the only endpoint a client may call before it knows
+anything about itself, and it is the sole source the web app may use for "am I
+signed in" and "what may I do". `SessionIdentityService`
+(`apps/api/src/auth/session-identity.service.ts`) projects the request context;
+the controller is thin glue.
+
+Security properties:
+
+- **No second session-resolution path.** The handler resolves nothing. It reads
+  `authzSubject`, `cabinetId`, `userId`, and `membershipId` as
+  `AuthContextMiddleware` set them, so the cookie is verified exactly once, in
+  one place, by one implementation.
+- **Permissions come from the guard's own subject.** `permissions`, `status`, and
+  `accessMode` are read from `request.authzSubject` — the object
+  `PermissionsGuard` evaluates — not from a second query and not from the role
+  preset's defaults. A UI affordance and the server's answer cannot drift apart.
+  Stale grant names are already dropped by `buildAuthzSubject`.
+- **Not authorization.** A permission in this response tells the client what to
+  render. The API re-checks every one of them server-side on each request
+  (AGENTS.md §6). Hiding a control is never enforcement.
+- **Public route, authenticated answer.** No `@RequirePermission`, because
+  requiring a permission to discover one's permissions is circular. No new
+  permission was added. Unauthenticated requests get `401`.
+- **No request-supplied identity.** Cabinet, user, and membership ids come from
+  the session only; none is accepted from a body, query, or header.
+- **Tenant isolation intact.** The membership and its cabinet are read inside
+  `PrismaService.withTenant`, so RLS confines them to the session's cabinet, and
+  the membership read is additionally bound to the session's user. A session
+  naming another cabinet's membership resolves to nothing and yields the ordinary
+  `401` rather than that cabinet's row. `users` carries no cabinet column, no RLS
+  policy, and no grant to `dossier_app` — it is global identity by design — so it
+  is read by primary key on the base connection, the pattern session resolution
+  already uses for `sessions`. No grant, policy, or model was changed.
+- **Active context only.** A user with memberships in several cabinets receives
+  the one their session is scoped to, and learns nothing about the others.
+- **Non-disclosing 401.** Missing cookie, tampered cookie, wrong signature,
+  expired session, revoked session, and a vanished membership or cabinet all
+  return an identical body; only `requestId` differs.
+- **Minimal projection.** Session id, cookie, expiry, tokens, OIDC claims, the
+  OIDC subject, email, other memberships, other memberships' grants, and internal
+  columns (`accessVersion`, `version`, `createdBy`, `deletedAt`, cabinet
+  `timezone`/`locale`/`status`) are all absent. `sessionIdentitySchema` in
+  `@dossier-calm/contracts` is `.strict()`, so the shape cannot grow silently.
+
+Non-ACTIVE memberships (`INVITED`, `SUSPENDED`, `DEACTIVATED`) return `200` with
+that status rather than `401`, preserving the middleware's existing policy: it
+resolves such a session and `PermissionsGuard` refuses with `403` on every
+protected route. The client needs to tell "not signed in" from "signed in but
+suspended" to say so in Arabic; a `401` would loop the member through a login
+that keeps succeeding.
+
+Known gap, unchanged by this slice: neither `SessionService.findValid` nor
+`AuthContextMiddleware` filters on `Membership.deletedAt`, so a soft-deleted
+membership still resolves and is reported here with its stored status. This
+endpoint deliberately does not diverge from that policy — one policy, one place.
+Tightening it belongs with the middleware, not with a projection of it.
+
+Behaviour is pinned by `apps/api/src/auth/auth.controller.test.ts`,
+`apps/api/src/auth/session-identity.service.test.ts`, and the DATABASE_URL-gated
+`apps/api/src/auth/session-identity.service.integration.test.ts`, which drives the
+real middleware and the real session store against PostgreSQL.
 
 ## Team membership administration (API, implemented)
 

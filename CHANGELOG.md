@@ -11,6 +11,31 @@ client surfaces — and is exercised only through its own tests and by hand.
 
 ### Added
 
+- `GET /api/v1/auth/session` — the caller's own session context: their user id
+  and display name, the active cabinet, and the active membership's status, role
+  preset, dossier access mode, language, and explicit permission grants. It is
+  the one endpoint a client may call before it knows anything about itself, and
+  it unblocks the web app, which until now had no way to tell whether anyone was
+  signed in. Public at the controller level like its sibling auth routes — a
+  permission requirement would be circular — and `404` while
+  `AUTH_SESSIONS_ENABLED=false`.
+  It **resolves no session of its own**: it reads what `AuthContextMiddleware`
+  already resolved from the signed cookie, so the cookie is still verified in
+  exactly one place, and `permissions`, `status`, and `accessMode` come from the
+  very subject the permission guard evaluates rather than a second query or the
+  role preset's defaults — what the interface is told it may do and what the API
+  will actually allow cannot drift apart. The response covers the **active**
+  cabinet and membership only: a user with memberships in several cabinets learns
+  nothing about the others. Every unauthenticated cause — no cookie, tampered
+  cookie, expired session, revoked session — returns one identical `401`, and a
+  non-ACTIVE membership is reported honestly with its status rather than refused,
+  preserving the middleware's existing policy that leaves that refusal to the
+  guard's `403`. No session id, token, OIDC claim, email, other membership, or
+  internal column is returned, and the shared `sessionIdentitySchema` in
+  `@dossier-calm/contracts` is `.strict()` so the shape cannot grow silently.
+  No permission was added, no preset widened, no model, migration, RLS policy, or
+  database grant changed.
+
 - الموكل — the client model and `/api/v1/clients` (ADR 0013). `Client` is the
   firm's representation relationship with a `Party`, not a second copy of that
   party: it stores the party reference, an optional cabinet client number,
