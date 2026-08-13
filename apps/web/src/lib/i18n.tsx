@@ -432,6 +432,17 @@ export const ar: Dict = {
   "settings.save": "حفظ",
   "settings.saved": "حُفظت الإعدادات (محلياً).",
 
+  "auth.loading.title": "جارٍ التحقق من الجلسة…",
+  "auth.login.title": "تسجيل الدخول",
+  "auth.login.subtitle": "سجّل الدخول للوصول إلى نظام إدارة المكتب.",
+  "auth.login.button": "تسجيل الدخول",
+  "auth.suspended.title": "الحساب موقوف",
+  "auth.suspended.subtitle": "عضويتك في المكتب موقوفة أو غير نشطة حالياً. تواصل مع مسؤول المكتب.",
+  "auth.error.providerError": "تعذّر تسجيل الدخول عبر مزوّد الهوية. حاول مجدداً.",
+  "auth.error.noMembership": "لا توجد عضوية نشطة لهذا الحساب في المكتب.",
+  "auth.error.loginFailed": "فشلت عملية تسجيل الدخول. حاول مجدداً.",
+  "auth.error.unknown": "حدث خطأ أثناء تسجيل الدخول. حاول مجدداً.",
+
   "api.error.authenticationRequired": "يجب تسجيل الدخول لمتابعة هذا الإجراء.",
   "api.error.authorizationDenied": "ليس لديك صلاحية للقيام بهذا الإجراء.",
   "api.error.notFound": "العنصر المطلوب غير موجود.",

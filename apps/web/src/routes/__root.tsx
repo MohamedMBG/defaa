@@ -13,6 +13,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { I18nProvider } from "@/lib/i18n";
 import { Toaster } from "@/components/ui/sonner";
+import { SessionProvider } from "@/hooks/use-session";
+import { SessionGate } from "@/components/session-gate";
 
 function NotFoundComponent() {
   return (
@@ -129,7 +131,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
-        <Outlet />
+        <SessionProvider>
+          <SessionGate>
+            <Outlet />
+          </SessionGate>
+        </SessionProvider>
         <Toaster position="bottom-left" richColors closeButton dir="rtl" />
       </I18nProvider>
     </QueryClientProvider>

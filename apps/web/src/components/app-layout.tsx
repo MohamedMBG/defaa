@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useI18n } from "@/lib/i18n";
-import { currentMember } from "@/lib/mock-data";
+import { useSession } from "@/hooks/use-session";
 import { NewMenu } from "./new-menu";
 import { GlobalSearch, useCommandK } from "./global-search";
 import { Menu } from "lucide-react";
@@ -61,6 +61,16 @@ const NAV_WORK: NavItem[] = [
 const NAV_OFFICE: NavItem[] = [{ to: "/equipe", icon: UserCog, labelKey: "nav.assistants" }];
 
 const NAV_SYSTEM: NavItem[] = [{ to: "/parametres", icon: Settings, labelKey: "nav.settings" }];
+
+/** First letter of each of the first two words, e.g. "أحمد المرابط" -> "أم". */
+function initialsFor(displayName: string): string {
+  return displayName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("");
+}
 
 function BrandMark({ collapsed }: { collapsed: boolean }) {
   const { t } = useI18n();
@@ -172,6 +182,8 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const [newOpen, setNewOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   useCommandK(setSearchOpen);
+  const { identity, logout, isLoggingOut } = useSession();
+  const memberName = identity?.user.displayName ?? "";
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur md:px-6">
@@ -227,20 +239,22 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           >
             <Avatar className="h-8 w-8">
               <AvatarFallback className="bg-gold/20 text-xs font-semibold text-gold-foreground">
-                {currentMember.initials}
+                {initialsFor(memberName)}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden text-sm font-medium md:inline">{currentMember.name}</span>
+            <span className="hidden text-sm font-medium md:inline">{memberName}</span>
             <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:inline rtl-flip" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel>{currentMember.name}</DropdownMenuLabel>
+          <DropdownMenuLabel>{memberName}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link to="/parametres">{t("nav.settings")}</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem disabled>{t("top.logout")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => logout()} disabled={isLoggingOut}>
+            {t("top.logout")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -4,6 +4,19 @@ const API_BASE = "/api/v1";
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
+/**
+ * Notified on every 401 response, regardless of which call triggered it, so
+ * the session layer can drop stale session state in one place instead of
+ * every call site re-deriving "was this the session query." The handler must
+ * only replace cached state (e.g. `queryClient.setQueryData`) — never trigger
+ * a refetch from here, or an expired session would loop refetch -> 401 -> refetch.
+ */
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const init: RequestInit = {
     method,
@@ -23,7 +36,9 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   }
 
   if (!response.ok) {
-    throw await apiErrorFromResponse(response);
+    const error = await apiErrorFromResponse(response);
+    if (response.status === 401) onUnauthorized?.();
+    throw error;
   }
 
   if (response.status === 204) {
