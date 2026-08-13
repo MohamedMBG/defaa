@@ -432,6 +432,13 @@ export const ar: Dict = {
   "settings.save": "حفظ",
   "settings.saved": "حُفظت الإعدادات (محلياً).",
 
+  "api.error.authenticationRequired": "يجب تسجيل الدخول لمتابعة هذا الإجراء.",
+  "api.error.authorizationDenied": "ليس لديك صلاحية للقيام بهذا الإجراء.",
+  "api.error.notFound": "العنصر المطلوب غير موجود.",
+  "api.error.conflict": "تعذّر إتمام العملية بسبب تعارض في البيانات.",
+  "api.error.validation": "توجد بيانات غير صالحة. يرجى المراجعة والمحاولة مجدداً.",
+  "api.error.network": "تعذّر الاتصال بالخادم. يرجى المحاولة لاحقاً.",
+
   "error.notFound.title": "الصفحة غير موجودة",
   "error.notFound.desc": "هذه الصفحة غير موجودة أو تم نقلها.",
   "error.notFound.home": "العودة إلى لوحة التحكم",
