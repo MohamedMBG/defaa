@@ -13,7 +13,9 @@ dist-ssr
 .output
 .turbo
 .vinxi
-.tanstack/**
+# Anchored patterns only match at the repo root, and TanStack writes its scratch
+# directory inside apps/web.
+**/.tanstack/
 .nitro
 *.local
 .env

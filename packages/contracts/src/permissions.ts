@@ -27,6 +27,14 @@ export const FUNCTIONAL_PERMISSIONS = [
   "dossier.update",
   "dossier.restrict",
   "dossier.archive",
+  /**
+   * Assign a colleague to a dossier and remove that assignment. Separate from
+   * `dossier.update` because an assignment widens who can open the file under
+   * ASSIGNED_ONLY, while editing the file does not. An assistant who may edit a
+   * matter must not thereby be able to hand a colleague access to it.
+   */
+  "dossier.assign",
+  "party.view",
   "party.manage",
   "document.view",
   "document.upload",
@@ -98,6 +106,10 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "dossier.update",
     "dossier.restrict",
     "dossier.archive",
+    // A lawyer runs their own files and staffs them; this is the preset that
+    // makes "assign my assistant to this matter" work without a team admin.
+    "dossier.assign",
+    "party.view",
     "party.manage",
     "document.view",
     "document.upload",
@@ -128,6 +140,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "dossier.view",
     "dossier.create",
     "dossier.update",
+    "party.view",
     "party.manage",
     "document.view",
     "document.upload",
@@ -156,6 +169,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "dossier.view",
     "dossier.create",
     "dossier.update",
+    "party.view",
     "party.manage",
     "document.view",
     "document.upload",
@@ -174,6 +188,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "client.view",
     "client.create",
     "dossier.view",
+    "party.view",
     "document.view",
     "document.upload",
     "hearing.view",
@@ -183,6 +198,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
   TRAINEE: [
     "client.view",
     "dossier.view",
+    "party.view",
     "document.view",
     "hearing.view",
     "deadline.view",

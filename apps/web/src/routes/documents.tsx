@@ -29,13 +29,13 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/documents")({
   head: () => ({
     meta: [
-      { title: "Documents — Cabinet Al Fajr" },
+      { title: "الوثائق — مكتب الفجر" },
       {
         name: "description",
-        content: "Pièces reçues, produites, ou en préparation, classées par dossier et source.",
+        content: "إدارة وثائق وملفات المكتب، مصنفة حسب الملف والمصدر.",
       },
-      { property: "og:title", content: "Documents — Cabinet Al Fajr" },
-      { property: "og:description", content: "Gestion documentaire du cabinet." },
+      { property: "og:title", content: "الوثائق — مكتب الفجر" },
+      { property: "og:description", content: "إدارة وثائق وملفات المكتب." },
     ],
   }),
   component: DocumentsPage,
@@ -149,6 +149,13 @@ function DocumentsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
+              {documents.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                    {t("documents.empty")}
+                  </td>
+                </tr>
+              )}
               {documents.map((d) => (
                 <tr key={d.id} className="hover:bg-accent/50">
                   <td className="px-4 py-3">

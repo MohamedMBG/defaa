@@ -47,6 +47,29 @@ describe("role presets", () => {
     expect(grants).not.toContain("dossier.update");
   });
 
+  it("dossier.assign is held by the presets that staff files, and no other", () => {
+    // An assignment widens who can open a file under ASSIGNED_ONLY, so it is not
+    // implied by dossier.update — which LEGAL_ASSISTANT holds.
+    for (const preset of ["OWNER", "ADMINISTRATOR", "LAWYER"] as const) {
+      expect(ROLE_PRESET_PERMISSIONS[preset], preset).toContain("dossier.assign");
+    }
+
+    for (const preset of [
+      "ASSOCIATE_LAWYER",
+      "LEGAL_ASSISTANT",
+      "SECRETARY",
+      "TRAINEE",
+      "FINANCE_EMPLOYEE",
+      "READ_ONLY_AUDITOR",
+      "CUSTOM",
+    ] as const) {
+      expect(ROLE_PRESET_PERMISSIONS[preset], preset).not.toContain("dossier.assign");
+    }
+
+    // The assistant preset can edit a matter but cannot staff it.
+    expect(ROLE_PRESET_PERMISSIONS.LEGAL_ASSISTANT).toContain("dossier.update");
+  });
+
   it("no preset references an unknown permission", () => {
     const known = new Set<string>(FUNCTIONAL_PERMISSIONS);
     for (const grants of Object.values(ROLE_PRESET_PERMISSIONS)) {

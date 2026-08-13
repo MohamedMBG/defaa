@@ -2,22 +2,21 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppLayout } from "@/components/app-layout";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/status-chip";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, uiLocale } from "@/lib/i18n";
 import { dossiers, type DossierCategory } from "@/lib/mock-data";
 import { useMemo, useState } from "react";
 import { Search, Lock, ChevronRight, FolderOpen } from "lucide-react";
 
-export const Route = createFileRoute("/dossiers")({
+export const Route = createFileRoute("/dossiers/")({
   head: () => ({
     meta: [
-      { title: "Dossiers — Cabinet Al Fajr" },
+      { title: "الملفات — مكتب الفجر" },
       {
         name: "description",
-        content:
-          "Liste des dossiers civils, commerciaux, pénaux et familiaux suivis par le cabinet.",
+        content: "إدارة ومتابعة ملفات المكتب: مدنية، تجارية، جنائية وقضايا الأسرة.",
       },
-      { property: "og:title", content: "Dossiers — Cabinet Al Fajr" },
-      { property: "og:description", content: "Recherchez et ouvrez un dossier en un clic." },
+      { property: "og:title", content: "الملفات — مكتب الفجر" },
+      { property: "og:description", content: "ابحث عن ملف واعرضه في نقرة واحدة." },
     ],
   }),
   component: DossiersPage,
@@ -154,7 +153,7 @@ function DossiersPage() {
                         (d.urgency === "high" ? "text-destructive" : "text-muted-foreground")
                       }
                     >
-                      {new Date(d.nextDate).toLocaleDateString("fr-FR", {
+                      {new Date(d.nextDate).toLocaleDateString(uiLocale, {
                         day: "numeric",
                         month: "short",
                         year: "numeric",

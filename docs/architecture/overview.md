@@ -84,12 +84,15 @@ before their milestone.
 - **Observability:** `@dossier-calm/observability` emits structured JSON logs
   and redacts credentials, identity/contact fields, legal document indicators,
   and confidential notes.
-- **Localisation:** shared defaults are in `@dossier-calm/i18n`; the prototype
-  still keeps its screen-level message catalogue in `apps/web/src/lib/i18n.tsx`.
-  Both still carry the legacy French locale (`supportedLocales` is `["fr","ar"]`
-  and `defaultLocale` is `"fr"`). The product is Arabic-only and fully RTL per
-  ADR 0007; retiring French is scheduled follow-up work and no new French
-  strings may be added.
+- **Localisation:** the web app's screen-level message catalogue is
+  `apps/web/src/lib/i18n.tsx`. It is Arabic-only and the document is rendered
+  with `lang="ar" dir="rtl"`; the French catalogue and the language switcher were
+  removed in ADR 0008, and dates, numbers, and MAD amounts format with `ar-MA`.
+  Shared defaults in `@dossier-calm/i18n` still carry the legacy French locale
+  (`supportedLocales` is `["fr","ar"]`, `defaultLocale` is `"fr"`), as do
+  `membershipLanguageSchema` and the Prisma `locale`/`language` defaults. That
+  package currently has no consumers; narrowing the backend values requires a
+  migration and stays follow-up work. No new French strings may be added.
 - **Security:** UI hiding is not authorization. The first pure authorization
   rules live in `@dossier-calm/contracts`: permission/dossier access evaluation
   and team membership administration policy. API authorization helpers map those

@@ -77,6 +77,8 @@ how those map onto `FUNCTIONAL_PERMISSIONS` today.
 | الاطلاع على الملفات     | `dossier.view`        | implemented                              |
 | إضافة ملف               | `dossier.create`      | implemented                              |
 | تعديل ملف               | `dossier.update`      | implemented                              |
+| الاطلاع على الأطراف     | `party.view`          | implemented                              |
+| إدارة الأطراف           | `party.manage`        | implemented                              |
 | رفع الوثائق             | `document.upload`     | implemented                              |
 | تحميل الوثائق           | `document.download`   | implemented                              |
 | إدارة الجلسات           | `hearing.manage`      | implemented                              |
@@ -99,6 +101,39 @@ Separating المصاريف from الأتعاب means splitting `finance.view`/`
 into expense and fee permissions. That is a narrowing change: a membership
 holding the current broad grant must be migrated deliberately rather than
 silently widened or dropped.
+
+`party.view` was split out of `party.manage` in migration `20260809000000_party`
+so read-only roles can see who is in a file without holding a write grant. The
+split is widening, not narrowing, so it was safe to backfill: the migration
+grants `party.view` to every membership already holding `party.manage`, and no
+grant was removed. This is the pattern for any future read/write split — the
+`finance` split above is the opposite case and cannot be backfilled this way.
+
+## Party visibility (implemented)
+
+A party (الطرف) is deliberately reachable across matters, which makes it a
+disclosure surface: knowing a party appears in three files leaks two files the
+caller may not open. Party access therefore has three independent gates:
+
+1. **Cabinet** — `parties` and `case_parties` are tenant-owned and under RLS. A
+   party in another cabinet is invisible, not merely denied.
+2. **Functional permission** — `party.view` to read, `party.manage` to write,
+   enforced by `PermissionsGuard` like every other route.
+3. **Per-dossier access** — the functional permission never grants access to a
+   particular file. `DossierAccessResolver` (`apps/api/src/parties/`) builds the
+   `DossierAccessContext` from the caller's access mode and their effective
+   `DossierAccessRule` rows in one query, and every read exposing dossier links
+   filters through it. `GET /parties/:id` returns only the case links whose
+   dossier the caller may reach, so an assistant allowed onto الملف A but denied
+   الملف B sees only A when reading a party involved in both — and cannot infer B
+   from a count.
+
+Until the `Dossier` model lands, `isRestricted` and `isAssigned` have no data
+source and are reported as `false`. That fails **closed**: an `ASSIGNED_ONLY`
+membership is denied every dossier unless an explicit `ALLOW` rule names it.
+
+Every denial on the party surface is `404 RESOURCE_NOT_FOUND` — an inaccessible
+dossier, a cross-cabinet party, and a nonexistent id are indistinguishable.
 
 ## Per-dossier scoping (product view)
 

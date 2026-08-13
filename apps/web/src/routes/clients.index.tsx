@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppLayout } from "@/components/app-layout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,22 +20,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, uiLocale } from "@/lib/i18n";
 import { clients as seed, type Client } from "@/lib/mock-data";
 import { useMemo, useState } from "react";
-import { Search, Plus, Building2, User, Mail, Phone } from "lucide-react";
+import { Search, Plus, Building2, User, Mail, Phone, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/clients")({
+export const Route = createFileRoute("/clients/")({
   head: () => ({
     meta: [
-      { title: "Clients — Cabinet Al Fajr" },
+      { title: "الموكلون — مكتب الفجر" },
       {
         name: "description",
-        content: "Répertoire des clients particuliers et organisations suivis par le cabinet.",
+        content: "إدارة موكلي المكتب وبياناتهم، أشخاصاً ذاتيين واعتباريين.",
       },
-      { property: "og:title", content: "Clients — Cabinet Al Fajr" },
-      { property: "og:description", content: "Répertoire des clients du cabinet." },
+      { property: "og:title", content: "الموكلون — مكتب الفجر" },
+      { property: "og:description", content: "إدارة موكلي المكتب وبياناتهم." },
     ],
   }),
   component: ClientsPage,
@@ -52,7 +52,7 @@ function ClientsPage() {
     type: "individual" as Client["type"],
     phone: "",
     email: "",
-    language: "fr" as Client["language"],
+    language: "ar" as Client["language"],
   });
 
   const filtered = useMemo(() => {
@@ -81,7 +81,7 @@ function ClientsPage() {
       language: form.language,
     };
     setList((prev) => [newC, ...prev]);
-    setForm({ name: "", type: "individual", phone: "", email: "", language: "fr" });
+    setForm({ name: "", type: "individual", phone: "", email: "", language: "ar" });
     setOpen(false);
     toast.success(t("clients.toast.created"));
   };
@@ -147,8 +147,8 @@ function ClientsPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="fr">Français</SelectItem>
-                        <SelectItem value="ar">العربية</SelectItem>
+                        <SelectItem value="ar">{t("clients.lang.ar")}</SelectItem>
+                        <SelectItem value="fr">{t("clients.lang.fr")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -211,22 +211,30 @@ function ClientsPage() {
                 <th className="px-4 py-3 text-end font-medium">{t("clients.col.dossiers")}</th>
                 <th className="px-4 py-3 text-end font-medium">{t("clients.col.balance")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("clients.col.status")}</th>
+                <th className="w-8" />
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {filtered.map((c) => (
-                <tr key={c.id} className="hover:bg-accent/50">
+                <tr key={c.id} className="group hover:bg-accent/50">
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-navy/8 text-navy">
+                    <Link
+                      to="/clients/$id"
+                      params={{ id: c.id }}
+                      aria-label={t("clients.open", { name: c.name })}
+                      className="flex items-center gap-3"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy/8 text-navy">
                         {c.type === "organization" ? (
                           <Building2 className="h-4 w-4" />
                         ) : (
                           <User className="h-4 w-4" />
                         )}
-                      </div>
-                      <div className="font-medium text-foreground">{c.name}</div>
-                    </div>
+                      </span>
+                      <span className="font-medium text-foreground group-hover:underline">
+                        {c.name}
+                      </span>
+                    </Link>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {c.type === "organization"
@@ -248,7 +256,7 @@ function ClientsPage() {
                   <td className="px-4 py-3 text-end tabular-nums">{c.dossierCount}</td>
                   <td className="px-4 py-3 text-end tabular-nums text-foreground">
                     {c.balanceMAD > 0 ? (
-                      `${c.balanceMAD.toLocaleString("fr-MA")} MAD`
+                      `${c.balanceMAD.toLocaleString(uiLocale)} MAD`
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
@@ -258,11 +266,14 @@ function ClientsPage() {
                       {c.status === "active" ? t("status.active") : t("status.inactive")}
                     </StatusChip>
                   </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+                  </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-muted-foreground">
                     {t("clients.empty")}
                   </td>
                 </tr>

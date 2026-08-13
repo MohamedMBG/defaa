@@ -10,6 +10,140 @@ The API is a NestJS REST service. API routes are versioned under `/api/v1`.
 | GET    | `/api/v1/health/ready` | Dependency readiness     |
 | GET    | `/api/v1/version`      | Service version metadata |
 
+### Authentication
+
+Public by design (no `@RequirePermission`); all three answer `404` while
+`AUTH_SESSIONS_ENABLED=false`.
+
+| Method | Path                    | Purpose                            |
+| ------ | ----------------------- | ---------------------------------- |
+| GET    | `/api/v1/auth/login`    | Start the OIDC authorization flow  |
+| GET    | `/api/v1/auth/callback` | Complete login and set the session |
+| POST   | `/api/v1/auth/logout`   | Revoke the current session         |
+
+### Team
+
+| Method | Path                                  | Permission     |
+| ------ | ------------------------------------- | -------------- |
+| GET    | `/api/v1/team/memberships`            | `team.view`    |
+| PATCH  | `/api/v1/team/memberships/:id`        | `team.view` \* |
+| GET    | `/api/v1/team/invitations`            | `team.view`    |
+| POST   | `/api/v1/team/invitations`            | `team.invite`  |
+| POST   | `/api/v1/team/invitations/:id/revoke` | `team.invite`  |
+
+\* The route guard is the entry check only. `TeamService.updateMembership` then
+calls `canAdministerMembershipUpdate`, which requires `team.manage_roles` for a
+role or grant change and `team.manage_access` for an access-mode or language
+change, and refuses self-modification.
+
+### Dossiers (الملفات)
+
+Implemented in `apps/api/src/dossiers/`. Every route is tenant-scoped through
+`PrismaService.withTenant`; the cabinet comes from the session and is never read
+from a request body or query.
+
+| Method | Path                                             | Permission        |
+| ------ | ------------------------------------------------ | ----------------- |
+| GET    | `/api/v1/dossiers`                               | `dossier.view`    |
+| GET    | `/api/v1/dossiers/:id`                           | `dossier.view`    |
+| POST   | `/api/v1/dossiers`                               | `dossier.create`  |
+| PATCH  | `/api/v1/dossiers/:id`                           | `dossier.update`  |
+| DELETE | `/api/v1/dossiers/:id`                           | `dossier.archive` |
+| GET    | `/api/v1/dossiers/:id/assignments`               | `dossier.view`    |
+| POST   | `/api/v1/dossiers/:id/assignments`               | `dossier.assign`  |
+| DELETE | `/api/v1/dossiers/:id/assignments/:membershipId` | `dossier.assign`  |
+
+Contracts and behaviour:
+
+- Bodies are parsed with `dossierCreateSchema`, `dossierUpdateSchema`, and
+  `dossierAssignmentCreateSchema` before reaching a service; unknown fields are
+  rejected rather than mass-assigned, so a client cannot set `cabinetId`,
+  `version`, or the archive fields. `dossierListQuerySchema` caps `pageSize` at
+  100, so no caller can request an unbounded list.
+- `internalReference` is unique per cabinet. A collision is `409 CONFLICT`; the
+  same file number in a different cabinet is fine.
+- Setting or clearing `isRestricted` additionally requires `dossier.restrict`
+  and answers `403 AUTHORIZATION_DENIED` without it. This is not a disclosure:
+  the caller supplied the flag themselves.
+- `DELETE /dossiers/:id` **archives** — `status = ARCHIVED` plus `archivedAt`,
+  written together. Parties, case links, and access rules are untouched.
+  Archiving an already archived dossier is a no-op success. Archived files are
+  excluded from `GET /dossiers` unless `includeArchived=true`.
+- The functional permission does **not** grant access to a particular file. The
+  service additionally resolves per-dossier access through
+  `DossierAccessResolver`, and the list is filtered in SQL so pagination and the
+  `total` stay honest — a count that includes an unreachable file is itself a
+  disclosure.
+- Every denial on this surface is `404 RESOURCE_NOT_FOUND`: an inaccessible
+  dossier, a dossier in another cabinet, an unknown membership on an assignment,
+  and a nonexistent id are indistinguishable. A `403` would confirm the record
+  exists. The two exceptions above (`409`, and `403` on the confidentiality
+  flag) disclose nothing the caller did not already send.
+- Assignment writes are guarded by their own `dossier.assign`, held by the
+  `OWNER`, `ADMINISTRATOR`, and `LAWYER` presets. Not `dossier.update`, which
+  `LEGAL_ASSISTANT` also holds — an assistant who may edit a matter must not
+  thereby be able to hand a colleague access to it. Not `team.manage_access`
+  either: staffing your own file is case management, and a lawyer holds no
+  team-administration permission at all. An assistant can be granted
+  `dossier.assign` explicitly on their membership. The service re-checks the
+  permission after the route guard, so the rule survives a controller refactor.
+  A duplicate assignment is `409 CONFLICT`; a suspended or cross-cabinet
+  membership is `404`; a missing `dossier.assign` is `403` (the caller's own
+  permission, disclosing nothing about the file).
+- An assignment grants **no dossier action**. It only satisfies `isAssigned` for
+  `canAccessDossier`, which stays authoritative: the assignee still needs their
+  own functional permissions, an explicit DENY still overrides the assignment,
+  and a restricted file still requires an explicit ALLOW.
+- Dossier writes are audited (`dossier.created`, `dossier.updated`,
+  `dossier.restriction_changed`, `dossier.archived`, `dossier.assigned`,
+  `dossier.unassigned`) with ids and closed vocabulary only, never the title,
+  the parties, or the court reference. Confidentiality and assignment changes
+  are recorded at `WARNING` severity.
+
+### Parties (الأطراف)
+
+Implemented in `apps/api/src/parties/`. Every route is tenant-scoped through
+`PrismaService.withTenant`; the cabinet comes from the session and is never read
+from a request body or query.
+
+| Method | Path                                               | Permission     |
+| ------ | -------------------------------------------------- | -------------- |
+| GET    | `/api/v1/parties`                                  | `party.view`   |
+| GET    | `/api/v1/parties/:id`                              | `party.view`   |
+| POST   | `/api/v1/parties`                                  | `party.manage` |
+| PATCH  | `/api/v1/parties/:id`                              | `party.manage` |
+| DELETE | `/api/v1/parties/:id`                              | `party.manage` |
+| GET    | `/api/v1/dossiers/:dossierId/parties`              | `party.view`   |
+| POST   | `/api/v1/dossiers/:dossierId/parties`              | `party.manage` |
+| PATCH  | `/api/v1/dossiers/:dossierId/parties/:casePartyId` | `party.manage` |
+| DELETE | `/api/v1/dossiers/:dossierId/parties/:casePartyId` | `party.manage` |
+
+Contracts and behaviour:
+
+- Bodies are parsed with `partyCreateSchema`, `partyUpdateSchema`,
+  `casePartyCreateSchema`, and `casePartyUpdateSchema` before reaching a service;
+  unknown fields are rejected rather than mass-assigned. `partyListQuerySchema`
+  caps `pageSize`, so no caller can request an unbounded list.
+- `PATCH /parties/:id` changes **global identity only**; a legal role is only
+  reachable through `PATCH /dossiers/:dossierId/parties/:casePartyId`. `type` is
+  immutable.
+- `POST /parties` returns `{ party, duplicates }`. The duplicates are advisory
+  hints (matching CIN, RC, ICE, or folded name) — the create already succeeded.
+- `DELETE /parties/:id` archives the party (soft delete) and leaves its case
+  links intact. `DELETE /dossiers/:id/parties/:casePartyId` removes the party
+  from that dossier only and never touches the party record.
+- The functional permission does **not** grant access to a particular dossier.
+  Dossier-scoped routes additionally resolve the caller's per-dossier access, and
+  `GET /parties/:id` returns only the case links whose dossier the caller may
+  reach — including in any count derived from them.
+- Every denial on this surface is `404 RESOURCE_NOT_FOUND`: an inaccessible
+  dossier, a party in another cabinet, and a nonexistent id are indistinguishable.
+  A `403` would confirm the record exists.
+- Party writes and link changes are audited (`party.created`, `party.updated`,
+  `party.archived`, `party.linked_to_dossier`, `party.case_link_updated`,
+  `party.case_role_changed`, `party.removed_from_dossier`) with ids only, never
+  names or identifiers.
+
 ## Error Shape
 
 Feature endpoints must use the standard problem-details shape implemented in
@@ -23,9 +157,10 @@ translation catalogue.
 
 ## Permissions
 
-No authenticated product endpoint exists yet. Milestone 1 must add server-side
-authentication, tenant context, RBAC, dossier access checks, and denial tests
-before any real data endpoint is exposed.
+Every product endpoint is authenticated and permission-gated by
+`PermissionsGuard`, which reads the `@RequirePermission` metadata on the route
+and evaluates it against the session's resolved membership. The team and party
+endpoints follow this pattern; any new endpoint must too.
 
 OIDC/session runtime configuration is implemented in `@dossier-calm/config`.
 `AUTH_SESSIONS_ENABLED=false` is the default. When an auth endpoint enables
@@ -33,7 +168,7 @@ sessions, startup validation requires OIDC issuer/client settings and a strong
 session secret before login, callback, logout, or revocation routes can safely
 be exposed.
 
-Future team-membership endpoints must:
+Team-membership endpoints must (and the implemented ones do):
 
 - parse update bodies with `membershipAdminUpdateSchema`;
 - reject unknown fields rather than mass-assigning ORM records;
@@ -42,9 +177,15 @@ Future team-membership endpoints must:
 - map denials to the standard non-disclosing problem-details error shape;
 - audit every allowed and denied security-sensitive change.
 
-Future dossier-scoped endpoints must use `assertDossierAction` from
-`apps/api/src/authorization.ts` after resolving the authenticated membership and
-dossier access context. The helper maps:
+Dossier-scoped endpoints resolve per-dossier access through
+`DossierAccessResolver` (`apps/api/src/parties/dossier-access.resolver.ts`),
+which reads the dossier's `is_restricted` flag, the caller's `DossierAssignment`
+rows, and their effective `DossierAccessRule` rows, then defers the decision to
+`canAccessDossier` in `@dossier-calm/contracts`. The dossier and party services
+follow this pattern; any new dossier-scoped endpoint must too.
+
+`assertDossierAction` in `apps/api/src/authorization.ts` remains available for
+routes that need the decision mapped straight onto a response. It maps:
 
 - missing authentication to `401 AUTHENTICATION_REQUIRED`;
 - inactive membership or missing functional permission to

@@ -37,6 +37,63 @@ permission_grants, dossier_access_rules).
 - Never edit an applied migration; add a new one.
 - Regenerate the migration whenever the schema changes — the parity test fails
   otherwise.
-- Row-Level Security policies are added in a later Milestone 1 slice, together
-  with the tenant-context session variable that the policies read. Do not enable
-  RLS before that wiring exists, or every query is denied.
+- Every new tenant-owned table needs its RLS policy and its `dossier_app` grant
+  in the same migration that creates it (`20260803120000_tenant_rls` is the
+  template). The offline parity test asserts this.
+- A migration must never delete rows to satisfy a new constraint. Abort with an
+  actionable message instead and document the remediation here.
+
+## Dossier foreign keys (`20260813000100_dossier_foreign_keys`)
+
+`case_parties.dossier_id` and `dossier_access_rules.dossier_id` were opaque UUIDs
+until this migration; they are now real foreign keys to `dossiers.id`.
+
+The dossier work is deliberately **two** migrations:
+
+| Migration                             | Contents                                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `20260813000000_dossier`              | enums, `dossiers`, `dossier_assignments`, indexes, CHECK, RLS. Purely additive, always applies. |
+| `20260813000100_dossier_foreign_keys` | the orphan guard and the two foreign keys. Can abort.                                           |
+
+They are split so that when the second one aborts the first stays applied — the
+`dossiers` table exists and remediation A below is actually possible. A single
+combined migration would roll back the table creation along with the failure,
+leaving nothing to repoint the orphans at.
+
+Because `dossiers` is created empty by the first migration, **every row that
+already exists in those two tables is an orphan by definition**. The second
+migration counts them and aborts if any are found:
+
+```text
+Cannot add dossier foreign keys: N case_parties row(s) and M
+dossier_access_rules row(s) reference a dossier that does not exist.
+```
+
+Nothing is deleted automatically: a `case_parties` row records who was involved
+in a legal matter and a `dossier_access_rules` row records an access decision.
+Both are evidence, and discarding either silently is not a call a migration may
+make.
+
+A fresh database (CI, a new machine) has no such rows and the guard is a no-op.
+If you hit the error on a development database carrying experimental party data,
+pick one:
+
+**A — adopt the rows.** Create the missing dossiers, then re-run `prisma migrate
+deploy`. Verified end to end: abort, insert, re-run, foreign keys applied, the
+orphaned row preserved and now pointing at a real file.
+
+```sql
+-- Inspect what is dangling first.
+SELECT DISTINCT cp.cabinet_id, cp.dossier_id
+FROM case_parties cp
+WHERE NOT EXISTS (SELECT 1 FROM dossiers d WHERE d.id = cp.dossier_id);
+
+-- Then insert a real dossier per id (reference and title are yours to choose).
+INSERT INTO dossiers (id, cabinet_id, internal_reference, title, updated_at)
+VALUES ('<dossier_id>', '<cabinet_id>', 'RECOVERED/001', 'ملف مُستعاد', now());
+```
+
+**B — discard the experiment.** Only on a database whose contents you are
+certain are throwaway fixtures, delete the orphaned rows yourself and re-run the
+migration. Take a dump first. On a development machine the simplest form of B is
+to drop and recreate the database, then `pnpm db:migrate && pnpm db:seed`.

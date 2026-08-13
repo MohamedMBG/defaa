@@ -2,12 +2,94 @@
 
 All notable user-visible changes to this project are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
-This is a frontend-only prototype; every feature operates on local fictional
-mock data. There is no backend, authentication, database, or real storage.
+The web app in `apps/web` is still a prototype: every screen operates on local
+fictional mock data and is not wired to the API. The backend in `apps/api` is
+real — PostgreSQL, tenant RLS, OIDC sessions, and the team, party, and dossier
+surfaces — and is exercised only through its own tests and by hand.
 
 ## [Unreleased]
 
+### Added
+
+- الملف — `Dossier` and `DossierAssignment` in `packages/database`,
+  `packages/contracts`, and `apps/api/src/dossiers/` (ADR 0010, migration
+  `20260813000000_dossier`). A dossier carries the matter itself: the cabinet's
+  own file number (unique per cabinet), the tribunal reference, title, category,
+  procedural stage, lifecycle status, court/city/chamber, opening date, the
+  explicit next action and its date, a confidentiality flag, and notes. It
+  carries no party identity fields and no `clientId`, so who is involved —
+  including موكل المكتب — stays in `Party`/`CaseParty` and is never stored twice.
+  `DELETE` archives rather than deletes: `status = ARCHIVED` and `archived_at`
+  are written together, a database CHECK keeps them from disagreeing, and the
+  file's parties, links, and access rules survive untouched.
+- `case_parties.dossier_id` and `dossier_access_rules.dossier_id` are now real
+  foreign keys (`20260813000100_dossier_foreign_keys`). Both columns had pointed
+  at a table that did not exist. The migration counts orphaned rows and aborts
+  with an actionable message rather than deleting them — they record who was
+  involved in a matter and what access was decided — with both remediations
+  documented in `docs/runbooks/migrations.md`. It is a separate migration from
+  the table creation precisely so the abort leaves `dossiers` in place and the
+  documented recovery is possible.
+- `dossier.assign`, a dedicated permission for staffing a file, held by the
+  OWNER, ADMINISTRATOR, and LAWYER presets and grantable explicitly on any
+  membership (`20260813000200_dossier_assign_permission` backfills it). Adding a
+  colleague to a dossier no longer rides on `dossier.update`, which the
+  LEGAL_ASSISTANT preset holds: an assistant who may edit a matter must not
+  thereby be able to hand a colleague access to it. A lawyer can staff their own
+  file without any team-administration permission. The assignment itself grants
+  no dossier action — it only satisfies `isAssigned`, and `canAccessDossier`
+  stays authoritative.
+- Per-dossier access is evaluated against real data. `DossierAccessResolver` no
+  longer hardcodes `isRestricted` and `isAssigned`: it reads the dossier's flag,
+  the caller's assignments, and their effective access rules, and defers the
+  decision to the unchanged `canAccessDossier`. All five access modes now
+  behave as specified — an explicit DENY beats an assignment and an ALLOW, an
+  `ASSIGNED_ONLY` member sees exactly their assignments, `SELECTED_ONLY` reads
+  only explicit ALLOWs, and a confidential file stays invisible without one.
+  Dossier lists are filtered in SQL so pagination and totals never disclose a
+  file the caller cannot open, then re-checked by the evaluator itself.
+- Dossier endpoints under `/api/v1/dossiers`: list (paginated, searchable by
+  title or either reference, filterable by status/category/stage, archived
+  hidden by default), read, create, update, archive, and assignment
+  list/create/remove. Reads need `dossier.view`, writes `dossier.create` /
+  `dossier.update` / `dossier.archive`, and changing a file's confidentiality
+  additionally needs `dossier.restrict`. Every denial is `404` — an inaccessible
+  file, another cabinet's file, and a nonexistent id are indistinguishable — and
+  every write is audited with ids and closed vocabulary only.
+- Development bootstrap: `pnpm db:seed` creates a fictional development cabinet,
+  one ACTIVE OWNER membership, and that membership's grants, then leaves a
+  PENDING OWNER invitation so a real OIDC login can claim it through the
+  ordinary accept-on-login path. Idempotent, refuses to run with
+  `NODE_ENV=production`, prints no secret, and changes no policy. It exists
+  because nothing in the application creates a cabinet and nothing should — a
+  firm is onboarded out of band, never through public registration
+  (`AGENTS.md` §1.1). See `docs/runbooks/local-development.md`.
+
+### Fixed
+
+- Dossier detail was unreachable: TanStack flat routing made `dossiers.tsx` the
+  parent layout of `dossiers.$id.tsx`, and the list component renders no
+  `<Outlet />`, so `/dossiers/:id` silently rendered the dossier list instead of
+  the file. The list routes are now `dossiers.index.tsx` and `parties.index.tsx`,
+  which lets the router supply a pathless parent that renders the outlet. URLs
+  are unchanged.
+
 ### Changed
+
+- The web prototype now reads as a single Arabic law-firm product (ADR 0008).
+  The French catalogue, the FR/AR switcher, and the interface-language setting
+  are removed; `apps/web/src/lib/i18n.tsx` holds one Arabic catalogue and the
+  document is server-rendered with `lang="ar" dir="rtl"`. The fictional demo
+  data, page titles, meta descriptions, the 404 and error screens, and the
+  server-side fallback error page are Arabic. Terminology is standardised:
+  لوحة التحكم for the dashboard, الموكلون (never العملاء), الملفات، الجلسات
+  والمواعيد، المهام، الوثائق، المساعدون (was الفريق)، الإعدادات, and the
+  إضافة/تعديل/حفظ/إلغاء action vocabulary. The sidebar is grouped into core work,
+  office management, and a pinned الإعدادات, and the disabled `المالية`
+  placeholder — a navigation item with no route — is gone. Empty states were
+  added to the dashboard deadline/task sections, the calendar list, the document
+  table, and the assistants table. Presentation layer only: no schema, migration,
+  API contract, or route change.
 
 - Product scope narrowed to internal law-firm software, recorded in ADR 0007 and
   `AGENTS.md`. The system serves only lawyers and the assistants they create —
@@ -21,6 +103,51 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ### Added
 
+- Client detail page (`/clients/:id`): clicking a موكل opens their record —
+  identity header with type, account status and file count, **معلومات الموكل**
+  showing only the fields that client has, and **ملفات الموكل** listing every
+  file the firm holds for them, each opening the file workspace. The file list
+  and the count beside the name are filtered through the same per-file access
+  rule as the party screens, so a confidential file the viewer cannot open is
+  absent rather than hinted at.
+- Quick actions on the file workspace: إضافة جلسة، إضافة مهمة، رفع وثيقة، and
+  إضافة طرف, each gated on the permission the API enforces for it. إنشاء ملف
+  تبليغ and إنشاء ملف تنفيذ appear disabled with a "not active yet" tooltip —
+  they have no model or service behind them, so they are shown as the intended
+  workflow rather than as controls that would do nothing.
+- الأطراف UI in `apps/web`: a parties list (paginated, debounced search over
+  name/CIN/RC/ICE/phone, type filter), a party detail page showing only the
+  fields that party has, create/edit forms that adapt to the party type, and an
+  الأطراف tab in the file workspace. From a file, a party can be picked from the
+  cabinet's existing records or created and linked in one pass; both paths end on
+  the same **الصفة في الملف** + **موكل المكتب** step. Removing a party from a
+  file unlinks it and says so — the party record is never deleted. Party types
+  and legal roles resolve through one mapping over the `PARTY_TYPES`/`PARTY_ROLES`
+  vocabularies in `@dossier-calm/contracts`, and the create form validates with
+  the same `partyCreateSchema` the API parses with, so the client cannot accept
+  what the server refuses. Reads are gated on `party.view` and writes on
+  `party.manage`; a party's related files — and the count derived from them — are
+  filtered through the production `canAccessDossier` evaluator, so a file the
+  viewer cannot open never appears and cannot be inferred.
+- الأطراف — `Party` and `CaseParty` in `packages/database`, `packages/contracts`,
+  and `apps/api/src/parties/` (ADR 0009, migration `20260809000000_party`). A
+  dossier is no longer limited to one client and one opponent: it holds any
+  number of parties in any combination of roles. `Party` is a reusable identity
+  (person, company, organisation, administration) with type-appropriate optional
+  identifiers — a person has a CIN, an entity an RC/ICE — and no legal role.
+  `CaseParty` carries the role, because the same person is مدعى عليه in one file
+  and مستأنف in the next, plus `isFirmClient`, the explicit marker for
+  موكل المكتب (the firm acts for the plaintiff in one matter and the defendant in
+  another, so it is never inferred from the role). REST routes under `/parties`
+  and `/dossiers/:id/parties` create, update, search (paginated), link, relink,
+  and unlink; all tenant-scoped under RLS, gated by the new `party.view` and the
+  existing `party.manage`, and additionally filtered by per-dossier access so a
+  party never discloses a file the caller cannot open. Unlinking and archiving
+  are soft deletes that preserve case history, and party identifiers are indexed
+  but never unique — duplicate detection is advisory, reported for a human to
+  merge, never a blocked write. Additive migration: no existing table, column, or
+  row was altered, and `party.view` is backfilled to every membership already
+  holding `party.manage`.
 - Invitation list & revoke in `apps/api`: `GET /api/v1/team/invitations`
   (`team.view`) lists the cabinet's still-pending invitations, and
   `POST /api/v1/team/invitations/:id/revoke` (`team.invite`) sets a pending

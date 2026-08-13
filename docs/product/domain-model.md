@@ -58,10 +58,100 @@ of it is enforced server-side (`docs/security/permissions.md`).
   (presence == granted). Seeded from a role preset, then edited.
 - `DossierAccessRule`: per-membership `ALLOW`/`DENY` for one dossier, with
   optional validity window and reason. Explicit `DENY` always wins.
+- `Party` (الطرف): a reusable legal identity — person, company, organisation, or
+  public administration — owned by one cabinet. Identity only: name, folded
+  search name, type-appropriate identifiers (CIN for persons, RC/ICE/legal
+  representative for entities), contact details, notes. Carries no legal role.
+- `CaseParty`: one party's involvement in one dossier — the legal role,
+  `is_firm_client`, and case notes. Unique per `(dossier_id, party_id, role)`.
+- `Dossier` (الملف): the matter itself — internal cabinet reference (unique per
+  cabinet), court reference, title, category, procedural stage, lifecycle status,
+  court/city/chamber, opening date, the explicit next action and its date,
+  `is_restricted`, and notes. Carries no party identity fields.
+- `DossierAssignment`: a membership made responsible for one dossier. Unique per
+  `(dossier_id, membership_id)`. This is what `ASSIGNED_ONLY` reads.
 
 `Role` as a reusable cabinet-level custom role is not yet a table — memberships
-carry a `role_preset` seed plus per-membership grants. `DossierAccessRule.dossier_id`
-has no foreign key until the `Dossier` model lands in Milestone 3.
+carry a `role_preset` seed plus per-membership grants.
+
+### Dossier status, stage, and archive
+
+`status` is lifecycle and `stage` is procedural position; they move
+independently, because a `STAYED` matter still sits at `PLEADING`.
+
+| Vocabulary        | Values                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `DossierStatus`   | `DRAFT`, `ACTIVE`, `STAYED`, `CLOSED`, `ARCHIVED`                                                                |
+| `DossierCategory` | `CIVIL`, `COMMERCIAL`, `CRIMINAL`, `FAMILY`, `ADMINISTRATIVE`, `LABOR`, `REAL_ESTATE`, `OTHER`                   |
+| `DossierStage`    | `INTAKE`, `INVESTIGATION`, `PLEADING`, `DELIBERATION`, `JUDGMENT`, `APPEAL`, `CASSATION`, `ENFORCEMENT`, `OTHER` |
+
+A dossier has no `deleted_at`. Archiving is its only removal: `archived_at` and
+`status = ARCHIVED` are written together and a database CHECK constraint refuses
+to let them disagree. Archiving never touches the file's parties, links, or
+access rules (ADR 0010).
+
+### Assignment vs access rule
+
+Both widen or narrow who may open a file, and they are not the same thing:
+
+- `DossierAssignment` — **responsibility**. Naming who works the matter, done by
+  anyone holding `dossier.assign` (OWNER, ADMINISTRATOR, LAWYER, or an explicit
+  grant). Deliberately not `dossier.update`, which the LEGAL_ASSISTANT preset
+  holds: editing a matter must not confer the power to give a colleague access
+  to it.
+- `DossierAccessRule` — **exception**. An explicit `ALLOW` or `DENY` on one
+  membership for one dossier, with a reason and an optional validity window,
+  reserved for `team.manage_access`.
+
+An assignment is never an override: an explicit `DENY` still wins over it, and a
+restricted dossier still requires an explicit `ALLOW`.
+
+### الطرف vs الموكل
+
+A **party** is anyone involved in a matter. A **client** (موكل) is a party the
+firm represents. Every client is a party in the files they are involved in; most
+parties are not clients.
+
+```text
+Dossier ──< CaseParty >── Party
+                │
+                └─ role, is_firm_client, notes
+```
+
+Three rules hold this together (ADR 0009):
+
+1. **The legal role lives on `CaseParty`, never on `Party`.** The same person is
+   مدعى عليه in one file and مستأنف in the next; a role on the identity would
+   force a duplicate party per matter.
+2. **موكل المكتب is explicit, not inferred.** `is_firm_client` is set per
+   dossier because the firm acts for the plaintiff in one matter and the
+   defendant in another. It remains the single source of truth now that
+   `Dossier` exists: the dossier deliberately has no `clientId` column to
+   disagree with it (ADR 0010). When a `Client` model lands, a dossier's client
+   must be derived from or reconciled with this flag, never stored twice.
+3. **A dossier holds any number of parties in any combination of roles.** Two
+   plaintiffs, four defendants, an intervening party, a company, and an
+   administration is an ordinary file. A party may even hold two roles in one
+   dossier (plaintiff and civilly responsible party); only the identical
+   `(party, role)` pair twice is rejected.
+
+Example — **شركة الأمل ضد محمد العلوي**:
+
+| Party       | Type    | Role      | موكل المكتب |
+| ----------- | ------- | --------- | ----------- |
+| شركة الأمل  | COMPANY | PLAINTIFF | yes         |
+| محمد العلوي | PERSON  | DEFENDANT | no          |
+
+There is still no `Client` table. When one is added it must **reference a Party**
+rather than copy name, CIN, phone, and address into a second table, so the same
+human is never stored twice. Landing the party model first is what keeps that
+option open.
+
+Removing a party from a dossier soft-deletes the `CaseParty` link only; the party
+record and its other involvements survive, and archiving a party leaves its case
+history intact. Party identifiers are indexed but never unique — names are not
+unique and a CIN/RC/ICE is often missing or mistyped — so duplicate detection is
+advisory and reported for a human to merge.
 
 Authorization reads these records through pure policy functions in
 `@dossier-calm/contracts` (see `docs/security/permissions.md`): dossier access

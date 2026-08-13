@@ -30,20 +30,19 @@ import { NewMenu } from "@/components/new-menu";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Aujourd’hui — Cabinet Al Fajr" },
+      { title: "لوحة التحكم — مكتب الفجر" },
       {
         name: "description",
-        content:
-          "Vue du jour : audiences, échéances urgentes, prochaines actions et dossiers récemment ouverts.",
+        content: "جلسات اليوم، الآجال العاجلة، المهام المعلقة والملفات المفتوحة مؤخراً.",
       },
-      { property: "og:title", content: "Aujourd’hui — Cabinet Al Fajr" },
+      { property: "og:title", content: "لوحة التحكم — مكتب الفجر" },
       {
         property: "og:description",
-        content: "Ce qui requiert votre attention aujourd’hui, en un coup d’œil.",
+        content: "ما يحتاج مكتب المحاماة اليوم، في نظرة واحدة.",
       },
     ],
   }),
-  component: TodayPage,
+  component: DashboardPage,
 });
 
 function SectionHeader({
@@ -88,7 +87,7 @@ function Row({ children, to }: { children: React.ReactNode; to?: string }) {
   return <div className={cls}>{children}</div>;
 }
 
-function TodayPage() {
+function DashboardPage() {
   const { t } = useI18n();
   const [taskState, setTaskState] = useState<Task[]>(initialTasks);
   const [newOpen, setNewOpen] = useState(false);
@@ -105,9 +104,11 @@ function TodayPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-display text-4xl text-foreground md:text-5xl">
-              {t("today.greeting")}
+              {t("dashboard.title")}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground md:text-base">{t("today.subtitle")}</p>
+            <p className="mt-2 text-sm text-muted-foreground md:text-base">
+              {t("dashboard.subtitle")}
+            </p>
           </div>
           <Button
             onClick={() => setNewOpen(true)}
@@ -122,17 +123,17 @@ function TodayPage() {
           {/* Main column */}
           <div className="space-y-10">
             {/* Hearings */}
-            <section aria-labelledby="today-hearings">
+            <section aria-label={t("dashboard.hearings")}>
               <SectionHeader
                 icon={<Calendar className="h-4 w-4" />}
-                title={t("today.hearings")}
+                title={t("dashboard.hearings")}
                 href="/calendrier"
-                hrefLabel={t("today.viewCalendar")}
+                hrefLabel={t("dashboard.viewCalendar")}
               />
               <div className="divide-y divide-border rounded-lg border border-border bg-card">
                 {hearings.length === 0 && (
                   <div className="px-4 py-6 text-sm text-muted-foreground">
-                    {t("today.empty.hearings")}
+                    {t("dashboard.empty.hearings")}
                   </div>
                 )}
                 {hearings.map((h) => (
@@ -150,12 +151,12 @@ function TodayPage() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium text-foreground">
                         {h.kind === "appointment"
-                          ? t("today.hearingType.appointment")
-                          : t("today.hearingType.hearing")}{" "}
+                          ? t("dashboard.hearingType.appointment")
+                          : t("dashboard.hearingType.hearing")}{" "}
                         — {h.court}
                       </div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {t("today.rowDossier", { ref: h.dossierRef, parties: h.title })}
+                        {t("dashboard.rowDossier", { ref: h.dossierRef, parties: h.title })}
                       </div>
                     </div>
                     <StatusChip
@@ -170,14 +171,19 @@ function TodayPage() {
             </section>
 
             {/* Deadlines */}
-            <section aria-labelledby="today-deadlines">
+            <section aria-label={t("dashboard.deadlines")}>
               <SectionHeader
                 icon={<AlarmClock className="h-4 w-4" />}
-                title={t("today.deadlines")}
+                title={t("dashboard.deadlines")}
                 href="/taches"
-                hrefLabel={t("today.viewAll")}
+                hrefLabel={t("dashboard.viewAll")}
               />
               <div className="divide-y divide-border rounded-lg border border-border bg-card">
+                {deadlines.length === 0 && (
+                  <div className="px-4 py-6 text-sm text-muted-foreground">
+                    {t("dashboard.empty.deadlines")}
+                  </div>
+                )}
                 {deadlines.map((d) => (
                   <Row key={d.id} to={`/dossiers/${d.dossierRef}`}>
                     <div
@@ -191,7 +197,7 @@ function TodayPage() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium text-foreground">{d.label}</div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {t("today.rowDossier", { ref: d.dossierRef, parties: d.parties })}
+                        {t("dashboard.rowDossier", { ref: d.dossierRef, parties: d.parties })}
                       </div>
                     </div>
                     <StatusChip
@@ -212,14 +218,19 @@ function TodayPage() {
             </section>
 
             {/* Next actions (urgent tasks + planned) */}
-            <section aria-labelledby="today-next">
+            <section aria-label={t("dashboard.next")}>
               <SectionHeader
                 icon={<ArrowRight className="h-4 w-4 rtl-flip" />}
-                title={t("today.next")}
+                title={t("dashboard.next")}
                 href="/taches"
-                hrefLabel={t("today.viewTasks")}
+                hrefLabel={t("dashboard.viewTasks")}
               />
               <div className="divide-y divide-border rounded-lg border border-border bg-card">
+                {urgentTasks.length === 0 && nextActions.length === 0 && (
+                  <div className="px-4 py-6 text-sm text-muted-foreground">
+                    {t("dashboard.empty.next")}
+                  </div>
+                )}
                 {urgentTasks.map((tk) => (
                   <label
                     key={tk.id}
@@ -281,11 +292,11 @@ function TodayPage() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium text-foreground">{a.label}</div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {t("today.rowDossier", { ref: a.dossierRef, parties: a.parties })}
+                        {t("dashboard.rowDossier", { ref: a.dossierRef, parties: a.parties })}
                       </div>
                     </div>
                     <StatusChip tone="neutral" icon={<CheckCircle2 className="h-3 w-3" />}>
-                      {t("today.planned")}
+                      {t("dashboard.planned")}
                     </StatusChip>
                   </Row>
                 ))}
@@ -297,9 +308,9 @@ function TodayPage() {
           <aside className="hidden xl:block">
             <SectionHeader
               icon={<Clock className="h-4 w-4" />}
-              title={t("today.recent")}
+              title={t("dashboard.recent")}
               href="/dossiers"
-              hrefLabel={t("today.viewAll")}
+              hrefLabel={t("dashboard.viewAll")}
             />
             <div className="divide-y divide-border rounded-lg border border-border bg-card">
               {recentDossiers.map((r) => (

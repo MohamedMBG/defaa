@@ -11,13 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
-import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DocumentsRouteImport } from './routes/documents'
-import { Route as DossiersRouteImport } from './routes/dossiers'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as TachesRouteImport } from './routes/taches'
+import { Route as ClientsIndexRouteImport } from './routes/clients.index'
+import { Route as ClientsIdRouteImport } from './routes/clients.$id'
+import { Route as DossiersIndexRouteImport } from './routes/dossiers.index'
 import { Route as DossiersIdRouteImport } from './routes/dossiers.$id'
+import { Route as PartiesIndexRouteImport } from './routes/parties.index'
+import { Route as PartiesIdRouteImport } from './routes/parties.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,19 +32,9 @@ const CalendrierRoute = CalendrierRouteImport.update({
   path: '/calendrier',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ClientsRoute = ClientsRouteImport.update({
-  id: '/clients',
-  path: '/clients',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DocumentsRoute = DocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DossiersRoute = DossiersRouteImport.update({
-  id: '/dossiers',
-  path: '/dossiers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EquipeRoute = EquipeRouteImport.update({
@@ -59,91 +52,138 @@ const TachesRoute = TachesRouteImport.update({
   path: '/taches',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClientsIndexRoute = ClientsIndexRouteImport.update({
+  id: '/clients/',
+  path: '/clients/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientsIdRoute = ClientsIdRouteImport.update({
+  id: '/clients/$id',
+  path: '/clients/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DossiersIndexRoute = DossiersIndexRouteImport.update({
+  id: '/dossiers/',
+  path: '/dossiers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DossiersIdRoute = DossiersIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => DossiersRoute,
+  id: '/dossiers/$id',
+  path: '/dossiers/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartiesIndexRoute = PartiesIndexRouteImport.update({
+  id: '/parties/',
+  path: '/parties/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartiesIdRoute = PartiesIdRouteImport.update({
+  id: '/parties/$id',
+  path: '/parties/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calendrier': typeof CalendrierRoute
-  '/clients': typeof ClientsRoute
   '/documents': typeof DocumentsRoute
-  '/dossiers': typeof DossiersRouteWithChildren
   '/equipe': typeof EquipeRoute
   '/parametres': typeof ParametresRoute
   '/taches': typeof TachesRoute
+  '/clients/$id': typeof ClientsIdRoute
   '/dossiers/$id': typeof DossiersIdRoute
+  '/parties/$id': typeof PartiesIdRoute
+  '/clients/': typeof ClientsIndexRoute
+  '/dossiers/': typeof DossiersIndexRoute
+  '/parties/': typeof PartiesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendrier': typeof CalendrierRoute
-  '/clients': typeof ClientsRoute
   '/documents': typeof DocumentsRoute
-  '/dossiers': typeof DossiersRouteWithChildren
   '/equipe': typeof EquipeRoute
   '/parametres': typeof ParametresRoute
   '/taches': typeof TachesRoute
+  '/clients/$id': typeof ClientsIdRoute
   '/dossiers/$id': typeof DossiersIdRoute
+  '/parties/$id': typeof PartiesIdRoute
+  '/clients': typeof ClientsIndexRoute
+  '/dossiers': typeof DossiersIndexRoute
+  '/parties': typeof PartiesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/calendrier': typeof CalendrierRoute
-  '/clients': typeof ClientsRoute
   '/documents': typeof DocumentsRoute
-  '/dossiers': typeof DossiersRouteWithChildren
   '/equipe': typeof EquipeRoute
   '/parametres': typeof ParametresRoute
   '/taches': typeof TachesRoute
+  '/clients/$id': typeof ClientsIdRoute
   '/dossiers/$id': typeof DossiersIdRoute
+  '/parties/$id': typeof PartiesIdRoute
+  '/clients/': typeof ClientsIndexRoute
+  '/dossiers/': typeof DossiersIndexRoute
+  '/parties/': typeof PartiesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/calendrier'
-    | '/clients'
     | '/documents'
-    | '/dossiers'
     | '/equipe'
     | '/parametres'
     | '/taches'
+    | '/clients/$id'
     | '/dossiers/$id'
+    | '/parties/$id'
+    | '/clients/'
+    | '/dossiers/'
+    | '/parties/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/calendrier'
-    | '/clients'
     | '/documents'
-    | '/dossiers'
     | '/equipe'
     | '/parametres'
     | '/taches'
+    | '/clients/$id'
     | '/dossiers/$id'
+    | '/parties/$id'
+    | '/clients'
+    | '/dossiers'
+    | '/parties'
   id:
     | '__root__'
     | '/'
     | '/calendrier'
-    | '/clients'
     | '/documents'
-    | '/dossiers'
     | '/equipe'
     | '/parametres'
     | '/taches'
+    | '/clients/$id'
     | '/dossiers/$id'
+    | '/parties/$id'
+    | '/clients/'
+    | '/dossiers/'
+    | '/parties/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalendrierRoute: typeof CalendrierRoute
-  ClientsRoute: typeof ClientsRoute
   DocumentsRoute: typeof DocumentsRoute
-  DossiersRoute: typeof DossiersRouteWithChildren
   EquipeRoute: typeof EquipeRoute
   ParametresRoute: typeof ParametresRoute
   TachesRoute: typeof TachesRoute
+  ClientsIdRoute: typeof ClientsIdRoute
+  DossiersIdRoute: typeof DossiersIdRoute
+  PartiesIdRoute: typeof PartiesIdRoute
+  ClientsIndexRoute: typeof ClientsIndexRoute
+  DossiersIndexRoute: typeof DossiersIndexRoute
+  PartiesIndexRoute: typeof PartiesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -162,25 +202,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CalendrierRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/clients': {
-      id: '/clients'
-      path: '/clients'
-      fullPath: '/clients'
-      preLoaderRoute: typeof ClientsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/documents': {
       id: '/documents'
       path: '/documents'
       fullPath: '/documents'
       preLoaderRoute: typeof DocumentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dossiers': {
-      id: '/dossiers'
-      path: '/dossiers'
-      fullPath: '/dossiers'
-      preLoaderRoute: typeof DossiersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/equipe': {
@@ -204,37 +230,64 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TachesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clients/': {
+      id: '/clients/'
+      path: '/clients'
+      fullPath: '/clients/'
+      preLoaderRoute: typeof ClientsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clients/$id': {
+      id: '/clients/$id'
+      path: '/clients/$id'
+      fullPath: '/clients/$id'
+      preLoaderRoute: typeof ClientsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dossiers/': {
+      id: '/dossiers/'
+      path: '/dossiers'
+      fullPath: '/dossiers/'
+      preLoaderRoute: typeof DossiersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dossiers/$id': {
       id: '/dossiers/$id'
-      path: '/$id'
+      path: '/dossiers/$id'
       fullPath: '/dossiers/$id'
       preLoaderRoute: typeof DossiersIdRouteImport
-      parentRoute: typeof DossiersRoute
+      parentRoute: typeof rootRouteImport
+    }
+    '/parties/': {
+      id: '/parties/'
+      path: '/parties'
+      fullPath: '/parties/'
+      preLoaderRoute: typeof PartiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parties/$id': {
+      id: '/parties/$id'
+      path: '/parties/$id'
+      fullPath: '/parties/$id'
+      preLoaderRoute: typeof PartiesIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
 
-interface DossiersRouteChildren {
-  DossiersIdRoute: typeof DossiersIdRoute
-}
-
-const DossiersRouteChildren: DossiersRouteChildren = {
-  DossiersIdRoute: DossiersIdRoute,
-}
-
-const DossiersRouteWithChildren = DossiersRoute._addFileChildren(
-  DossiersRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalendrierRoute: CalendrierRoute,
-  ClientsRoute: ClientsRoute,
   DocumentsRoute: DocumentsRoute,
-  DossiersRoute: DossiersRouteWithChildren,
   EquipeRoute: EquipeRoute,
   ParametresRoute: ParametresRoute,
   TachesRoute: TachesRoute,
+  ClientsIdRoute: ClientsIdRoute,
+  DossiersIdRoute: DossiersIdRoute,
+  PartiesIdRoute: PartiesIdRoute,
+  ClientsIndexRoute: ClientsIndexRoute,
+  DossiersIndexRoute: DossiersIndexRoute,
+  PartiesIndexRoute: PartiesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

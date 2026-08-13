@@ -70,6 +70,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@dossier-calm/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.5.7(@standard-schema/spec@1.1.0)(effect@3.21.0)(react-hook-form@7.83.0(react@19.2.8))(zod@3.25.76)
