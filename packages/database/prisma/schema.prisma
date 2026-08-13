@@ -97,6 +97,18 @@ enum DossierStage {
   OTHER
 }
 
+/// State of the firm's representation relationship with a party. Mirrors
+/// CLIENT_STATUSES in @dossier-calm/contracts (clients.ts). ARCHIVED is terminal
+/// and is the client's only soft delete — there is no `deletedAt` here, matching
+/// DossierStatus, and a CHECK constraint keeps it from disagreeing with
+/// `archivedAt`.
+enum ClientStatus {
+  PROSPECT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
 /// Mirrors PARTY_TYPES in @dossier-calm/contracts (parties.ts).
 enum PartyType {
   PERSON
@@ -137,6 +149,7 @@ model Cabinet {
   invitations Invitation[]
   parties     Party[]
   dossiers    Dossier[]
+  clients     Client[]
 
   @@map("cabinets")
 }
@@ -345,7 +358,16 @@ model Party {
   deletedBy           String?     @map("deleted_by") @db.Uuid
   cabinet             Cabinet     @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
   caseParties         CaseParty[]
+  /// At most ONE row in practice: `Client` is unique per (cabinet, party) and a
+  /// party belongs to exactly one cabinet. Modelled as a list because the
+  /// uniqueness lives on the composite key, which Prisma cannot express as 1-1.
+  clients             Client[]
 
+  /// Not an identity rule — `id` is already the primary key. This composite key
+  /// exists so `clients` can carry a (party_id, cabinet_id) foreign key, which
+  /// makes a client referencing another cabinet's party impossible in the
+  /// database rather than only under RLS.
+  @@unique([id, cabinetId])
   @@index([cabinetId, searchName])
   @@index([cabinetId, type])
   @@index([cabinetId, nationalId])
@@ -402,6 +424,68 @@ model CaseParty {
   @@index([cabinetId, partyId])
   @@index([dossierId, isFirmClient])
   @@map("case_parties")
+}
+
+/// الموكل — a party this cabinet formally represents (ADR 0013).
+///
+/// A representation RELATIONSHIP, not an identity. Every identity field lives on
+/// the referenced `Party` and is deliberately absent here: no name, CIN, RC,
+/// ICE, phone, or address, so one human is never stored twice (AGENTS.md §2,
+/// ADR 0009). The same party is a client of one cabinet and an ordinary opposing
+/// party in another; each cabinet holds its own party row, so that follows from
+/// tenancy without any special case.
+///
+/// WHICH DOSSIERS A CLIENT HAS is NOT stored here and there is no link table.
+/// `CaseParty.isFirmClient` is the single source of truth for موكل المكتب
+/// (ADR 0009), and a client's dossiers are read through their party's case
+/// links. A second table would be a second answer that could disagree.
+///
+/// A client exists before any dossier does — intake precedes the file — and one
+/// client may hold many dossiers while one dossier may have many clients.
+///
+/// Archive is the only removal. There is no `deletedAt`: `archivedAt` plus
+/// `status = ARCHIVED` is the soft delete, and a CHECK constraint in the
+/// migration keeps the two from ever disagreeing (the Dossier convention).
+model Client {
+  id          String       @id @default(uuid()) @db.Uuid
+  cabinetId   String       @map("cabinet_id") @db.Uuid
+  partyId     String       @map("party_id") @db.Uuid
+  /// The cabinet's own client number (رقم الموكل). Optional, and unique inside
+  /// the cabinet when present — never globally, because two firms numbering
+  /// their clients M/2026/001 is normal.
+  reference   String?
+  status      ClientStatus @default(ACTIVE)
+  /// When the representation began. Not the party's creation date.
+  clientSince DateTime?    @map("client_since") @db.Timestamptz(6)
+  /// Notes about the RELATIONSHIP (engagement, billing, contact preference).
+  /// Distinct from `Party.notes`, which describes the identity and is visible
+  /// wherever that party appears — including in a file where they are opposing.
+  notes       String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy   String?      @map("created_by") @db.Uuid
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy   String?      @map("updated_by") @db.Uuid
+  version     Int          @default(1)
+  archivedAt  DateTime?    @map("archived_at") @db.Timestamptz(6)
+  archivedBy  String?      @map("archived_by") @db.Uuid
+  cabinet     Cabinet      @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  /// RESTRICT: deleting a party must never erase the record that the firm
+  /// represented them. Parties are archived, not deleted, in normal operation.
+  ///
+  /// The key is COMPOSITE — (party_id, cabinet_id) → parties(id, cabinet_id) —
+  /// so a client pointing at another cabinet's party is rejected by the database
+  /// itself, not only by RLS. Migrations and seeds run as a superuser and bypass
+  /// RLS; a foreign key binds them too.
+  party       Party        @relation(fields: [partyId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  /// One client per party per cabinet — registering the same party twice is a
+  /// duplicate, not a second relationship. Archiving does NOT free the slot:
+  /// re-registering an archived client revives that row, so the relationship
+  /// keeps one continuous history instead of stacking tombstones.
+  @@unique([cabinetId, partyId])
+  @@unique([cabinetId, reference])
+  @@index([cabinetId, status])
+  @@map("clients")
 }
 
 /// الملف — a legal matter the cabinet handles. The spine of the domain: parties,

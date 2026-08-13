@@ -239,7 +239,13 @@ export type PartyListQuery = z.infer<typeof partyListQuerySchema>;
 
 const roleLabelField = optionalText(120);
 
-function checkRoleLabel(
+/**
+ * A free-text role label only makes sense with role OTHER; with a named role it
+ * is a second, contradictory statement of the same fact. Exported because the
+ * client-to-dossier link (clients.ts) writes the same CaseParty row and must
+ * enforce the identical rule.
+ */
+export function checkPartyRoleLabel(
   value: { role?: PartyRole; roleLabel?: string },
   ctx: z.RefinementCtx,
 ): void {
@@ -269,7 +275,7 @@ export const casePartyCreateSchema = z
     notes: optionalText(2000),
   })
   .strict()
-  .superRefine(checkRoleLabel);
+  .superRefine(checkPartyRoleLabel);
 
 export type CasePartyCreate = z.infer<typeof casePartyCreateSchema>;
 
@@ -287,7 +293,7 @@ export const casePartyUpdateSchema = z
     notes: optionalText(2000),
   })
   .strict()
-  .superRefine(checkRoleLabel)
+  .superRefine(checkPartyRoleLabel)
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one case-party field must be updated.",
   });

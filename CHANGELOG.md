@@ -4,13 +4,35 @@ All notable user-visible changes to this project are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 The web app in `apps/web` is still a prototype: every screen operates on local
 fictional mock data and is not wired to the API. The backend in `apps/api` is
-real — PostgreSQL, tenant RLS, OIDC sessions, and the team, party, and dossier
-surfaces — and is exercised only through its own tests and by hand.
+real — PostgreSQL, tenant RLS, OIDC sessions, and the team, party, dossier, and
+client surfaces — and is exercised only through its own tests and by hand.
 
 ## [Unreleased]
 
 ### Added
 
+- الموكل — the client model and `/api/v1/clients` (ADR 0013). `Client` is the
+  firm's representation relationship with a `Party`, not a second copy of that
+  party: it stores the party reference, an optional cabinet client number,
+  status, since-date, and relationship notes, and no name, CIN, RC, ICE, phone,
+  or address at all. So the same human is a client of one cabinet and an ordinary
+  opposing party in another with one identity row apiece, a client exists before
+  any dossier does, one client holds many dossiers, and one dossier has many
+  clients. A party may be a client at most once per cabinet — enforced by the
+  database, and re-registering an archived client revives that same row rather
+  than stacking a second. A composite foreign key makes a client that references
+  another cabinet's party impossible even for a superuser.
+  **No Client–Dossier table was added**: `case_parties.is_firm_client` remains
+  the single source of truth for موكل المكتب, unchanged and not reinterpreted, so
+  `POST /clients/:id/dossiers` writes exactly that flag and requires a legal role,
+  and unlinking clears it while leaving the party in the file — their involvement
+  is legal history, only the representation ended. Existing party and case-party
+  behaviour is untouched, and nothing was backfilled. `DELETE /clients/:id`
+  archives under the same CHECK constraint a dossier uses. The existing
+  `client.view` / `client.create` / `client.update` / `client.archive`
+  permissions were reused with no preset widened; every dossier-touching route
+  additionally resolves per-dossier access, so a client never becomes a way to
+  see a file, and every write is audited with ids only.
 - Emergency access recovery — `POST /api/v1/dossiers/:id/emergency-access`
   (ADR 0012). Access rules are revocable, so a cabinet could revoke the last
   effective ALLOW on a confidential file and strand it permanently: nobody could

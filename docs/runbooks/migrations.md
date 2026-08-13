@@ -43,6 +43,26 @@ permission_grants, dossier_access_rules).
 - A migration must never delete rows to satisfy a new constraint. Abort with an
   actionable message instead and document the remediation here.
 
+## Client (`20260814000000_client`)
+
+Purely additive, with **nothing to backfill and no data decision to make**. It
+creates the `ClientStatus` enum, the `clients` table with its indexes, CHECK
+constraint, foreign keys, and RLS policy, plus one supporting unique key
+`parties(id, cabinet_id)` so the client-to-party foreign key can be composite.
+
+It does not read, copy, or reinterpret `case_parties.is_firm_client`, which
+stays the single source of truth for موكل المكتب (ADR 0009, ADR 0013). Existing
+`parties`, `case_parties`, `dossiers`, and access-rule rows keep their exact
+meaning, and no permission grant is touched.
+
+A cabinet that already worked with firm-client flags simply has no `clients` rows
+after this migration. Registering one is an ordinary `POST /api/v1/clients`, not
+a migration: only a human knows which of the parties in a file the firm actually
+retains, and `GET /dossiers/:id/clients` reports an unregistered firm-client
+party with `clientId: null` in the meantime.
+
+The migration cannot abort and has no remediation path to document.
+
 ## Dossier foreign keys (`20260813000100_dossier_foreign_keys`)
 
 `case_parties.dossier_id` and `dossier_access_rules.dossier_id` were opaque UUIDs

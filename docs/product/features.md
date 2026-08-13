@@ -120,6 +120,29 @@ The client's file list — and the count beside their name — pass through the 
 viewer cannot open is absent rather than teased. A client whose only file is
 restricted reads as having none.
 
+### Backend (implemented, not yet wired)
+
+`/api/v1/clients` is real (ADR 0013, `docs/api/README.md`). These screens still
+run on mock data; wiring them is a later slice.
+
+The model differs from what the prototype's mock rows imply, and the screens must
+follow the model when they are wired, not the other way round:
+
+- a client **references a party** and stores no identity of its own, so the
+  identity form on this screen is `PATCH /parties/:id`, and `معلومات الموكل`
+  reads from the party;
+- a client's files are `case_parties.is_firm_client`, so adding a file to a
+  client asks for the legal role (`الصفة في الملف`) the الأطراف tab already
+  collects — there is no roleless "attach client to file";
+- removing a file from a client ends the representation and leaves the party in
+  the file. The confirmation must say that, exactly as `إزالة من الملف` does for
+  parties;
+- `حالة الموكل` is `PROSPECT` / `ACTIVE` / `INACTIVE` / `ARCHIVED`, and archiving
+  is the delete action, never a status a form sets directly.
+
+`balance` and `لغة المراسلة` have no backing column yet: the first belongs to the
+finance slice, the second is a party/membership concern. Both remain mock.
+
 ## الأطراف
 
 Routes:

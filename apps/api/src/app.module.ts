@@ -8,6 +8,8 @@ import { AuthController } from "./auth/auth.controller.js";
 import { AuthService } from "./auth/auth.service.js";
 import { oidcClientProvider } from "./auth/oidc.providers.js";
 import { SessionService } from "./auth/session.service.js";
+import { ClientController } from "./clients/client.controller.js";
+import { ClientService } from "./clients/client.service.js";
 import { DossierAccessRuleController } from "./dossiers/access-rule.controller.js";
 import { DossierAccessRuleService } from "./dossiers/access-rule.service.js";
 import { DossierAssignmentService } from "./dossiers/assignment.service.js";
@@ -31,6 +33,7 @@ import { TeamService } from "./team/team.service.js";
     AuthController,
     TeamController,
     PartyController,
+    ClientController,
     DossierController,
     DossierAccessRuleController,
   ],
@@ -47,6 +50,7 @@ import { TeamService } from "./team/team.service.js";
     DossierAccessResolver,
     PartyService,
     CasePartyService,
+    ClientService,
     DossierService,
     DossierAssignmentService,
     DossierAccessRuleService,

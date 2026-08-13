@@ -213,6 +213,73 @@ Contracts and behaviour:
   `party.case_role_changed`, `party.removed_from_dossier`) with ids only, never
   names or identifiers.
 
+### Clients (الموكلون)
+
+Implemented in `apps/api/src/clients/`. Every route is tenant-scoped through
+`PrismaService.withTenant`; the cabinet comes from the session and is never read
+from a request body or query.
+
+| Method | Path                                      | Permission       |
+| ------ | ----------------------------------------- | ---------------- |
+| GET    | `/api/v1/clients`                         | `client.view`    |
+| GET    | `/api/v1/clients/:id`                     | `client.view`    |
+| POST   | `/api/v1/clients`                         | `client.create`  |
+| PATCH  | `/api/v1/clients/:id`                     | `client.update`  |
+| DELETE | `/api/v1/clients/:id`                     | `client.archive` |
+| GET    | `/api/v1/clients/:id/dossiers`            | `client.view`    |
+| POST   | `/api/v1/clients/:id/dossiers`            | `client.update`  |
+| DELETE | `/api/v1/clients/:id/dossiers/:dossierId` | `client.update`  |
+| GET    | `/api/v1/dossiers/:dossierId/clients`     | `client.view`    |
+
+Contracts and behaviour:
+
+- A client is a **relationship**, not an identity (ADR 0013). `POST /clients`
+  takes a `partyId` and never a name, CIN, RC, ICE, phone, or address —
+  `clientCreateSchema` rejects them. Identity is edited through
+  `PATCH /parties/:id` and read back on every client response as `displayName`
+  and `partyType`.
+- Bodies are parsed with `clientCreateSchema`, `clientUpdateSchema`, and
+  `clientDossierLinkSchema`; unknown fields are rejected rather than
+  mass-assigned, so a client cannot set `cabinetId`, `version`, or the archive
+  fields. `clientListQuerySchema` caps `pageSize` at 100.
+- `partyId` is immutable after creation: repointing a client at a different
+  identity would silently rewrite who the firm represents.
+- A party may be a client at most once per cabinet — a second registration is
+  `409 CONFLICT`, unlike the advisory duplicate hints on `POST /parties`, because
+  the party id is exact. `reference` is unique per cabinet and its collision is a
+  separate `409`. Re-registering an **archived** client revives that row
+  (`client.restored`) instead of creating a second one.
+- **There is no Client–Dossier table.** `POST /clients/:id/dossiers` writes
+  `case_parties.is_firm_client = true` for that client's party — the single
+  source of truth for موكل المكتب (ADR 0009) — which is why the body requires a
+  legal `role`. Recording the same client twice in one dossier is `409`.
+  `DELETE /clients/:id/dossiers/:dossierId` clears the flag and **leaves the
+  party in the file**: their involvement is legal history, and only the
+  representation ended. Removing them from the dossier entirely remains
+  `DELETE /dossiers/:dossierId/parties/:casePartyId`.
+- `GET /dossiers/:id/clients` can return a row with `clientId: null` — a party
+  flagged موكل المكتب through the party API, or predating this model. That state
+  is reported honestly rather than hidden.
+- `DELETE /clients/:id` **archives** — `status = ARCHIVED` plus `archivedAt`,
+  written together under a CHECK constraint. The party, its case links, and every
+  past `isFirmClient` flag survive. Archiving twice is a no-op success; archived
+  clients leave `GET /clients` unless `includeArchived=true`, stay readable by
+  id, and cannot be linked to a new dossier (`409`).
+- The functional permission does **not** grant access to a particular dossier.
+  Every dossier-touching route resolves per-dossier access separately, and
+  `GET /clients/:id` and `GET /clients/:id/dossiers` return only the files the
+  caller may reach — including in any count derived from them. Being linked to a
+  client grants no dossier access whatsoever.
+- Every denial is `404 RESOURCE_NOT_FOUND`: an inaccessible dossier, a party or
+  client in another cabinet, and a nonexistent id are indistinguishable. The
+  exceptions disclose nothing new — the `409`s above, and a `403` when the
+  service re-check finds the caller lacks `client.update` on a link write.
+- Client writes are audited (`client.created`, `client.restored`,
+  `client.updated`, `client.archived`, `client.linked_to_dossier`,
+  `client.unlinked_from_dossier`) with ids and closed vocabulary only. Field
+  _names_ are recorded on an update; the party's name, the client reference, and
+  the relationship notes never reach the trail.
+
 ## Error Shape
 
 Feature endpoints must use the standard problem-details shape implemented in

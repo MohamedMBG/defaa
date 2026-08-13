@@ -5,6 +5,7 @@ export * from "./team-policy.js";
 export * from "./invitations.js";
 export * from "./dossier-access.js";
 export * from "./parties.js";
+export * from "./clients.js";
 // dossierStatusSchema/DossierStatus now live with the rest of the dossier
 // vocabulary in ./dossiers.js and are re-exported here unchanged.
 export * from "./dossiers.js";

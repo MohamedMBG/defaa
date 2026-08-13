@@ -70,6 +70,11 @@ of it is enforced server-side (`docs/security/permissions.md`).
   `is_restricted`, and notes. Carries no party identity fields.
 - `DossierAssignment`: a membership made responsible for one dossier. Unique per
   `(dossier_id, membership_id)`. This is what `ASSIGNED_ONLY` reads.
+- `Client` (الموكل): one cabinet's representation relationship with a `Party` —
+  the party reference, an optional cabinet client number, `status`,
+  `client_since`, relationship notes, and `archived_at`. Carries no identity
+  fields at all. Unique per `(cabinet_id, party_id)` and per
+  `(cabinet_id, reference)`.
 
 `Role` as a reusable cabinet-level custom role is not yet a table — memberships
 carry a `role_preset` seed plus per-membership grants.
@@ -124,8 +129,9 @@ firm represents. Every client is a party in the files they are involved in; most
 parties are not clients.
 
 ```text
-Dossier ──< CaseParty >── Party
-                │
+Dossier ──< CaseParty >── Party ──< Client
+                │                     │
+                │                     └─ reference, status, client_since, notes
                 └─ role, is_firm_client, notes
 ```
 
@@ -136,10 +142,11 @@ Three rules hold this together (ADR 0009):
    force a duplicate party per matter.
 2. **موكل المكتب is explicit, not inferred.** `is_firm_client` is set per
    dossier because the firm acts for the plaintiff in one matter and the
-   defendant in another. It remains the single source of truth now that
-   `Dossier` exists: the dossier deliberately has no `clientId` column to
-   disagree with it (ADR 0010). When a `Client` model lands, a dossier's client
-   must be derived from or reconciled with this flag, never stored twice.
+   defendant in another. It is the single source of truth: the dossier
+   deliberately has no `clientId` column (ADR 0010), and `Client` adds no
+   competing column or link table (ADR 0013). Two write paths reach it — the
+   party API and the client API — and they agree by construction because there
+   is only one column to write.
 3. **A dossier holds any number of parties in any combination of roles.** Two
    plaintiffs, four defendants, an intervening party, a company, and an
    administration is an ordinary file. A party may even hold two roles in one
@@ -153,10 +160,38 @@ Example — **شركة الأمل ضد محمد العلوي**:
 | شركة الأمل  | COMPANY | PLAINTIFF | yes         |
 | محمد العلوي | PERSON  | DEFENDANT | no          |
 
-There is still no `Client` table. When one is added it must **reference a Party**
-rather than copy name, CIN, phone, and address into a second table, so the same
-human is never stored twice. Landing the party model first is what keeps that
-option open.
+### الموكل — the client model (ADR 0013)
+
+A `Client` is a **relationship**, not an identity: it references exactly one
+`Party` and copies nothing from it. Name, CIN, RC, ICE, phone, and address have
+one writer, `PATCH /parties/:id`, and are read through the join. `Client.notes`
+is about the engagement; `Party.notes` describes the identity and is visible
+wherever that party appears, including in a file where they are the opponent.
+
+| Rule                                         | How it holds                                                    |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| A client may exist with no dossier           | nothing links a client to a file; intake precedes the matter    |
+| One client, many dossiers                    | one `CaseParty` row per file                                    |
+| One dossier, many clients                    | several `is_firm_client` rows on the same dossier               |
+| A party is a client at most once per cabinet | `@@unique([cabinet_id, party_id])`                              |
+| Client of one cabinet, opponent in another   | each cabinet holds its own party row; falls out of tenancy      |
+| No cross-cabinet reference                   | composite FK `(party_id, cabinet_id) → parties(id, cabinet_id)` |
+
+**There is no Client–Dossier table.** A client's dossiers are
+`case_parties.is_firm_client` read through their party, so the flag stays the
+only record of موكل المكتب. `POST /clients/:id/dossiers` therefore requires a
+legal role — the write lands on `CaseParty` — and `DELETE` on that link clears
+the flag without removing the party from the file, because their involvement is
+legal history and only the representation ended. A party flagged موكل المكتب with
+no client registration is a real state and is reported with `clientId: null`
+rather than hidden.
+
+Client statuses are `PROSPECT`, `ACTIVE`, `INACTIVE`, `ARCHIVED`. Archiving is
+the only removal: `archived_at` and `status = ARCHIVED` are written together
+under a CHECK constraint, exactly like a dossier. It leaves the party, the case
+links, and every past `is_firm_client` flag intact — a firm keeps the record of
+who it represented. An archived client cannot take on a new matter, and
+re-registering them revives the same row instead of stacking a second one.
 
 Removing a party from a dossier soft-deletes the `CaseParty` link only; the party
 record and its other involvements survive, and archiving a party leaves its case

@@ -74,6 +74,7 @@ how those map onto `FUNCTIONAL_PERMISSIONS` today.
 | مشاهدة الموكلين         | `client.view`         | implemented                              |
 | إضافة موكل              | `client.create`       | implemented                              |
 | تعديل بيانات الموكل     | `client.update`       | implemented                              |
+| أرشفة الموكل            | `client.archive`      | implemented                              |
 | الاطلاع على الملفات     | `dossier.view`        | implemented                              |
 | إضافة ملف               | `dossier.create`      | implemented                              |
 | تعديل ملف               | `dossier.update`      | implemented                              |
@@ -108,6 +109,47 @@ split is widening, not narrowing, so it was safe to backfill: the migration
 grants `party.view` to every membership already holding `party.manage`, and no
 grant was removed. This is the pattern for any future read/write split — the
 `finance` split above is the opposite case and cannot be backfilled this way.
+
+## Client access (implemented)
+
+الموكل reuses the permissions the vocabulary already carried — `client.view`,
+`client.create`, `client.update`, `client.archive`. **No permission was added and
+no preset was widened** when the model landed (ADR 0013), so there is no
+migration touching `permission_grants` in that slice.
+
+| Operation                                   | Permission       | Additional gate              |
+| ------------------------------------------- | ---------------- | ---------------------------- |
+| `GET /clients`, `GET /clients/:id`          | `client.view`    | tenant (RLS)                 |
+| `POST /clients`                             | `client.create`  | the party must be in-cabinet |
+| `PATCH /clients/:id`                        | `client.update`  | tenant (RLS)                 |
+| `DELETE /clients/:id`                       | `client.archive` | tenant (RLS)                 |
+| `GET /clients/:id/dossiers`                 | `client.view`    | per-dossier filtering        |
+| `POST`/`DELETE /clients/:id/dossiers[/:id]` | `client.update`  | access to **that** dossier   |
+| `GET /dossiers/:id/clients`                 | `client.view`    | access to **that** dossier   |
+
+Three things this surface deliberately does:
+
+1. **Linking a client to a dossier is `client.update`, not a new permission and
+   not `dossier.update`.** Recording who the firm acts for is a
+   client-relationship fact; the dossier gate it needs is access to the file,
+   which is resolved separately. This mirrors `party.manage` governing case links
+   while `DossierAccessResolver` answers for the file.
+2. **Holding the permission is never sufficient.** Every dossier-touching
+   operation resolves the dossier first, and a file the caller cannot open is a
+   `404`, never a `403` — a `403` would confirm it exists. The permission check
+   is repeated in the service so it survives a controller refactor.
+3. **Being linked to a client grants no dossier access.** Nothing in the client
+   model feeds `DossierAccessContext`. An assistant who may read a client still
+   sees only the files their access mode, assignments, and explicit rules allow,
+   and a client's dossier list is filtered — including any count derivable from
+   it.
+
+`LEGAL_ASSISTANT` and `SECRETARY` hold client permissions by preset. That is the
+existing product policy (`AGENTS.md` §2 lists إضافة موكل and تعديل بيانات الموكل
+among assistant capabilities), and it was followed rather than overridden.
+`SECRETARY` holds `client.view` and `client.create` but neither `client.update`
+nor `client.archive`, so a secretary can register a walk-in client and cannot
+change or end an engagement — or link one to a matter.
 
 ## Party visibility (implemented)
 
