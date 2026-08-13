@@ -1,7 +1,8 @@
 # Architecture Overview
 
-This document describes the repository as currently implemented.
-`MASTER_IMPLEMENTATION_PLAN.md` remains the product and production roadmap.
+This document describes the repository as currently implemented. `AGENTS.md` is
+the binding contributor contract and the authority on product scope; ADR 0007
+records the narrowing to internal, Arabic-only law-firm software.
 
 ## Runtime Shape
 
@@ -85,6 +86,10 @@ before their milestone.
   and confidential notes.
 - **Localisation:** shared defaults are in `@dossier-calm/i18n`; the prototype
   still keeps its screen-level message catalogue in `apps/web/src/lib/i18n.tsx`.
+  Both still carry the legacy French locale (`supportedLocales` is `["fr","ar"]`
+  and `defaultLocale` is `"fr"`). The product is Arabic-only and fully RTL per
+  ADR 0007; retiring French is scheduled follow-up work and no new French
+  strings may be added.
 - **Security:** UI hiding is not authorization. The first pure authorization
   rules live in `@dossier-calm/contracts`: permission/dossier access evaluation
   and team membership administration policy. API authorization helpers map those

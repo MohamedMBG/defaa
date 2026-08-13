@@ -64,6 +64,54 @@ which runs against the CI Postgres service.
 Each returns a decision with a machine-readable `reason` so callers can audit
 the exact deny path and a denial can map to a non-disclosing response.
 
+## Capability vocabulary (product view)
+
+The product describes assistant capabilities in Arabic (`AGENTS.md` §2). This is
+how those map onto `FUNCTIONAL_PERMISSIONS` today.
+
+| Arabic capability       | Permission            | Status                                   |
+| ----------------------- | --------------------- | ---------------------------------------- |
+| مشاهدة الموكلين         | `client.view`         | implemented                              |
+| إضافة موكل              | `client.create`       | implemented                              |
+| تعديل بيانات الموكل     | `client.update`       | implemented                              |
+| الاطلاع على الملفات     | `dossier.view`        | implemented                              |
+| إضافة ملف               | `dossier.create`      | implemented                              |
+| تعديل ملف               | `dossier.update`      | implemented                              |
+| رفع الوثائق             | `document.upload`     | implemented                              |
+| تحميل الوثائق           | `document.download`   | implemented                              |
+| إدارة الجلسات           | `hearing.manage`      | implemented                              |
+| إدارة المهام            | `task.manage`         | implemented                              |
+| إنشاء الوثائق           | `document.generate`   | **not in the vocabulary yet**            |
+| إدارة المواعيد          | `appointment.manage`  | **not in the vocabulary yet**            |
+| الاطلاع على ملف التبليغ | `notification.view`   | **not in the vocabulary yet**            |
+| تعديل ملف التبليغ       | `notification.manage` | **not in the vocabulary yet**            |
+| الاطلاع على ملف التنفيذ | `enforcement.view`    | **not in the vocabulary yet**            |
+| تعديل ملف التنفيذ       | `enforcement.manage`  | **not in the vocabulary yet**            |
+| إدارة المصاريف          | `finance.manage`      | implemented, not yet split from fees     |
+| الاطلاع على الأتعاب     | `finance.view`        | implemented, not yet split from expenses |
+
+The missing names are planned additions and land with the dossier, notification,
+enforcement, appointment, and template slices. Adding a permission is additive —
+existing grants stay valid — but each new name must also be seeded into
+`ROLE_PRESET_PERMISSIONS`, and `CUSTOM` must keep starting empty.
+
+Separating المصاريف from الأتعاب means splitting `finance.view`/`finance.manage`
+into expense and fee permissions. That is a narrowing change: a membership
+holding the current broad grant must be migrated deliberately rather than
+silently widened or dropped.
+
+## Per-dossier scoping (product view)
+
+An assistant may be permitted into some dossiers and explicitly refused others —
+allowed الملف A and الملف B while denied الملف C and الملف D. That is the
+`ALL_EXCEPT_DENIED` access mode plus explicit `DENY` rules, or `SELECTED_ONLY`
+plus explicit `ALLOW` rules, evaluated by `canAccessDossier`.
+
+This is enforced in the API, never by hiding UI. A denied dossier must not leak
+its existence through error codes, list counts, search results, or dashboard
+metrics: dossier-access denials map to `404 RESOURCE_NOT_FOUND`, and any
+aggregate shown on a screen is computed over the records the viewer may see.
+
 ## Invariants
 
 - **Explicit deny always wins** — over role, assignment, explicit allow, access
@@ -86,7 +134,8 @@ security-sensitive membership administration. It is strict and permits only:
 - `permissions`;
 - `accessMode`;
 - `status` (`ACTIVE`, `SUSPENDED`, or `DEACTIVATED`);
-- `language` (`fr` or `ar`).
+- `language` (`fr` or `ar` — `fr` is legacy; the product is Arabic-only per
+  ADR 0007, and narrowing this enum is scheduled follow-up work).
 
 Client-supplied `userId`, `cabinetId`, `accessVersion`, audit fields, and other
 unknown fields are rejected to prevent mass assignment.

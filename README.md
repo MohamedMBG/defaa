@@ -1,7 +1,13 @@
 # Dossier Calm
 
-Moroccan law firm management system. The current repository contains the first
-Milestone 0 foundation plus the preserved frontend prototype.
+**نظام إدارة مكتب المحاماة** — a management system for Moroccan law firms. The
+current repository contains the first foundation milestones plus the preserved
+frontend prototype.
+
+This is internal law-firm software. Its only users are the lawyer or firm
+administrator and the assistants that account creates. There is no client
+portal, public registration, public case tracking, or lawyer directory, and the
+user interface is Arabic-only and fully RTL. See ADR 0007 and `AGENTS.md` §1.1.
 
 The product promise is:
 
@@ -84,8 +90,8 @@ infra/docker/
 
 ## Documentation
 
-- `MASTER_IMPLEMENTATION_PLAN.md` - approved roadmap and milestone gates.
-- `AGENTS.md` - contributor contract.
+- `AGENTS.md` - contributor contract, product scope, and domain rules. This is
+  the authority when any other document disagrees.
 - `docs/architecture/overview.md` - current implemented architecture.
 - `docs/architecture/decisions/` - accepted architecture decisions.
 - `docs/product/domain-model.md` - canonical domain hierarchy.
@@ -100,6 +106,7 @@ infra/docker/
 - Use fictional Moroccan-style demo data only.
 - Do not add secrets or real identifiers to `.env`, fixtures, docs, tests, logs,
   screenshots, or prompts.
-- UI permission controls in the prototype are not security boundaries.
-- Start product implementation at the earliest incomplete milestone in
-  `MASTER_IMPLEMENTATION_PLAN.md`.
+- UI permission controls in the prototype are not security boundaries. Every
+  functional and per-dossier permission is enforced server-side in `apps/api`.
+- Do not add public or client-facing features; see `AGENTS.md` §1.1.
+- Do not add user-facing French or English strings; see `AGENTS.md` §4.

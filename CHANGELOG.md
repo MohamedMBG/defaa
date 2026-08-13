@@ -7,6 +7,18 @@ mock data. There is no backend, authentication, database, or real storage.
 
 ## [Unreleased]
 
+### Changed
+
+- Product scope narrowed to internal law-firm software, recorded in ADR 0007 and
+  `AGENTS.md`. The system serves only lawyers and the assistants they create —
+  no client portal, public registration, public case tracking, lawyer directory,
+  consultation requests, or marketplace. The user interface is Arabic-only and
+  fully RTL; source-code identifiers stay English. The sidebar, dashboard, and
+  dossier workspace are respecified around law-firm operations, and ملف التبليغ
+  and ملف التنفيذ become first-class dossier-linked records. Documentation only:
+  no runtime behaviour changed. The prototype's French catalogue and the `fr`
+  locale are now legacy and scheduled for removal; they must not be extended.
+
 ### Added
 
 - Invitation list & revoke in `apps/api`: `GET /api/v1/team/invitations`

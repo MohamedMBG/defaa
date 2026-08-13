@@ -12,10 +12,14 @@ The API is a NestJS REST service. API routes are versioned under `/api/v1`.
 
 ## Error Shape
 
-Feature endpoints must use the standard problem-details shape from
-`MASTER_IMPLEMENTATION_PLAN.md`. `apps/api/src/problem-details.ts` provides the
-current helper for those responses. The current health endpoints return simple
+Feature endpoints must use the standard problem-details shape implemented in
+`apps/api/src/problem-details.ts`. The current health endpoints return simple
 status payloads only.
+
+Error bodies are machine-readable and language-neutral: a stable `code`, a
+`requestId`, and no user-facing prose. The Arabic message shown to the user is
+chosen by the web app from the code, so the API never becomes a second
+translation catalogue.
 
 ## Permissions
 
