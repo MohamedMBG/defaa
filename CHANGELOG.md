@@ -11,6 +11,14 @@ client surfaces — and is exercised only through its own tests and by hand.
 
 ### Added
 
+- The الملفات list (`/dossiers`) is wired to the real `GET /api/v1/dossiers`
+  (ADR 0010): server-side search, status filter, and pagination, mirroring the
+  الموكلون list. `apps/web/src/lib/api/dossiers.ts` validates the response
+  against the actual `DossierSummary` shape, so the table shows only fields the
+  endpoint really returns — no client name, responsible member, or urgency, all
+  of which the mock rows fabricated. The dossier detail route and its tabs are
+  unchanged and still run on mock data.
+
 - `GET /api/v1/auth/session` — the caller's own session context: their user id
   and display name, the active cabinet, and the active membership's status, role
   preset, dossier access mode, language, and explicit permission grants. It is

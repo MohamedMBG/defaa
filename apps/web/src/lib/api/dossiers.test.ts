@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./client", () => ({ apiClient: { get: vi.fn() } }));
+
+import { apiClient } from "./client";
+import { listDossiers } from "./dossiers";
+
+const mockedGet = vi.mocked(apiClient.get);
+
+const emptyPage = { items: [], total: 0, page: 1, pageSize: 25 };
+
+beforeEach(() => {
+  mockedGet.mockReset();
+  mockedGet.mockResolvedValue(emptyPage);
+});
+
+describe("listDossiers — query-string serialization", () => {
+  it("always sends page and pageSize", async () => {
+    await listDossiers({ page: 2, pageSize: 25 });
+    expect(mockedGet).toHaveBeenCalledWith("/dossiers?page=2&pageSize=25", undefined);
+  });
+
+  it("includes search only when provided", async () => {
+    await listDossiers({ search: "علوي", page: 1, pageSize: 25 });
+    const [path] = mockedGet.mock.calls[0]!;
+    expect(decodeURIComponent(path as string)).toContain("search=علوي");
+  });
+
+  it("omits search when absent", async () => {
+    await listDossiers({ page: 1, pageSize: 25 });
+    expect(mockedGet.mock.calls[0]![0]).not.toContain("search=");
+  });
+
+  it("includes status only when provided", async () => {
+    await listDossiers({ status: "ACTIVE", page: 1, pageSize: 25 });
+    expect(mockedGet.mock.calls[0]![0]).toContain("status=ACTIVE");
+  });
+
+  it("includes category only when provided", async () => {
+    await listDossiers({ category: "CIVIL", page: 1, pageSize: 25 });
+    expect(mockedGet.mock.calls[0]![0]).toContain("category=CIVIL");
+  });
+
+  it("includes includeArchived only when true", async () => {
+    await listDossiers({ page: 1, pageSize: 25, includeArchived: true });
+    expect(mockedGet.mock.calls[0]![0]).toContain("includeArchived=true");
+  });
+
+  it("omits includeArchived when false", async () => {
+    await listDossiers({ page: 1, pageSize: 25, includeArchived: false });
+    expect(mockedGet.mock.calls[0]![0]).not.toContain("includeArchived");
+  });
+
+  it("passes the search AbortSignal through to the API client", async () => {
+    const controller = new AbortController();
+    await listDossiers({ page: 1, pageSize: 25 }, controller.signal);
+    expect(mockedGet.mock.calls[0]![1]).toBe(controller.signal);
+  });
+});
+
+describe("listDossiers — response parsing", () => {
+  it("parses a well-formed page and coerces date fields", async () => {
+    mockedGet.mockResolvedValue({
+      items: [
+        {
+          id: "11111111-1111-1111-1111-111111111111",
+          internalReference: "REF-1",
+          courtReference: null,
+          title: "نزاع عقاري",
+          category: "REAL_ESTATE",
+          stage: "PLEADING",
+          status: "ACTIVE",
+          court: "المحكمة الابتدائية بالرباط",
+          city: "الرباط",
+          chamber: null,
+          openedAt: "2026-01-01T00:00:00.000Z",
+          nextActionText: "إيداع مذكرة جوابية",
+          nextActionAt: "2026-02-01T00:00:00.000Z",
+          isRestricted: false,
+          notes: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    });
+
+    const result = await listDossiers({ page: 1, pageSize: 25 });
+    expect(result.items[0]!.title).toBe("نزاع عقاري");
+    expect(result.items[0]!.openedAt).toBeInstanceOf(Date);
+    expect(result.total).toBe(1);
+  });
+
+  it("rejects a response with a fabricated field not in the real contract", async () => {
+    mockedGet.mockResolvedValue({
+      items: [
+        {
+          id: "11111111-1111-1111-1111-111111111111",
+          internalReference: "REF-1",
+          courtReference: null,
+          title: "x",
+          category: "not-a-real-category",
+          stage: "PLEADING",
+          status: "ACTIVE",
+          court: null,
+          city: null,
+          chamber: null,
+          openedAt: null,
+          nextActionText: null,
+          nextActionAt: null,
+          isRestricted: false,
+          notes: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    });
+
+    await expect(listDossiers({ page: 1, pageSize: 25 })).rejects.toBeTruthy();
+  });
+});

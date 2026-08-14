@@ -197,10 +197,18 @@ Routes:
 
 Implemented:
 
-- Searchable dossier list.
-- One-minute workspace header.
-- Tabs for overview, activity log, documents, hearings, tasks, and parties.
-- Guided post-hearing outcome dialog updating local timeline and next action.
+- Dossier **list** — wired to the real `GET /api/v1/dossiers` (ADR 0010,
+  `docs/api/README.md`): server-side search, status filter, and pagination, a
+  loading skeleton, an authorization-denied state distinct from a generic load
+  error, and a retry action. `apps/web/src/lib/api/dossiers.ts` validates the
+  response against the actual `DossierSummary` shape — no fabricated client
+  name, responsible member, or urgency field, since the endpoint returns
+  none. `apps/web/src/lib/dossier-labels.ts` is the single mapping from the
+  backend's status/category/stage vocabularies to the Arabic catalogue.
+- One-minute workspace header, tabs for overview, activity log, documents,
+  hearings, tasks, and parties, and the guided post-hearing outcome dialog
+  updating local timeline and next action — still mock data on the **detail**
+  route (`dossiers.$id.tsx`); wiring it is a later slice.
 
 ### إجراءات سريعة
 
