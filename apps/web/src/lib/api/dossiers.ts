@@ -76,4 +76,12 @@ export async function listDossiers(
   return dossierPageSchema.parse(body);
 }
 
+/** A single dossier. Throws `ApiError` with `code: "RESOURCE_NOT_FOUND"` (404) for an
+ * id that does not exist or is not accessible to the caller — the two are
+ * deliberately indistinguishable (AGENTS.md §2). */
+export async function getDossier(id: string, signal?: AbortSignal): Promise<DossierSummary> {
+  const body = await apiClient.get<unknown>(`/dossiers/${id}`, signal);
+  return dossierSummarySchema.parse(body);
+}
+
 export { DOSSIER_PAGE_SIZE_DEFAULT };

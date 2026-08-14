@@ -19,6 +19,19 @@ client surfaces — and is exercised only through its own tests and by hand.
   of which the mock rows fabricated. The dossier detail route and its tabs are
   unchanged and still run on mock data.
 
+- The dossier detail route (`/dossiers/:id`) is wired to the real
+  `GET /api/v1/dossiers/:id`: identity header, restricted badge, and the
+  explicit next action come from the live record; loading, unauthorized, and
+  not-found states are handled explicitly, and a missing dossier reads the
+  same as one the caller cannot access — the API itself never discloses the
+  difference. The timeline and hearings tabs, which previously showed the same
+  fixed set of fake events for every dossier regardless of its id, now show an
+  honest empty state on a real dossier instead: no timeline or hearing backend
+  exists yet, and showing invented history for a real legal file would be
+  fabrication. Documents and tasks still filter local mock rows by the
+  dossier's reference and so read empty too, and the post-hearing dialog
+  remains a local-only demo.
+
 - `GET /api/v1/auth/session` — the caller's own session context: their user id
   and display name, the active cabinet, and the active membership's status, role
   preset, dossier access mode, language, and explicit permission grants. It is

@@ -1,7 +1,9 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/app-layout";
 import { CasePartiesPanel } from "@/components/case-parties-panel";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusChip } from "@/components/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -25,20 +27,20 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, uiLocale, type TParams } from "@/lib/i18n";
 import { can } from "@/lib/session";
+import { getDossier, type DossierSummary } from "@/lib/api/dossiers";
+import { ApiError } from "@/lib/api/errors";
 import {
-  dossierById,
-  timelineForDossier,
-  cabinetMembers,
-  documents as docs,
-  tasks as allTasks,
-  type TimelineEvent,
-} from "@/lib/mock-data";
-import { useState } from "react";
+  dossierCategoryKey,
+  dossierStageKey,
+  dossierStatusKey,
+  dossierStatusTone,
+} from "@/lib/dossier-labels";
+import { cabinetMembers, documents as docs, tasks as allTasks } from "@/lib/mock-data";
+import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   Lock,
   Landmark,
-  User,
-  Users,
   Layers,
   CalendarClock,
   CalendarPlus,
@@ -51,7 +53,7 @@ import {
   FileText,
   CheckCircle2,
   CircleAlert,
-  Clock,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -67,16 +69,11 @@ export const Route = createFileRoute("/dossiers/$id")({
       { property: "og:description", content: "فهم الملف في دقيقة واحدة." },
     ],
   }),
-  loader: ({ params }) => {
-    const d = dossierById(params.id);
-    if (!d) throw notFound();
-    return { dossier: d };
-  },
   component: DossierPage,
 });
 
-function formatLong(iso: string) {
-  return new Date(iso).toLocaleDateString(uiLocale, {
+function formatLong(date: Date) {
+  return date.toLocaleDateString(uiLocale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -95,19 +92,43 @@ type OutcomePayload = {
   reminder: string;
 };
 
-function DossierPage() {
-  // The loader throws notFound() for unknown ids, so this lookup is always defined.
-  const d = dossierById(Route.useParams().id)!;
+/**
+ * The dossier's own "last event" and "next action" as this screen currently
+ * tracks them. Seeded from the real dossier's `nextActionText`/`nextActionAt`
+ * once it loads, then mutated locally by the post-hearing dialog — no
+ * timeline/hearing backend exists yet (AGENTS.md §3), so nothing here is
+ * written back to the server.
+ */
+type LocalTimelineEvent = { id: string; date: string; label: string };
+
+export function DossierPage() {
+  const { id } = Route.useParams();
   const { t } = useI18n();
+  const canView = can("dossier.view");
+
+  const query = useQuery({
+    queryKey: ["dossiers", "detail", id] as const,
+    queryFn: ({ signal }) => getDossier(id, signal),
+    enabled: canView,
+  });
+  const d = query.data;
+
   const [outcomeOpen, setOutcomeOpen] = useState(false);
   const [tab, setTab] = useState("overview");
+  const [timeline, setTimeline] = useState<LocalTimelineEvent[]>([]);
+  const [next, setNext] = useState<{ action: string | null; date: Date | null }>({
+    action: null,
+    date: null,
+  });
 
-  // Local prototype state: the post-hearing workflow mutates these in memory.
-  const [timeline, setTimeline] = useState<TimelineEvent[]>(() => timelineForDossier(d.id));
-  const [next, setNext] = useState({ action: d.nextAction, date: d.nextDate });
+  // The dialog mutates local state only; re-seed from the server whenever the
+  // real dossier (re)loads so a refetch does not resurrect a stale local edit.
+  useEffect(() => {
+    if (d) setNext({ action: d.nextActionText, date: d.nextActionAt });
+  }, [d]);
 
-  const dossierDocs = docs.filter((x) => x.dossierRef === d.ref);
-  const dossierTasks = allTasks.filter((x) => x.dossierRef === d.ref);
+  const dossierDocs = d ? docs.filter((x) => x.dossierRef === d.internalReference) : [];
+  const dossierTasks = d ? allTasks.filter((x) => x.dossierRef === d.internalReference) : [];
 
   const applyOutcome = (p: OutcomePayload) => {
     const today = new Date().toLocaleDateString(uiLocale, {
@@ -124,10 +145,63 @@ function DossierPage() {
       ...prev,
     ]);
     if (p.nextDate || p.nextAction) {
-      setNext({ action: p.nextAction || next.action, date: p.nextDate || next.date });
+      setNext((current) => ({
+        action: p.nextAction || current.action,
+        date: p.nextDate ? new Date(p.nextDate) : current.date,
+      }));
     }
     toast.success(t("outcome.saved"));
   };
+
+  if (!canView) {
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-lg py-16 text-center">
+          <AlertTriangle className="mx-auto h-8 w-8 text-muted-foreground" />
+          <p className="mt-3 text-sm text-muted-foreground">{t("api.error.authorizationDenied")}</p>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (query.isPending) {
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-[1400px] space-y-4">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (query.isError) {
+    const notFound = query.error instanceof ApiError && query.error.code === "RESOURCE_NOT_FOUND";
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-lg py-16 text-center">
+          <p className="text-sm text-muted-foreground">
+            {notFound ? t("dossier.notFound") : t("dossiers.error.load")}
+          </p>
+          {notFound ? (
+            <Link
+              to="/dossiers"
+              className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
+            >
+              {t("dossier.back")}
+            </Link>
+          ) : (
+            <Button variant="outline" size="sm" className="mt-4" onClick={() => query.refetch()}>
+              {t("dossiers.retry")}
+            </Button>
+          )}
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (!d) return null;
 
   return (
     <AppLayout>
@@ -145,25 +219,25 @@ function DossierPage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {d.ref}
+                  {d.internalReference}
                 </span>
-                {d.confidential && (
+                {d.isRestricted && (
                   <StatusChip tone="warning" icon={<Lock className="h-3 w-3" />}>
                     {t("dossier.restricted")}
                   </StatusChip>
                 )}
-                <StatusChip tone="navy">{t(`stage.${d.stage}`)}</StatusChip>
-                <StatusChip
-                  tone={
-                    d.urgency === "high" ? "danger" : d.urgency === "medium" ? "warning" : "neutral"
-                  }
-                  icon={d.urgency === "high" ? <CircleAlert className="h-3 w-3" /> : undefined}
-                >
-                  {t("dossier.urgencyValue", { level: t(`priority.${d.urgency}`) })}
+                <StatusChip tone="navy">{t(dossierCategoryKey(d.category))}</StatusChip>
+                <StatusChip tone="navy">{t(dossierStageKey(d.stage))}</StatusChip>
+                <StatusChip tone={dossierStatusTone(d.status)}>
+                  {t(dossierStatusKey(d.status))}
                 </StatusChip>
               </div>
               <h1 className="mt-3 text-display text-3xl text-foreground md:text-4xl">{d.title}</h1>
-              <p className="mt-1 text-sm italic text-muted-foreground">{d.parties}</p>
+              {d.courtReference && (
+                <p className="mt-1 text-sm text-muted-foreground" dir="ltr">
+                  {d.courtReference}
+                </p>
+              )}
             </div>
             <Button
               size="lg"
@@ -174,35 +248,24 @@ function DossierPage() {
             </Button>
           </div>
 
-          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-6 md:grid-cols-4">
+          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-6 md:grid-cols-3">
             <MetaItem
               icon={<Landmark className="h-4 w-4" />}
               label={t("dossier.court")}
-              value={d.court}
-            />
-            <MetaItem
-              icon={<User className="h-4 w-4" />}
-              label={t("dossier.responsible")}
-              value={d.responsible}
+              value={d.court ?? t("dossiers.noNextAction")}
             />
             <MetaItem
               icon={<Layers className="h-4 w-4" />}
               label={t("dossier.stage")}
-              value={t(`stage.${d.stage}`)}
+              value={t(dossierStageKey(d.stage))}
             />
             <MetaItem
               icon={<CalendarClock className="h-4 w-4" />}
               label={t("dossier.nextHearing")}
-              value={formatLong(next.date)}
-              accent={d.urgency === "high"}
+              value={next.date ? formatLong(next.date) : t("dossiers.noNextAction")}
             />
           </dl>
 
-          {/*
-            Quick actions — what a lawyer does to a file without hunting through
-            tabs. Only actions the member is permitted to take are rendered; the
-            not-yet-built modules say so plainly rather than pretending to work.
-          */}
           <div className="mt-6 border-t border-border pt-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t("dossier.quickActions")}
@@ -228,12 +291,6 @@ function DossierPage() {
                   <Users className="me-1.5 h-4 w-4" /> {t("caseParties.add")}
                 </Button>
               )}
-              {/*
-                ملف التبليغ and ملف التنفيذ are first-class records in AGENTS.md §2
-                but have no model, service, or screen yet. Disabled and labelled
-                rather than hidden, so the intended workflow is visible without
-                offering a control that would do nothing.
-              */}
               <Button
                 variant="outline"
                 size="sm"
@@ -282,109 +339,69 @@ function DossierPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
                 <Panel title={t("dossier.overview.lastEvent")}>
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 h-2 w-2 rounded-full bg-gold" />
-                    <div>
-                      <div className="text-sm font-medium text-foreground">{timeline[0].label}</div>
-                      <div className="text-xs text-muted-foreground">{timeline[0].date}</div>
+                  {timeline.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t("dossier.timeline.empty")}</p>
+                  ) : (
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 h-2 w-2 rounded-full bg-gold" />
+                      <div>
+                        <div className="text-sm font-medium text-foreground">
+                          {timeline[0]!.label}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{timeline[0]!.date}</div>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </Panel>
 
                 <Panel title={t("dossier.nextAction")}>
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-sm font-medium text-foreground">{next.action}</div>
-                      <div className="text-xs text-muted-foreground">{formatLong(next.date)}</div>
+                  {next.action ? (
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <div className="text-sm font-medium text-foreground">{next.action}</div>
+                        {next.date && (
+                          <div className="text-xs text-muted-foreground">
+                            {formatLong(next.date)}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <StatusChip
-                      tone={d.urgency === "high" ? "danger" : "warning"}
-                      icon={<Clock className="h-3 w-3" />}
-                    >
-                      {d.urgency === "high" ? t("status.late") : t("status.due")}
-                    </StatusChip>
-                  </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t("dossiers.noNextAction")}</p>
+                  )}
                 </Panel>
 
                 <Panel title={t("dossier.overview.timeline")}>
-                  <ol className="space-y-4">
-                    {timeline.map((e, i) => (
-                      <li key={e.id} className="flex gap-3">
-                        <div className="flex flex-col items-center">
-                          <div
-                            className={
-                              "h-2 w-2 rounded-full " + (i === 0 ? "bg-gold" : "bg-border-strong")
-                            }
-                          />
-                          {i < timeline.length - 1 && (
-                            <div className="mt-1 w-px flex-1 bg-border" />
-                          )}
-                        </div>
-                        <div className="pb-2">
-                          <div className="text-sm text-foreground">{e.label}</div>
-                          <div className="text-xs text-muted-foreground">{e.date}</div>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
+                  {timeline.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t("dossier.timeline.empty")}</p>
+                  ) : (
+                    <ol className="space-y-4">
+                      {timeline.map((e, i) => (
+                        <li key={e.id} className="flex gap-3">
+                          <div className="flex flex-col items-center">
+                            <div
+                              className={
+                                "h-2 w-2 rounded-full " + (i === 0 ? "bg-gold" : "bg-border-strong")
+                              }
+                            />
+                            {i < timeline.length - 1 && (
+                              <div className="mt-1 w-px flex-1 bg-border" />
+                            )}
+                          </div>
+                          <div className="pb-2">
+                            <div className="text-sm text-foreground">{e.label}</div>
+                            <div className="text-xs text-muted-foreground">{e.date}</div>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                 </Panel>
               </div>
 
               <div className="space-y-6">
-                <Panel title={t("dossier.overview.deadlines")}>
-                  <ul className="space-y-3 text-sm">
-                    <li className="flex items-center justify-between gap-3">
-                      <span className="text-foreground">{next.action}</span>
-                      <StatusChip tone="warning">
-                        {new Date(next.date).toLocaleDateString(uiLocale, {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </StatusChip>
-                    </li>
-                    <li className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {t("dossier.overview.deadlineExtra")}
-                      </span>
-                      <StatusChip tone="neutral">
-                        {new Date("2026-08-10").toLocaleDateString(uiLocale, {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </StatusChip>
-                    </li>
-                  </ul>
-                </Panel>
-
-                <Panel title={t("dossier.overview.missingDocs")}>
-                  <ul className="space-y-2 text-sm">
-                    <li className="flex items-center gap-2 text-foreground">
-                      <CircleAlert className="h-4 w-4 text-warning" />{" "}
-                      {t("dossier.overview.missing.insurance")}
-                    </li>
-                    <li className="flex items-center gap-2 text-foreground">
-                      <CircleAlert className="h-4 w-4 text-warning" />{" "}
-                      {t("dossier.overview.missing.cin")}
-                    </li>
-                  </ul>
-                </Panel>
-
                 <Panel title={t("dossier.responsible")}>
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-navy/10 text-navy text-sm font-semibold">
-                      {d.responsible
-                        .split(" ")
-                        .map((n: string) => n[0])
-                        .slice(0, 2)
-                        .join("")}
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium text-foreground">{d.responsible}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {t("dossier.responsibleRole")}
-                      </div>
-                    </div>
-                  </div>
+                  <p className="text-sm text-muted-foreground">{t("dossier.responsible.empty")}</p>
                 </Panel>
               </div>
             </div>
@@ -392,24 +409,28 @@ function DossierPage() {
 
           <TabsContent value="timeline" className="mt-6">
             <Panel>
-              <ol className="space-y-5">
-                {timeline.map((e, i) => (
-                  <li key={e.id} className="flex gap-4">
-                    <div className="flex flex-col items-center">
-                      <div
-                        className={
-                          "h-2.5 w-2.5 rounded-full " + (i === 0 ? "bg-gold" : "bg-border-strong")
-                        }
-                      />
-                      {i < timeline.length - 1 && <div className="mt-1 w-px flex-1 bg-border" />}
-                    </div>
-                    <div className="pb-3">
-                      <div className="text-sm font-medium text-foreground">{e.label}</div>
-                      <div className="text-xs text-muted-foreground">{e.date}</div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              {timeline.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("dossier.timeline.empty")}</p>
+              ) : (
+                <ol className="space-y-5">
+                  {timeline.map((e, i) => (
+                    <li key={e.id} className="flex gap-4">
+                      <div className="flex flex-col items-center">
+                        <div
+                          className={
+                            "h-2.5 w-2.5 rounded-full " + (i === 0 ? "bg-gold" : "bg-border-strong")
+                          }
+                        />
+                        {i < timeline.length - 1 && <div className="mt-1 w-px flex-1 bg-border" />}
+                      </div>
+                      <div className="pb-3">
+                        <div className="text-sm font-medium text-foreground">{e.label}</div>
+                        <div className="text-xs text-muted-foreground">{e.date}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </Panel>
           </TabsContent>
 
@@ -438,29 +459,17 @@ function DossierPage() {
 
           <TabsContent value="hearings" className="mt-6">
             <Panel>
-              <div className="space-y-3 text-sm">
-                <div className="flex flex-wrap items-center gap-3">
-                  <StatusChip tone="warning" icon={<Clock className="h-3 w-3" />}>
-                    {t("status.upcoming")}
-                  </StatusChip>
+              {next.action ? (
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <StatusChip tone="warning">{t("status.upcoming")}</StatusChip>
                   <span className="text-foreground">{next.action}</span>
-                  <span className="text-muted-foreground">— {formatLong(next.date)}</span>
+                  {next.date && (
+                    <span className="text-muted-foreground">— {formatLong(next.date)}</span>
+                  )}
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <StatusChip tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
-                    {t("status.past")}
-                  </StatusChip>
-                  <span className="text-foreground">{t("dossier.hearings.pastEvent")}</span>
-                  <span className="text-muted-foreground">
-                    —{" "}
-                    {new Date("2026-07-12").toLocaleDateString(uiLocale, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
-                </div>
-              </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("dossier.hearings.empty")}</p>
+              )}
             </Panel>
           </TabsContent>
 
@@ -488,7 +497,7 @@ function DossierPage() {
           </TabsContent>
 
           <TabsContent value="parties" className="mt-6">
-            <CasePartiesPanel dossierRef={d.ref} />
+            <CasePartiesPanel dossierRef={d.internalReference} />
           </TabsContent>
         </Tabs>
       </div>
@@ -523,29 +532,13 @@ function Panel({
   );
 }
 
-function MetaItem({
-  icon,
-  label,
-  value,
-  accent,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  accent?: boolean;
-}) {
+function MetaItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="flex items-start gap-3">
       <span className="mt-0.5 text-gold">{icon}</span>
       <div className="min-w-0">
         <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
-        <dd
-          className={
-            "mt-0.5 text-sm font-medium " + (accent ? "text-destructive" : "text-foreground")
-          }
-        >
-          {value}
-        </dd>
+        <dd className="mt-0.5 text-sm font-medium text-foreground">{value}</dd>
       </div>
     </div>
   );

@@ -205,10 +205,21 @@ Implemented:
   name, responsible member, or urgency field, since the endpoint returns
   none. `apps/web/src/lib/dossier-labels.ts` is the single mapping from the
   backend's status/category/stage vocabularies to the Arabic catalogue.
-- One-minute workspace header, tabs for overview, activity log, documents,
-  hearings, tasks, and parties, and the guided post-hearing outcome dialog
-  updating local timeline and next action — still mock data on the **detail**
-  route (`dossiers.$id.tsx`); wiring it is a later slice.
+- Dossier **detail** — wired to the real `GET /api/v1/dossiers/:id`: identity
+  header (reference, restricted badge, category/stage/status, court, the
+  explicit next action), a loading skeleton, an unauthorized state, and a
+  not-found state that reads the same for a missing dossier and one the caller
+  cannot access (the API itself never discloses the difference — AGENTS.md §2).
+  The one-minute workspace header, tabs for overview, activity log, documents,
+  hearings, tasks, and parties, and the guided post-hearing outcome dialog are
+  otherwise unchanged. No timeline, hearings, or document-generation backend
+  exists yet, so those tabs show an honest empty state on a real dossier rather
+  than the prototype's canned demo events — fabricating history for a real
+  file would violate AGENTS.md's "never fabricate" rule the way the client and
+  dossier lists already avoid. Documents and tasks continue to filter local
+  mock rows by the dossier's `internalReference`, so they too read empty for a
+  real dossier until those domains are wired. The record-outcome dialog stays a
+  local-only demo, as its own disclaimer already states.
 
 ### إجراءات سريعة
 
