@@ -30,6 +30,9 @@ importers:
       '@dossier-calm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@dossier-calm/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@dossier-calm/observability':
         specifier: workspace:*
         version: link:../../packages/observability
