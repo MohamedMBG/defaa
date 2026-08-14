@@ -38,6 +38,151 @@ export const dossierAccessRuleInputSchema = z
 
 export type DossierAccessRuleInput = z.infer<typeof dossierAccessRuleInputSchema>;
 
+/**
+ * A validation issue in the shape controllers turn into problem-details errors.
+ * Re-exported so consumers need no direct zod dependency of their own.
+ */
+export type DossierAccessRuleValidationIssue = z.ZodIssue;
+
+/** Reason text is stored for auditability and is capped, never free-form prose. */
+const reasonField = z.string().trim().min(1).max(500);
+
+function checkWindowOrder(
+  value: { validFrom?: Date; validUntil?: Date },
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    value.validFrom !== undefined &&
+    value.validUntil !== undefined &&
+    value.validUntil <= value.validFrom
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["validUntil"],
+      message: "validUntil must be after validFrom.",
+    });
+  }
+}
+
+/**
+ * Body shape for creating a rule on one dossier. The dossier comes from the
+ * route and the cabinet from the session, so neither appears here — a rule that
+ * took its dossier from the body could be aimed at another cabinet's file.
+ *
+ * `reason` is required: an access decision without a recorded justification is
+ * not auditable, and these decisions are exactly the ones a firm must be able to
+ * explain later (AGENTS.md §2).
+ */
+export const dossierAccessRuleCreateSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    effect: dossierAccessEffectSchema,
+    reason: reasonField,
+    validFrom: z.coerce.date().optional(),
+    validUntil: z.coerce.date().optional(),
+  })
+  .strict()
+  .superRefine(checkWindowOrder);
+
+export type DossierAccessRuleCreate = z.infer<typeof dossierAccessRuleCreateSchema>;
+
+/**
+ * Changing an existing rule. The target membership is immutable: repointing a
+ * rule at a different person would silently move an access decision and leave
+ * the original justification attached to it. Revoke and create instead.
+ */
+export const dossierAccessRuleUpdateSchema = z
+  .object({
+    effect: dossierAccessEffectSchema.optional(),
+    reason: reasonField.optional(),
+    validFrom: z.coerce.date().optional(),
+    validUntil: z.coerce.date().optional(),
+  })
+  .strict()
+  .superRefine(checkWindowOrder)
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one access-rule field must be updated.",
+  });
+
+export type DossierAccessRuleUpdate = z.infer<typeof dossierAccessRuleUpdateSchema>;
+
+/**
+ * Validity-window ordering across a PATCH. Only one bound may be supplied, so
+ * the check has to run against the merged result: the stored row is
+ * authoritative for whatever the update omits.
+ */
+export function validateAccessRuleWindow(
+  current: { validFrom: Date | null; validUntil: Date | null },
+  update: DossierAccessRuleUpdate,
+): { valid: true } | { valid: false; issues: z.ZodIssue[] } {
+  const validFrom = update.validFrom ?? current.validFrom ?? undefined;
+  const validUntil = update.validUntil ?? current.validUntil ?? undefined;
+
+  if (validFrom !== undefined && validUntil !== undefined && validUntil <= validFrom) {
+    return {
+      valid: false,
+      issues: [
+        {
+          code: z.ZodIssueCode.custom,
+          path: ["validUntil"],
+          message: "validUntil must be after validFrom.",
+        },
+      ],
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Listing a dossier's rules. Bounded by the one-rule-per-membership uniqueness
+ * constraint rather than by pagination: a cabinet cannot have more rules on one
+ * file than it has members.
+ *
+ * Expired and not-yet-active rules are included by default — an administrator
+ * reviewing who may open a file needs to see a DENY that lapsed yesterday.
+ * `effectiveOnly` narrows to what `canAccessDossier` would actually apply now.
+ */
+export const dossierAccessRuleListQuerySchema = z
+  .object({
+    effect: dossierAccessEffectSchema.optional(),
+    effectiveOnly: z.coerce.boolean().default(false),
+  })
+  .strict();
+
+export type DossierAccessRuleListQuery = z.infer<typeof dossierAccessRuleListQuerySchema>;
+
+// --- Emergency access recovery ----------------------------------------------
+
+/**
+ * Break-glass recovery on one dossier (ADR 0012). Body of
+ * `POST /dossiers/:id/emergency-access`.
+ *
+ * The justification is the whole point of the operation: `canAccessDossier`
+ * grants `OWNER_EMERGENCY` only on the understanding that the caller "MUST audit
+ * and visibly justify it" (permissions.ts). It is stored on the resulting access
+ * rule, where a reviewer sees it beside the access it created — never copied into
+ * audit metadata, which stays ids and closed vocabulary.
+ *
+ * Nothing else is accepted: no cabinet, no membership, no effect, no validity
+ * window. The rule this writes is always an open-ended ALLOW for the caller's own
+ * membership on the dossier named in the route.
+ */
+export const dossierEmergencyAccessSchema = z
+  .object({
+    justification: reasonField,
+  })
+  .strict();
+
+export type DossierEmergencyAccess = z.infer<typeof dossierEmergencyAccessSchema>;
+
+/**
+ * Marks a rule as break-glass in the rule listing itself, so an administrator
+ * reviewing who may open a file can see at a glance which ALLOW was granted
+ * under emergency recovery rather than deliberately.
+ */
+export const EMERGENCY_ACCESS_REASON_PREFIX = "Emergency recovery: ";
+
 export interface DossierAccessActor extends AuthzSubject {
   membershipId: string;
 }
@@ -56,10 +201,35 @@ export type DossierAccessManageDecision =
     };
 
 /**
+ * Permissions that authorise writing a per-dossier access rule. Either suffices:
+ *
+ * - `dossier.manage_access` — dossier-scoped, held by the OWNER, ADMINISTRATOR,
+ *   and LAWYER presets, so the lawyer running a matter can open a confidential
+ *   file to a colleague without cabinet-wide team administration;
+ * - `team.manage_access` — the cabinet-wide team-administration capability,
+ *   held only via the OWNER and ADMINISTRATOR presets. Accepted because it has
+ *   governed this surface since the helper was written, and it grants nothing
+ *   the first permission does not already give those two presets.
+ */
+export const DOSSIER_ACCESS_MANAGE_PERMISSIONS = [
+  "dossier.manage_access",
+  "team.manage_access",
+] as const satisfies readonly FunctionalPermission[];
+
+/**
  * May `actor` create/replace this dossier access rule? Requires an active
- * membership holding team.manage_access. An actor cannot set an ALLOW/DENY on
- * their own membership (no self-granting access to a restricted dossier, and no
- * lifting a deny placed on themselves).
+ * membership holding one of {@link DOSSIER_ACCESS_MANAGE_PERMISSIONS}. An actor
+ * cannot set an ALLOW/DENY on their own membership (no self-granting access to a
+ * restricted dossier, and no lifting a deny placed on themselves).
+ *
+ * Holding the permission is necessary, not sufficient: the caller must also be
+ * able to reach the dossier itself, which the API resolves separately. Otherwise
+ * a member could hand out access to a file they cannot open.
+ *
+ * The one self-targeting ALLOW the system may write is the automatic one created
+ * when a caller restricts a dossier they can already access, which preserves
+ * access rather than granting it. That path is deliberately not routed through
+ * this helper (ADR 0011).
  */
 export function canManageDossierAccessRule(
   actor: DossierAccessActor,
@@ -69,11 +239,11 @@ export function canManageDossierAccessRule(
     return { granted: false, reason: "MEMBERSHIP_INACTIVE" };
   }
 
-  if (!actor.permissions.has("team.manage_access")) {
+  if (!DOSSIER_ACCESS_MANAGE_PERMISSIONS.some((permission) => actor.permissions.has(permission))) {
     return {
       granted: false,
       reason: "MISSING_PERMISSION",
-      missingPermission: "team.manage_access",
+      missingPermission: "dossier.manage_access",
     };
   }
 

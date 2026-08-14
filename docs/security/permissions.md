@@ -64,13 +64,139 @@ which runs against the CI Postgres service.
 Each returns a decision with a machine-readable `reason` so callers can audit
 the exact deny path and a denial can map to a non-disclosing response.
 
+## Capability vocabulary (product view)
+
+The product describes assistant capabilities in Arabic (`AGENTS.md` §2). This is
+how those map onto `FUNCTIONAL_PERMISSIONS` today.
+
+| Arabic capability       | Permission            | Status                                   |
+| ----------------------- | --------------------- | ---------------------------------------- |
+| مشاهدة الموكلين         | `client.view`         | implemented                              |
+| إضافة موكل              | `client.create`       | implemented                              |
+| تعديل بيانات الموكل     | `client.update`       | implemented                              |
+| أرشفة الموكل            | `client.archive`      | implemented                              |
+| الاطلاع على الملفات     | `dossier.view`        | implemented                              |
+| إضافة ملف               | `dossier.create`      | implemented                              |
+| تعديل ملف               | `dossier.update`      | implemented                              |
+| الاطلاع على الأطراف     | `party.view`          | implemented                              |
+| إدارة الأطراف           | `party.manage`        | implemented                              |
+| رفع الوثائق             | `document.upload`     | implemented                              |
+| تحميل الوثائق           | `document.download`   | implemented                              |
+| إدارة الجلسات           | `hearing.manage`      | implemented                              |
+| إدارة المهام            | `task.manage`         | implemented                              |
+| إنشاء الوثائق           | `document.generate`   | **not in the vocabulary yet**            |
+| إدارة المواعيد          | `appointment.manage`  | **not in the vocabulary yet**            |
+| الاطلاع على ملف التبليغ | `notification.view`   | **not in the vocabulary yet**            |
+| تعديل ملف التبليغ       | `notification.manage` | **not in the vocabulary yet**            |
+| الاطلاع على ملف التنفيذ | `enforcement.view`    | **not in the vocabulary yet**            |
+| تعديل ملف التنفيذ       | `enforcement.manage`  | **not in the vocabulary yet**            |
+| إدارة المصاريف          | `finance.manage`      | implemented, not yet split from fees     |
+| الاطلاع على الأتعاب     | `finance.view`        | implemented, not yet split from expenses |
+
+The missing names are planned additions and land with the dossier, notification,
+enforcement, appointment, and template slices. Adding a permission is additive —
+existing grants stay valid — but each new name must also be seeded into
+`ROLE_PRESET_PERMISSIONS`, and `CUSTOM` must keep starting empty.
+
+Separating المصاريف from الأتعاب means splitting `finance.view`/`finance.manage`
+into expense and fee permissions. That is a narrowing change: a membership
+holding the current broad grant must be migrated deliberately rather than
+silently widened or dropped.
+
+`party.view` was split out of `party.manage` in migration `20260809000000_party`
+so read-only roles can see who is in a file without holding a write grant. The
+split is widening, not narrowing, so it was safe to backfill: the migration
+grants `party.view` to every membership already holding `party.manage`, and no
+grant was removed. This is the pattern for any future read/write split — the
+`finance` split above is the opposite case and cannot be backfilled this way.
+
+## Client access (implemented)
+
+الموكل reuses the permissions the vocabulary already carried — `client.view`,
+`client.create`, `client.update`, `client.archive`. **No permission was added and
+no preset was widened** when the model landed (ADR 0013), so there is no
+migration touching `permission_grants` in that slice.
+
+| Operation                                   | Permission       | Additional gate              |
+| ------------------------------------------- | ---------------- | ---------------------------- |
+| `GET /clients`, `GET /clients/:id`          | `client.view`    | tenant (RLS)                 |
+| `POST /clients`                             | `client.create`  | the party must be in-cabinet |
+| `PATCH /clients/:id`                        | `client.update`  | tenant (RLS)                 |
+| `DELETE /clients/:id`                       | `client.archive` | tenant (RLS)                 |
+| `GET /clients/:id/dossiers`                 | `client.view`    | per-dossier filtering        |
+| `POST`/`DELETE /clients/:id/dossiers[/:id]` | `client.update`  | access to **that** dossier   |
+| `GET /dossiers/:id/clients`                 | `client.view`    | access to **that** dossier   |
+
+Three things this surface deliberately does:
+
+1. **Linking a client to a dossier is `client.update`, not a new permission and
+   not `dossier.update`.** Recording who the firm acts for is a
+   client-relationship fact; the dossier gate it needs is access to the file,
+   which is resolved separately. This mirrors `party.manage` governing case links
+   while `DossierAccessResolver` answers for the file.
+2. **Holding the permission is never sufficient.** Every dossier-touching
+   operation resolves the dossier first, and a file the caller cannot open is a
+   `404`, never a `403` — a `403` would confirm it exists. The permission check
+   is repeated in the service so it survives a controller refactor.
+3. **Being linked to a client grants no dossier access.** Nothing in the client
+   model feeds `DossierAccessContext`. An assistant who may read a client still
+   sees only the files their access mode, assignments, and explicit rules allow,
+   and a client's dossier list is filtered — including any count derivable from
+   it.
+
+`LEGAL_ASSISTANT` and `SECRETARY` hold client permissions by preset. That is the
+existing product policy (`AGENTS.md` §2 lists إضافة موكل and تعديل بيانات الموكل
+among assistant capabilities), and it was followed rather than overridden.
+`SECRETARY` holds `client.view` and `client.create` but neither `client.update`
+nor `client.archive`, so a secretary can register a walk-in client and cannot
+change or end an engagement — or link one to a matter.
+
+## Party visibility (implemented)
+
+A party (الطرف) is deliberately reachable across matters, which makes it a
+disclosure surface: knowing a party appears in three files leaks two files the
+caller may not open. Party access therefore has three independent gates:
+
+1. **Cabinet** — `parties` and `case_parties` are tenant-owned and under RLS. A
+   party in another cabinet is invisible, not merely denied.
+2. **Functional permission** — `party.view` to read, `party.manage` to write,
+   enforced by `PermissionsGuard` like every other route.
+3. **Per-dossier access** — the functional permission never grants access to a
+   particular file. `DossierAccessResolver` (`apps/api/src/parties/`) builds the
+   `DossierAccessContext` from the caller's access mode and their effective
+   `DossierAccessRule` rows in one query, and every read exposing dossier links
+   filters through it. `GET /parties/:id` returns only the case links whose
+   dossier the caller may reach, so an assistant allowed onto الملف A but denied
+   الملف B sees only A when reading a party involved in both — and cannot infer B
+   from a count.
+
+Until the `Dossier` model lands, `isRestricted` and `isAssigned` have no data
+source and are reported as `false`. That fails **closed**: an `ASSIGNED_ONLY`
+membership is denied every dossier unless an explicit `ALLOW` rule names it.
+
+Every denial on the party surface is `404 RESOURCE_NOT_FOUND` — an inaccessible
+dossier, a cross-cabinet party, and a nonexistent id are indistinguishable.
+
+## Per-dossier scoping (product view)
+
+An assistant may be permitted into some dossiers and explicitly refused others —
+allowed الملف A and الملف B while denied الملف C and الملف D. That is the
+`ALL_EXCEPT_DENIED` access mode plus explicit `DENY` rules, or `SELECTED_ONLY`
+plus explicit `ALLOW` rules, evaluated by `canAccessDossier`.
+
+This is enforced in the API, never by hiding UI. A denied dossier must not leak
+its existence through error codes, list counts, search results, or dashboard
+metrics: dossier-access denials map to `404 RESOURCE_NOT_FOUND`, and any
+aggregate shown on a screen is computed over the records the viewer may see.
+
 ## Invariants
 
 - **Explicit deny always wins** — over role, assignment, explicit allow, access
   mode, and owner emergency access.
 - **Restricted dossiers require an explicit allow** — assignment or a broad
   access mode is not enough. Cabinet owner emergency access may open one without
-  an allow, but the caller MUST audit and visibly justify it.
+  an allow, but the caller MUST audit and visibly justify it — implemented as
+  `POST /api/v1/dossiers/:id/emergency-access` (ADR 0012).
 - Access modes: `ALL_NON_RESTRICTED`, `ASSIGNED_ONLY`, `SELECTED_ONLY`,
   `ALL_EXCEPT_DENIED`, `NONE`.
 
@@ -86,7 +212,8 @@ security-sensitive membership administration. It is strict and permits only:
 - `permissions`;
 - `accessMode`;
 - `status` (`ACTIVE`, `SUSPENDED`, or `DEACTIVATED`);
-- `language` (`fr` or `ar`).
+- `language` (`fr` or `ar` — `fr` is legacy; the product is Arabic-only per
+  ADR 0007, and narrowing this enum is scheduled follow-up work).
 
 Client-supplied `userId`, `cabinetId`, `accessVersion`, audit fields, and other
 unknown fields are rejected to prevent mass assignment.
@@ -119,9 +246,21 @@ audit `reason`, and an optional `validFrom`/`validUntil` window
 `canManageDossierAccessRule(actor, rule)` enforces:
 
 - inactive actors cannot write access rules;
-- writing rules requires `team.manage_access`;
+- writing rules requires `dossier.manage_access` **or** `team.manage_access`
+  (`DOSSIER_ACCESS_MANAGE_PERMISSIONS`). The dossier-scoped permission is held by
+  the OWNER, ADMINISTRATOR, and LAWYER presets so the lawyer running a matter can
+  open their own confidential file to a colleague without cabinet-wide team
+  administration; `team.manage_access` (OWNER/ADMINISTRATOR only) is kept because
+  it has governed this surface since the helper was written and grants those two
+  presets nothing new. An assistant receives the capability only by explicit
+  membership grant. See ADR 0011 and migration
+  `20260813000300_dossier_manage_access_permission`;
 - an actor cannot set a rule on their own membership (no self-granting into a
   restricted dossier and no lifting a deny placed on themselves).
+
+Holding the permission is necessary, never sufficient: the API resolves access to
+the dossier **first**, so a member can never write a rule for a file they cannot
+open themselves, and an unreachable dossier stays a non-disclosing `404`.
 
 `isAccessRuleEffectiveAt(rule, at)` decides whether a stored rule is in effect
 at a given instant (`validFrom` inclusive, `validUntil` exclusive). An expired
@@ -129,6 +268,67 @@ ALLOW must not feed `isExplicitlyAllowed`, and an expired DENY must not keep
 blocking, when the stored rules are projected onto `canAccessDossier`.
 
 Behaviour is pinned by `packages/contracts/src/dossier-access.test.ts`.
+
+### Restriction self-access (ADR 0011)
+
+Because a restricted dossier requires an explicit ALLOW under **every** access
+mode, marking a file confidential would otherwise lock out the person doing it.
+`DossierService` therefore guarantees, in the same transaction as the write:
+
+- an effective ALLOW already held by the caller → nothing is written;
+- no rule → an open-ended ALLOW is created for the caller and audited as
+  `dossier.access_rule.self_preserved`;
+- an explicit DENY, or an ALLOW that is not in effect → the update is **rejected**
+  (`409 CONFLICT`). Neither is overwritten: doing so would silently reverse an
+  access decision someone else made.
+
+This is the only self-targeting ALLOW the system writes, and it deliberately does
+not pass through `canManageDossierAccessRule` — it preserves access the caller
+already had (they had to reach the file to restrict it) rather than granting new
+access. Creating a dossier already restricted carries the same guarantee.
+
+### Per-dossier access rules (API, implemented)
+
+`DossierAccessRuleController` / `DossierAccessRuleService`
+(`apps/api/src/dossiers/`) expose `GET`/`POST`/`PATCH`/`DELETE` on
+`/api/v1/dossiers/:id/access-rules`. Reading needs `dossier.view`; writing needs
+`dossier.manage_access`. Each operation checks the dossier, then the policy
+above, then the target membership — the order matters, and each denial maps to a
+non-disclosing response. One rule per `(dossier, membership)`: a duplicate is a
+`409`, never an overwrite, and revocation is a hard delete so a stale ALLOW can
+never keep granting access.
+
+The rule's `reason` is stored for review and never enters the audit trail;
+metadata is ids, the effect, and whether a window was set.
+
+Behaviour is pinned by
+`apps/api/src/dossiers/access-rule.service.integration.test.ts` (authorization,
+tenancy, duplicates, windows, DENY precedence, the restriction guarantee, and the
+audit trail) against a real Postgres.
+
+### Emergency access recovery (ADR 0012)
+
+Rules are revocable, so a cabinet can revoke the last effective ALLOW on a
+restricted dossier and strand it: nobody can open it, and nobody can write a rule
+for it either, because the write path resolves dossier access first.
+
+`POST /api/v1/dossiers/:id/emergency-access` recovers it, gated on
+`cabinet.manage` (exactly the OWNER and ADMINISTRATOR presets — break-glass is
+not a capability to delegate, so it gets no permission of its own). The service
+re-checks the permission, then supplies the evaluator's `ownerEmergencyAccess`
+input and takes `canAccessDossier`'s answer. There is no second authorization
+path: explicit DENY, `ACCESS_MODE_NONE`, and an inactive membership all still
+refuse, because each is evaluated before the emergency branch.
+
+On success it persists an open-ended ALLOW for the caller's own membership on
+that one dossier — nothing cabinet-wide, no functional permission, no second file
+— carrying the required justification as the rule's `reason`. An existing rule
+that is not an effective ALLOW is refused rather than rewritten, matching the
+ADR 0011 restriction rule. Repeating the call writes no second rule.
+
+Recoveries are audited as `dossier.emergency_access_recovered` at **CRITICAL**
+severity and refusals as `dossier.emergency_access_refused` at `WARNING`, with
+ids and closed vocabulary only; the justification stays on the rule.
 
 ## Request enforcement (API)
 
@@ -286,6 +486,8 @@ logic (framework-free, fully unit-tested):
   subject, resolves the first active membership, opens a `Session`, and sets the
   signed session cookie. Any failure clears the auth-request cookie and redirects
   with an `auth_error` code — never a partial session.
+- `GET /api/v1/auth/session` — returns the caller's own session context. See
+  below.
 - `POST /api/v1/auth/logout` — revokes the cookie's session and clears it.
 
 Session and auth-request cookies are `HttpOnly`, `Secure`/`SameSite` per config,
@@ -294,6 +496,70 @@ memberships in more than one cabinet currently get their first active membership
 explicit cabinet selection is a later slice.
 
 Behaviour is pinned by `apps/api/src/auth/auth.service.test.ts`.
+
+## Session context endpoint (implemented)
+
+`GET /api/v1/auth/session` is the only endpoint a client may call before it knows
+anything about itself, and it is the sole source the web app may use for "am I
+signed in" and "what may I do". `SessionIdentityService`
+(`apps/api/src/auth/session-identity.service.ts`) projects the request context;
+the controller is thin glue.
+
+Security properties:
+
+- **No second session-resolution path.** The handler resolves nothing. It reads
+  `authzSubject`, `cabinetId`, `userId`, and `membershipId` as
+  `AuthContextMiddleware` set them, so the cookie is verified exactly once, in
+  one place, by one implementation.
+- **Permissions come from the guard's own subject.** `permissions`, `status`, and
+  `accessMode` are read from `request.authzSubject` — the object
+  `PermissionsGuard` evaluates — not from a second query and not from the role
+  preset's defaults. A UI affordance and the server's answer cannot drift apart.
+  Stale grant names are already dropped by `buildAuthzSubject`.
+- **Not authorization.** A permission in this response tells the client what to
+  render. The API re-checks every one of them server-side on each request
+  (AGENTS.md §6). Hiding a control is never enforcement.
+- **Public route, authenticated answer.** No `@RequirePermission`, because
+  requiring a permission to discover one's permissions is circular. No new
+  permission was added. Unauthenticated requests get `401`.
+- **No request-supplied identity.** Cabinet, user, and membership ids come from
+  the session only; none is accepted from a body, query, or header.
+- **Tenant isolation intact.** The membership and its cabinet are read inside
+  `PrismaService.withTenant`, so RLS confines them to the session's cabinet, and
+  the membership read is additionally bound to the session's user. A session
+  naming another cabinet's membership resolves to nothing and yields the ordinary
+  `401` rather than that cabinet's row. `users` carries no cabinet column, no RLS
+  policy, and no grant to `dossier_app` — it is global identity by design — so it
+  is read by primary key on the base connection, the pattern session resolution
+  already uses for `sessions`. No grant, policy, or model was changed.
+- **Active context only.** A user with memberships in several cabinets receives
+  the one their session is scoped to, and learns nothing about the others.
+- **Non-disclosing 401.** Missing cookie, tampered cookie, wrong signature,
+  expired session, revoked session, and a vanished membership or cabinet all
+  return an identical body; only `requestId` differs.
+- **Minimal projection.** Session id, cookie, expiry, tokens, OIDC claims, the
+  OIDC subject, email, other memberships, other memberships' grants, and internal
+  columns (`accessVersion`, `version`, `createdBy`, `deletedAt`, cabinet
+  `timezone`/`locale`/`status`) are all absent. `sessionIdentitySchema` in
+  `@dossier-calm/contracts` is `.strict()`, so the shape cannot grow silently.
+
+Non-ACTIVE memberships (`INVITED`, `SUSPENDED`, `DEACTIVATED`) return `200` with
+that status rather than `401`, preserving the middleware's existing policy: it
+resolves such a session and `PermissionsGuard` refuses with `403` on every
+protected route. The client needs to tell "not signed in" from "signed in but
+suspended" to say so in Arabic; a `401` would loop the member through a login
+that keeps succeeding.
+
+Known gap, unchanged by this slice: neither `SessionService.findValid` nor
+`AuthContextMiddleware` filters on `Membership.deletedAt`, so a soft-deleted
+membership still resolves and is reported here with its stored status. This
+endpoint deliberately does not diverge from that policy — one policy, one place.
+Tightening it belongs with the middleware, not with a projection of it.
+
+Behaviour is pinned by `apps/api/src/auth/auth.controller.test.ts`,
+`apps/api/src/auth/session-identity.service.test.ts`, and the DATABASE_URL-gated
+`apps/api/src/auth/session-identity.service.integration.test.ts`, which drives the
+real middleware and the real session store against PostgreSQL.
 
 ## Team membership administration (API, implemented)
 

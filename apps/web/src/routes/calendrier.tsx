@@ -9,12 +9,12 @@ import { Landmark, AlarmClock, ArrowRight } from "lucide-react";
 export const Route = createFileRoute("/calendrier")({
   head: () => ({
     meta: [
-      { title: "Calendrier — Cabinet Al Fajr" },
-      { name: "description", content: "Audiences, échéances et rendez-vous à venir." },
-      { property: "og:title", content: "Calendrier — Cabinet Al Fajr" },
+      { title: "الجلسات والمواعيد — مكتب الفجر" },
+      { name: "description", content: "متابعة الجلسات والآجال والمواعيد القادمة." },
+      { property: "og:title", content: "الجلسات والمواعيد — مكتب الفجر" },
       {
         property: "og:description",
-        content: "Vue semaine et vue liste des événements du cabinet.",
+        content: "عرض أسبوعي وعرض قائمة لمواعيد المكتب.",
       },
     ],
   }),
@@ -38,7 +38,7 @@ function CalendarPage() {
   const allEvents = [
     ...hearings.map((h) => ({
       id: h.id,
-      when: "28 juil. · " + h.time,
+      when: "28 يوليوز · " + h.time,
       title: h.title,
       sub: h.court,
       tone: "navy" as const,
@@ -133,7 +133,7 @@ function CalendarPage() {
                   {i === 2 && (
                     <div className="rounded-md border border-warning/30 bg-warning/10 p-2 text-xs">
                       <div className="font-semibold text-warning">{t("calendar.tag.deadline")}</div>
-                      <div className="text-foreground">Pièces complémentaires</div>
+                      <div className="text-foreground">{t("dossier.overview.deadlineExtra")}</div>
                     </div>
                   )}
                   {i === 4 && (
@@ -141,7 +141,7 @@ function CalendarPage() {
                       <div className="font-semibold text-gold-foreground">
                         {t("calendar.tag.action")}
                       </div>
-                      <div className="text-foreground">Notifier l’assignation</div>
+                      <div className="text-foreground">{nextActions[0].label}</div>
                     </div>
                   )}
                 </div>
@@ -150,6 +150,9 @@ function CalendarPage() {
           </div>
         ) : (
           <div className="mt-6 divide-y divide-border rounded-lg border border-border bg-card">
+            {allEvents.length === 0 && (
+              <div className="px-4 py-6 text-sm text-muted-foreground">{t("calendar.empty")}</div>
+            )}
             {allEvents.map((e) => (
               <Link
                 key={e.id}

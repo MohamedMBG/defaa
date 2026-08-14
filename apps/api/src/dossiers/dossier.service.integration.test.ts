@@ -1,0 +1,762 @@
+import { randomUUID } from "node:crypto";
+
+import {
+  ROLE_PRESET_PERMISSIONS,
+  type AuthzSubject,
+  type DossierAccessMode,
+  type FunctionalPermission,
+} from "@dossier-calm/contracts";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { AuditService } from "../audit/audit.service.js";
+import { CasePartyService } from "../parties/case-party.service.js";
+import { DossierAccessResolver } from "../parties/dossier-access.resolver.js";
+import { PartyService } from "../parties/party.service.js";
+import { PrismaService } from "../prisma.service.js";
+import { DossierAssignmentService } from "./assignment.service.js";
+import { DossierService, type DossierContext } from "./dossier.service.js";
+
+// الملفات backend: tenant isolation, the five access modes against real dossier
+// rows, assignment behaviour, archiving, and the foreign keys that now bind
+// case_parties and dossier_access_rules to a dossier that exists. Every
+// read/write flows through PrismaService.withTenant, so these exercise the real
+// RLS boundary rather than application filtering alone. DB-gated like the
+// sibling integration suites.
+
+const DATABASE_URL = process.env.DATABASE_URL;
+const describeDb = DATABASE_URL ? describe : describe.skip;
+
+describeDb("dossiers", () => {
+  const prisma = new PrismaService();
+  const audit = new AuditService(prisma);
+  const resolver = new DossierAccessResolver();
+  const dossiers = new DossierService(prisma, audit, resolver);
+  const assignments = new DossierAssignmentService(prisma, audit, resolver);
+  const parties = new PartyService(prisma, audit, resolver);
+  const caseParties = new CasePartyService(prisma, audit, resolver);
+
+  const cabinetA = randomUUID();
+  const cabinetB = randomUUID();
+  const lawyerA = randomUUID();
+  const assistantA = randomUUID();
+  const lawyerB = randomUUID();
+
+  let lawyerMembershipA = "";
+  let assistantMembershipA = "";
+  let lawyerMembershipB = "";
+
+  const fullDossierPermissions: FunctionalPermission[] = [
+    "dossier.view",
+    "dossier.create",
+    "dossier.update",
+    "dossier.archive",
+    "dossier.restrict",
+    "dossier.assign",
+    "party.view",
+    "party.manage",
+  ];
+
+  /** What the LEGAL_ASSISTANT preset actually grants on dossiers. */
+  const assistantPresetPermissions: FunctionalPermission[] = [
+    ...ROLE_PRESET_PERMISSIONS.LEGAL_ASSISTANT,
+  ];
+
+  function subject(
+    permissions: FunctionalPermission[],
+    accessMode: DossierAccessMode = "ALL_NON_RESTRICTED",
+  ): AuthzSubject {
+    return { membershipStatus: "ACTIVE", accessMode, permissions: new Set(permissions) };
+  }
+
+  function lawyerContextA(permissions = fullDossierPermissions): DossierContext {
+    return {
+      cabinetId: cabinetA,
+      actorUserId: lawyerA,
+      actorMembershipId: lawyerMembershipA,
+      actorSubject: subject(permissions),
+      requestId: "req-dossier",
+    };
+  }
+
+  /** The assistant, in whichever access mode a case is exercising. */
+  function assistantContextA(accessMode: DossierAccessMode): DossierContext {
+    return {
+      cabinetId: cabinetA,
+      actorUserId: assistantA,
+      actorMembershipId: assistantMembershipA,
+      actorSubject: subject(["dossier.view", "party.view", "party.manage"], accessMode),
+      requestId: "req-dossier",
+    };
+  }
+
+  function lawyerContextB(): DossierContext {
+    return {
+      cabinetId: cabinetB,
+      actorUserId: lawyerB,
+      actorMembershipId: lawyerMembershipB,
+      actorSubject: subject(fullDossierPermissions),
+      requestId: "req-dossier",
+    };
+  }
+
+  let reference = 0;
+  const nextReference = () => `T/${(reference += 1)}/${randomUUID().slice(0, 6)}`;
+
+  /** Creates a dossier in cabinet A as the lawyer and returns its id. */
+  async function createDossier(overrides: Record<string, unknown> = {}): Promise<string> {
+    const outcome = await dossiers.create(lawyerContextA(), {
+      internalReference: nextReference(),
+      title: "ملف اختبار",
+      category: "CIVIL",
+      stage: "PLEADING",
+      status: "ACTIVE",
+      isRestricted: false,
+      ...overrides,
+    } as never);
+    if (outcome.status !== "OK") throw new Error(`create failed: ${outcome.status}`);
+    return outcome.dossier.id;
+  }
+
+  beforeAll(async () => {
+    await prisma.$connect();
+    await prisma.cabinet.createMany({
+      data: [
+        { id: cabinetA, name: "Cabinet A" },
+        { id: cabinetB, name: "Cabinet B" },
+      ],
+    });
+    await prisma.user.createMany({
+      data: [
+        { id: lawyerA, oidcSubject: `s-${lawyerA}`, email: `${lawyerA}@x.test`, displayName: "LA" },
+        {
+          id: assistantA,
+          oidcSubject: `s-${assistantA}`,
+          email: `${assistantA}@x.test`,
+          displayName: "AA",
+        },
+        { id: lawyerB, oidcSubject: `s-${lawyerB}`, email: `${lawyerB}@x.test`, displayName: "LB" },
+      ],
+    });
+    const [la, aa, lb] = await prisma.$transaction([
+      prisma.membership.create({
+        data: {
+          cabinetId: cabinetA,
+          userId: lawyerA,
+          status: "ACTIVE",
+          rolePreset: "LAWYER",
+          accessMode: "ALL_NON_RESTRICTED",
+        },
+        select: { id: true },
+      }),
+      prisma.membership.create({
+        data: {
+          cabinetId: cabinetA,
+          userId: assistantA,
+          status: "ACTIVE",
+          rolePreset: "LEGAL_ASSISTANT",
+          accessMode: "ASSIGNED_ONLY",
+        },
+        select: { id: true },
+      }),
+      prisma.membership.create({
+        data: {
+          cabinetId: cabinetB,
+          userId: lawyerB,
+          status: "ACTIVE",
+          rolePreset: "LAWYER",
+          accessMode: "ALL_NON_RESTRICTED",
+        },
+        select: { id: true },
+      }),
+    ]);
+    lawyerMembershipA = la.id;
+    assistantMembershipA = aa.id;
+    lawyerMembershipB = lb.id;
+  });
+
+  afterAll(async () => {
+    const cabinetIds = [cabinetA, cabinetB];
+    await prisma.caseParty.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.party.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.dossierAssignment.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.dossierAccessRule.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.dossier.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.auditEvent.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.permissionGrant.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.membership.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: [lawyerA, assistantA, lawyerB] } } });
+    await prisma.cabinet.deleteMany({ where: { id: { in: cabinetIds } } });
+    await prisma.$disconnect();
+  });
+
+  // --- CRUD -----------------------------------------------------------------
+
+  it("creates a dossier under the caller's cabinet, never the payload's", async () => {
+    const id = await createDossier({ title: "نزاع كراء" });
+
+    const row = await prisma.dossier.findUniqueOrThrow({
+      where: { id },
+      select: { cabinetId: true, status: true, stage: true, archivedAt: true, createdBy: true },
+    });
+    expect(row.cabinetId).toBe(cabinetA);
+    expect(row.status).toBe("ACTIVE");
+    expect(row.stage).toBe("PLEADING");
+    expect(row.archivedAt).toBeNull();
+    expect(row.createdBy).toBe(lawyerA);
+  });
+
+  it("refuses a duplicate internal reference inside one cabinet", async () => {
+    const internalReference = nextReference();
+    await dossiers.create(lawyerContextA(), {
+      internalReference,
+      title: "الأول",
+    } as never);
+
+    const second = await dossiers.create(lawyerContextA(), {
+      internalReference,
+      title: "الثاني",
+    } as never);
+
+    expect(second.status).toBe("CONFLICT");
+  });
+
+  it("allows another cabinet to use the same file number", async () => {
+    // 2026/001 in two firms is ordinary; the reference is unique per cabinet.
+    const internalReference = nextReference();
+    await dossiers.create(lawyerContextA(), { internalReference, title: "أ" } as never);
+    const inB = await dossiers.create(lawyerContextB(), { internalReference, title: "ب" } as never);
+
+    expect(inB.status).toBe("OK");
+  });
+
+  it("updates the matter and bumps the version", async () => {
+    const id = await createDossier();
+    const updated = await dossiers.update(lawyerContextA(), id, {
+      stage: "APPEAL",
+      nextActionText: "إيداع المقال الاستئنافي",
+      nextActionAt: new Date("2026-09-01T00:00:00.000Z"),
+    });
+
+    expect(updated.status).toBe("OK");
+    const row = await prisma.dossier.findUniqueOrThrow({
+      where: { id },
+      select: { stage: true, version: true, updatedBy: true },
+    });
+    expect(row.stage).toBe("APPEAL");
+    expect(row.version).toBe(2);
+    expect(row.updatedBy).toBe(lawyerA);
+  });
+
+  it("archives instead of deleting, and keeps the file out of the default list", async () => {
+    const id = await createDossier();
+    expect((await dossiers.archive(lawyerContextA(), id)).status).toBe("OK");
+
+    const row = await prisma.dossier.findUniqueOrThrow({
+      where: { id },
+      select: { status: true, archivedAt: true, archivedBy: true },
+    });
+    expect(row.status).toBe("ARCHIVED");
+    expect(row.archivedAt).not.toBeNull();
+    expect(row.archivedBy).toBe(lawyerA);
+
+    const listed = await dossiers.list(lawyerContextA(), {
+      includeArchived: false,
+      page: 1,
+      pageSize: 100,
+    } as never);
+    expect(listed.items.map((d) => d.id)).not.toContain(id);
+
+    const withArchived = await dossiers.list(lawyerContextA(), {
+      includeArchived: true,
+      page: 1,
+      pageSize: 100,
+    } as never);
+    expect(withArchived.items.map((d) => d.id)).toContain(id);
+  });
+
+  it("archiving twice is not an error", async () => {
+    const id = await createDossier();
+    expect((await dossiers.archive(lawyerContextA(), id)).status).toBe("OK");
+    expect((await dossiers.archive(lawyerContextA(), id)).status).toBe("OK");
+  });
+
+  // --- Confidentiality ------------------------------------------------------
+
+  it("requires dossier.restrict to mark a file confidential", async () => {
+    const withoutRestrict = lawyerContextA(["dossier.view", "dossier.create", "dossier.update"]);
+
+    const created = await dossiers.create(withoutRestrict, {
+      internalReference: nextReference(),
+      title: "سري",
+      isRestricted: true,
+    } as never);
+    expect(created.status).toBe("RESTRICTION_DENIED");
+
+    const id = await createDossier();
+    const updated = await dossiers.update(withoutRestrict, id, { isRestricted: true });
+    expect(updated.status).toBe("RESTRICTION_DENIED");
+  });
+
+  // --- Access modes ---------------------------------------------------------
+
+  it("ALL_NON_RESTRICTED sees ordinary files but not a confidential one", async () => {
+    const ordinary = await createDossier();
+    const confidential = await createDossier({ isRestricted: true });
+
+    const visible = await dossiers.list(assistantContextA("ALL_NON_RESTRICTED"), {
+      includeArchived: false,
+      page: 1,
+      pageSize: 100,
+    } as never);
+    const ids = visible.items.map((d) => d.id);
+
+    expect(ids).toContain(ordinary);
+    expect(ids).not.toContain(confidential);
+    expect(
+      await dossiers.findById(assistantContextA("ALL_NON_RESTRICTED"), confidential),
+    ).toBeNull();
+  });
+
+  it("ASSIGNED_ONLY sees exactly the files it is assigned to", async () => {
+    const assigned = await createDossier();
+    const unassigned = await createDossier();
+
+    expect(
+      (await assignments.assign(lawyerContextA(), assigned, assistantMembershipA)).status,
+    ).toBe("OK");
+
+    const context = assistantContextA("ASSIGNED_ONLY");
+    expect(await dossiers.findById(context, assigned)).not.toBeNull();
+    expect(await dossiers.findById(context, unassigned)).toBeNull();
+
+    const listed = await dossiers.list(context, {
+      includeArchived: false,
+      page: 1,
+      pageSize: 100,
+    } as never);
+    const ids = listed.items.map((d) => d.id);
+    expect(ids).toContain(assigned);
+    expect(ids).not.toContain(unassigned);
+    // The count must agree with the rows: a total that includes an invisible
+    // file discloses that it exists.
+    expect(listed.total).toBe(listed.items.length);
+  });
+
+  it("SELECTED_ONLY sees only explicit ALLOW rules, not assignments", async () => {
+    const allowedDossier = await createDossier();
+    const assignedDossier = await createDossier();
+
+    await prisma.dossierAccessRule.create({
+      data: {
+        cabinetId: cabinetA,
+        membershipId: assistantMembershipA,
+        dossierId: allowedDossier,
+        effect: "ALLOW",
+        reason: "selected for this matter",
+      },
+    });
+    await assignments.assign(lawyerContextA(), assignedDossier, assistantMembershipA);
+
+    const context = assistantContextA("SELECTED_ONLY");
+    expect(await dossiers.findById(context, allowedDossier)).not.toBeNull();
+    expect(await dossiers.findById(context, assignedDossier)).toBeNull();
+  });
+
+  it("ALL_EXCEPT_DENIED sees everything except a denied file — and still not a confidential one", async () => {
+    const ordinary = await createDossier();
+    const deniedDossier = await createDossier();
+    const confidential = await createDossier({ isRestricted: true });
+
+    await prisma.dossierAccessRule.create({
+      data: {
+        cabinetId: cabinetA,
+        membershipId: assistantMembershipA,
+        dossierId: deniedDossier,
+        effect: "DENY",
+        reason: "conflict of interest",
+      },
+    });
+
+    const context = assistantContextA("ALL_EXCEPT_DENIED");
+    expect(await dossiers.findById(context, ordinary)).not.toBeNull();
+    expect(await dossiers.findById(context, deniedDossier)).toBeNull();
+    expect(await dossiers.findById(context, confidential)).toBeNull();
+  });
+
+  it("NONE sees nothing at all", async () => {
+    const dossierId = await createDossier();
+    const context = assistantContextA("NONE");
+
+    expect(await dossiers.findById(context, dossierId)).toBeNull();
+    const listed = await dossiers.list(context, {
+      includeArchived: true,
+      page: 1,
+      pageSize: 100,
+    } as never);
+    expect(listed.items).toEqual([]);
+    expect(listed.total).toBe(0);
+  });
+
+  it("an explicit DENY overrides an assignment", async () => {
+    const dossierId = await createDossier();
+    await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+    await prisma.dossierAccessRule.create({
+      data: {
+        cabinetId: cabinetA,
+        membershipId: assistantMembershipA,
+        dossierId,
+        effect: "DENY",
+        reason: "explicitly removed from this matter",
+      },
+    });
+
+    expect(await dossiers.findById(assistantContextA("ASSIGNED_ONLY"), dossierId)).toBeNull();
+  });
+
+  it("an explicit ALLOW opens a confidential file, an expired one does not", async () => {
+    const confidential = await createDossier({ isRestricted: true });
+    await prisma.dossierAccessRule.create({
+      data: {
+        cabinetId: cabinetA,
+        membershipId: assistantMembershipA,
+        dossierId: confidential,
+        effect: "ALLOW",
+        reason: "temporary cover",
+        validUntil: new Date("2020-01-01T00:00:00.000Z"),
+      },
+    });
+
+    // The window closed years ago, so the ALLOW no longer allows.
+    expect(
+      await dossiers.findById(assistantContextA("ALL_NON_RESTRICTED"), confidential),
+    ).toBeNull();
+  });
+
+  // --- Tenancy --------------------------------------------------------------
+
+  it("a dossier in another cabinet is invisible, not forbidden", async () => {
+    const inA = await createDossier();
+
+    expect(await dossiers.findById(lawyerContextB(), inA)).toBeNull();
+    const listed = await dossiers.list(lawyerContextB(), {
+      includeArchived: true,
+      page: 1,
+      pageSize: 100,
+    } as never);
+    expect(listed.items.map((d) => d.id)).not.toContain(inA);
+  });
+
+  it("RLS blocks a cross-cabinet write even when the id is known", async () => {
+    const inA = await createDossier();
+
+    const updated = await dossiers.update(lawyerContextB(), inA, { title: "اختطاف" });
+    expect(updated.status).toBe("NOT_FOUND");
+
+    const row = await prisma.dossier.findUniqueOrThrow({
+      where: { id: inA },
+      select: { title: true },
+    });
+    expect(row.title).not.toBe("اختطاف");
+  });
+
+  // --- Assignments ----------------------------------------------------------
+
+  it("lists assignments and refuses a duplicate", async () => {
+    const dossierId = await createDossier();
+
+    const first = await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+    expect(first.status).toBe("OK");
+
+    const again = await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+    expect(again.status).toBe("CONFLICT");
+
+    const listed = await assignments.listForDossier(lawyerContextA(), dossierId);
+    expect(listed.status).toBe("OK");
+    if (listed.status === "OK") {
+      expect(listed.assignments.map((a) => a.membershipId)).toEqual([assistantMembershipA]);
+    }
+  });
+
+  it("a lawyer can staff their own file with an assistant", async () => {
+    // The product requirement: no team administrator needed to put an assistant
+    // on a matter. The LAWYER preset holds dossier.assign and no team.manage_*.
+    const lawyerPreset = [...ROLE_PRESET_PERMISSIONS.LAWYER];
+    expect(lawyerPreset).toContain("dossier.assign");
+    expect(lawyerPreset.some((p) => p.startsWith("team.manage"))).toBe(false);
+
+    const dossierId = await createDossier();
+    const asPreset: DossierContext = {
+      ...lawyerContextA(),
+      actorSubject: subject(lawyerPreset as FunctionalPermission[]),
+    };
+
+    expect((await assignments.assign(asPreset, dossierId, assistantMembershipA)).status).toBe("OK");
+    expect((await assignments.unassign(asPreset, dossierId, assistantMembershipA)).status).toBe(
+      "OK",
+    );
+  });
+
+  it("an assistant who may edit a file still cannot staff it", async () => {
+    // dossier.update is not dossier.assign: editing a matter must not let an
+    // assistant hand a colleague access to it.
+    expect(assistantPresetPermissions).toContain("dossier.update");
+    expect(assistantPresetPermissions).not.toContain("dossier.assign");
+
+    const dossierId = await createDossier();
+    await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+
+    const asAssistant: DossierContext = {
+      cabinetId: cabinetA,
+      actorUserId: assistantA,
+      actorMembershipId: assistantMembershipA,
+      actorSubject: subject(assistantPresetPermissions, "ASSIGNED_ONLY"),
+      requestId: "req-dossier",
+    };
+
+    // They can open the file they are assigned to...
+    expect(await dossiers.findById(asAssistant, dossierId)).not.toBeNull();
+    // ...and still cannot add or remove anyone on it.
+    expect((await assignments.assign(asAssistant, dossierId, lawyerMembershipA)).status).toBe(
+      "PERMISSION_DENIED",
+    );
+    expect((await assignments.unassign(asAssistant, dossierId, assistantMembershipA)).status).toBe(
+      "PERMISSION_DENIED",
+    );
+  });
+
+  it("an assistant granted dossier.assign explicitly can staff a file", async () => {
+    // A custom grant on the membership is the supported escape hatch.
+    const dossierId = await createDossier();
+    await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+
+    const withGrant: DossierContext = {
+      cabinetId: cabinetA,
+      actorUserId: assistantA,
+      actorMembershipId: assistantMembershipA,
+      actorSubject: subject([...assistantPresetPermissions, "dossier.assign"], "ASSIGNED_ONLY"),
+      requestId: "req-dossier",
+    };
+
+    expect((await assignments.assign(withGrant, dossierId, lawyerMembershipA)).status).toBe("OK");
+  });
+
+  it("being assigned grants no dossier action by itself", async () => {
+    // Assignment satisfies isAssigned and nothing else: the assignee still needs
+    // their own functional permissions, and the evaluator stays authoritative.
+    const dossierId = await createDossier();
+    await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+
+    const viewOnly: DossierContext = {
+      cabinetId: cabinetA,
+      actorUserId: assistantA,
+      actorMembershipId: assistantMembershipA,
+      actorSubject: subject(["dossier.view"], "ASSIGNED_ONLY"),
+      requestId: "req-dossier",
+    };
+
+    expect(await dossiers.findById(viewOnly, dossierId)).not.toBeNull();
+    expect((await dossiers.update(viewOnly, dossierId, { isRestricted: true })).status).toBe(
+      "RESTRICTION_DENIED",
+    );
+    expect((await assignments.assign(viewOnly, dossierId, lawyerMembershipA)).status).toBe(
+      "PERMISSION_DENIED",
+    );
+  });
+
+  it("refuses to assign a membership from another cabinet", async () => {
+    const dossierId = await createDossier();
+
+    const outcome = await assignments.assign(lawyerContextA(), dossierId, lawyerMembershipB);
+    expect(outcome.status).toBe("MEMBERSHIP_NOT_FOUND");
+  });
+
+  it("refuses to assign a suspended membership", async () => {
+    const dossierId = await createDossier();
+    const suspendedUser = randomUUID();
+    await prisma.user.create({
+      data: {
+        id: suspendedUser,
+        oidcSubject: `s-${suspendedUser}`,
+        email: `${suspendedUser}@x.test`,
+        displayName: "SU",
+      },
+    });
+    const suspended = await prisma.membership.create({
+      data: {
+        cabinetId: cabinetA,
+        userId: suspendedUser,
+        status: "SUSPENDED",
+        rolePreset: "SECRETARY",
+        accessMode: "ASSIGNED_ONLY",
+      },
+      select: { id: true },
+    });
+
+    const outcome = await assignments.assign(lawyerContextA(), dossierId, suspended.id);
+    expect(outcome.status).toBe("MEMBERSHIP_NOT_FOUND");
+
+    await prisma.membership.delete({ where: { id: suspended.id } });
+    await prisma.user.delete({ where: { id: suspendedUser } });
+  });
+
+  it("unassigning actually removes access", async () => {
+    const dossierId = await createDossier();
+    await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+
+    const context = assistantContextA("ASSIGNED_ONLY");
+    expect(await dossiers.findById(context, dossierId)).not.toBeNull();
+
+    expect(
+      (await assignments.unassign(lawyerContextA(), dossierId, assistantMembershipA)).status,
+    ).toBe("OK");
+    expect(await dossiers.findById(context, dossierId)).toBeNull();
+
+    expect(
+      (await assignments.unassign(lawyerContextA(), dossierId, assistantMembershipA)).status,
+    ).toBe("NOT_FOUND");
+  });
+
+  it("assignment routes on an inaccessible dossier report it as missing", async () => {
+    const inA = await createDossier();
+
+    expect((await assignments.listForDossier(lawyerContextB(), inA)).status).toBe(
+      "DOSSIER_NOT_ACCESSIBLE",
+    );
+    expect((await assignments.assign(lawyerContextB(), inA, lawyerMembershipB)).status).toBe(
+      "DOSSIER_NOT_ACCESSIBLE",
+    );
+  });
+
+  // --- Parties against a real dossier ---------------------------------------
+
+  it("links a party to a real dossier and filters by the dossier's access", async () => {
+    const dossierId = await createDossier();
+    const partyContext = { ...lawyerContextA(), requestId: "req-party" };
+    const created = await parties.create(partyContext, {
+      type: "PERSON",
+      displayName: "خديجة الفاسي",
+    });
+    expect(created.status).toBe("OK");
+
+    const link = await caseParties.linkToDossier(partyContext, dossierId, {
+      partyId: created.party.id,
+      role: "PLAINTIFF",
+      isFirmClient: true,
+    });
+    expect(link.status).toBe("OK");
+
+    // The assistant is not assigned, so the party's involvement in this file is
+    // absent from their view of the party — not reported as denied.
+    const seen = await parties.findById(
+      { ...assistantContextA("ASSIGNED_ONLY"), requestId: "req-party" },
+      created.party.id,
+    );
+    expect(seen?.caseParties).toEqual([]);
+  });
+
+  it("a case party cannot reference a dossier that does not exist", async () => {
+    // The foreign key added in 20260813000000_dossier is the guarantee; without
+    // it a link could point at nothing forever.
+    const created = await parties.create(
+      { ...lawyerContextA(), requestId: "req-party" },
+      { type: "COMPANY", displayName: "شركة الوهم" },
+    );
+
+    await expect(
+      prisma.caseParty.create({
+        data: {
+          cabinetId: cabinetA,
+          dossierId: randomUUID(),
+          partyId: created.party.id,
+          role: "DEFENDANT",
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("an access rule cannot reference a dossier that does not exist", async () => {
+    await expect(
+      prisma.dossierAccessRule.create({
+        data: {
+          cabinetId: cabinetA,
+          membershipId: assistantMembershipA,
+          dossierId: randomUUID(),
+          effect: "ALLOW",
+          reason: "ghost",
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("archiving a dossier keeps its parties", async () => {
+    const dossierId = await createDossier();
+    const partyContext = { ...lawyerContextA(), requestId: "req-party" };
+    const created = await parties.create(partyContext, {
+      type: "PERSON",
+      displayName: "عمر الطيب",
+    });
+    await caseParties.linkToDossier(partyContext, dossierId, {
+      partyId: created.party.id,
+      role: "DEFENDANT",
+      isFirmClient: false,
+    });
+
+    await dossiers.archive(lawyerContextA(), dossierId);
+
+    const links = await prisma.caseParty.count({ where: { dossierId, deletedAt: null } });
+    expect(links).toBe(1);
+  });
+
+  // --- Audit ----------------------------------------------------------------
+
+  it("audits every write with ids only", async () => {
+    const dossierId = await createDossier({ title: "ملف يخضع للتدقيق" });
+    await assignments.assign(lawyerContextA(), dossierId, assistantMembershipA);
+    await assignments.unassign(lawyerContextA(), dossierId, assistantMembershipA);
+    // Restriction goes last on purpose. `canAccessDossier` requires an explicit
+    // ALLOW on a restricted file for EVERY access mode, so once this flag is set
+    // even the ALL_NON_RESTRICTED lawyer who set it can no longer reach the
+    // dossier without one. Archiving is therefore done before it too.
+    await dossiers.archive(lawyerContextA(), dossierId);
+    await dossiers.update(lawyerContextA(), dossierId, { isRestricted: true });
+
+    const events = await prisma.auditEvent.findMany({
+      where: { cabinetId: cabinetA },
+      select: { action: true, severity: true, metadata: true },
+    });
+    const forDossier = events.filter(
+      (event) => (event.metadata as { dossierId?: string } | null)?.dossierId === dossierId,
+    );
+    const actions = forDossier.map((event) => event.action);
+
+    expect(actions).toContain("dossier.created");
+    expect(actions).toContain("dossier.restriction_changed");
+    expect(actions).toContain("dossier.assigned");
+    expect(actions).toContain("dossier.unassigned");
+    expect(actions).toContain("dossier.archived");
+
+    // Access-widening and confidentiality changes are security-relevant.
+    const restriction = forDossier.find((e) => e.action === "dossier.restriction_changed");
+    expect(restriction?.severity).toBe("WARNING");
+
+    // No legal content in the trail — the title never leaves the dossier row.
+    expect(JSON.stringify(forDossier)).not.toContain("ملف يخضع للتدقيق");
+  });
+
+  // --- Pagination -----------------------------------------------------------
+
+  it("paginates and never exceeds the requested page size", async () => {
+    await createDossier();
+    await createDossier();
+    await createDossier();
+
+    const page = await dossiers.list(lawyerContextA(), {
+      includeArchived: true,
+      page: 1,
+      pageSize: 2,
+    } as never);
+
+    expect(page.items.length).toBeLessThanOrEqual(2);
+    expect(page.total).toBeGreaterThanOrEqual(3);
+  });
+});

@@ -1,11 +1,16 @@
 import { z } from "zod";
 
 export * from "./permissions.js";
+export * from "./session.js";
 export * from "./team-policy.js";
 export * from "./invitations.js";
 export * from "./dossier-access.js";
+export * from "./parties.js";
+export * from "./clients.js";
+// dossierStatusSchema/DossierStatus now live with the rest of the dossier
+// vocabulary in ./dossiers.js and are re-exported here unchanged.
+export * from "./dossiers.js";
 
-export const dossierStatusSchema = z.enum(["DRAFT", "ACTIVE", "STAYED", "CLOSED", "ARCHIVED"]);
 export const hearingStatusSchema = z.enum(["SCHEDULED", "COMPLETED", "POSTPONED", "CANCELLED"]);
 export const deadlineStatusSchema = z.enum([
   "DRAFT",
@@ -34,7 +39,6 @@ export const problemDetailsSchema = z.object({
     .optional(),
 });
 
-export type DossierStatus = z.infer<typeof dossierStatusSchema>;
 export type HearingStatus = z.infer<typeof hearingStatusSchema>;
 export type DeadlineStatus = z.infer<typeof deadlineStatusSchema>;
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;

@@ -4,33 +4,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/parametres")({
   head: () => ({
     meta: [
-      { title: "Paramètres — Cabinet Al Fajr" },
+      { title: "الإعدادات — مكتب الفجر" },
       {
         name: "description",
-        content: "Préférences du cabinet : identité, langue, fuseau horaire et notifications.",
+        content: "إعدادات المكتب: الهوية، المنطقة الزمنية والإشعارات.",
       },
-      { property: "og:title", content: "Paramètres — Cabinet Al Fajr" },
-      { property: "og:description", content: "Ajustez vos préférences." },
+      { property: "og:title", content: "الإعدادات — مكتب الفجر" },
+      { property: "og:description", content: "إعدادات المكتب وحسابك." },
     ],
   }),
   component: SettingsPage,
 });
 
 function SettingsPage() {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,10 +43,10 @@ function SettingsPage() {
         <form onSubmit={save} className="mt-8 space-y-8">
           <Section title={t("settings.identity")}>
             <Field label={t("settings.identity.name")}>
-              <Input defaultValue="Cabinet Al Fajr" />
+              <Input defaultValue="مكتب الفجر" />
             </Field>
             <Field label={t("settings.identity.address")}>
-              <Input defaultValue="12, rue Ibn Sina — Casablanca, Maroc" />
+              <Input defaultValue="12، زنقة ابن سينا — الدار البيضاء، المغرب" />
             </Field>
             <Field label={t("settings.identity.ice")}>
               <Input defaultValue="001234567000089" />
@@ -61,17 +54,6 @@ function SettingsPage() {
           </Section>
 
           <Section title={t("settings.locale")}>
-            <Field label={t("settings.locale.lang")}>
-              <Select value={lang} onValueChange={(v) => setLang(v as "fr" | "ar")}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="fr">Français</SelectItem>
-                  <SelectItem value="ar">العربية</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
             <Field label={t("settings.locale.tz")}>
               <Input defaultValue="Africa/Casablanca" readOnly />
             </Field>

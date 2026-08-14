@@ -2,11 +2,11 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home,
   Users,
+  Contact,
   Folder,
   Calendar,
   CheckSquare,
   FileText,
-  Wallet,
   UserCog,
   Settings,
   Search,
@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useI18n } from "@/lib/i18n";
+import { useSession } from "@/hooks/use-session";
 import { NewMenu } from "./new-menu";
 import { GlobalSearch, useCommandK } from "./global-search";
 import { Menu } from "lucide-react";
@@ -40,20 +41,36 @@ type NavItem = {
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   labelKey: string;
-  soon?: boolean;
 };
 
-const NAV: NavItem[] = [
-  { to: "/", icon: Home, labelKey: "nav.today" },
+/**
+ * Sidebar sections. Only modules with a working route appear here — future ones
+ * (التبليغ، التنفيذ، النماذج القانونية، المصاريف والأتعاب، التقارير، الأرشيف)
+ * are added when their routes exist, never as disabled placeholders.
+ */
+const NAV_WORK: NavItem[] = [
+  { to: "/", icon: Home, labelKey: "nav.dashboard" },
   { to: "/clients", icon: Users, labelKey: "nav.clients" },
+  { to: "/parties", icon: Contact, labelKey: "nav.parties" },
   { to: "/dossiers", icon: Folder, labelKey: "nav.dossiers" },
   { to: "/calendrier", icon: Calendar, labelKey: "nav.calendar" },
   { to: "/taches", icon: CheckSquare, labelKey: "nav.tasks" },
   { to: "/documents", icon: FileText, labelKey: "nav.documents" },
-  { to: "/finances", icon: Wallet, labelKey: "nav.finances", soon: true },
-  { to: "/equipe", icon: UserCog, labelKey: "nav.team" },
-  { to: "/parametres", icon: Settings, labelKey: "nav.settings" },
 ];
+
+const NAV_OFFICE: NavItem[] = [{ to: "/equipe", icon: UserCog, labelKey: "nav.assistants" }];
+
+const NAV_SYSTEM: NavItem[] = [{ to: "/parametres", icon: Settings, labelKey: "nav.settings" }];
+
+/** First letter of each of the first two words, e.g. "أحمد المرابط" -> "أم". */
+function initialsFor(displayName: string): string {
+  return displayName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("");
+}
 
 function BrandMark({ collapsed }: { collapsed: boolean }) {
   const { t } = useI18n();
@@ -74,7 +91,15 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function NavList({
+  items,
+  collapsed,
+  onNavigate,
+}: {
+  items: NavItem[];
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
   const { t } = useI18n();
   const router = useRouterState({ select: (s) => s.location.pathname });
 
@@ -82,25 +107,9 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
     to === "/" ? router === "/" : router === to || router.startsWith(to + "/");
 
   return (
-    <nav className="flex-1 space-y-0.5 px-2" aria-label={t("nav.primary")}>
-      {NAV.map(({ to, icon: Icon, labelKey, soon }) => {
+    <>
+      {items.map(({ to, icon: Icon, labelKey }) => {
         const active = isActive(to);
-        const inner = (
-          <>
-            <Icon className="h-[18px] w-[18px] shrink-0" />
-            {!collapsed && (
-              <>
-                <span className="truncate">{t(labelKey)}</span>
-                {soon && (
-                  <span className="ms-auto rounded-full bg-navy-foreground/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-navy-muted">
-                    {t("nav.soon")}
-                  </span>
-                )}
-              </>
-            )}
-          </>
-        );
-
         const cls = [
           "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
           active
@@ -109,18 +118,6 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
           collapsed ? "justify-center" : "",
         ].join(" ");
 
-        if (soon) {
-          return (
-            <div
-              key={to}
-              className={cls + " cursor-not-allowed opacity-70"}
-              aria-disabled="true"
-              title={t(labelKey)}
-            >
-              {inner}
-            </div>
-          );
-        }
         return (
           <Link
             key={to}
@@ -129,39 +126,64 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
             onClick={onNavigate}
             title={collapsed ? t(labelKey) : undefined}
           >
-            {inner}
+            <Icon className="h-[18px] w-[18px] shrink-0" />
+            {!collapsed && <span className="truncate">{t(labelKey)}</span>}
           </Link>
         );
       })}
+    </>
+  );
+}
+
+function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { t } = useI18n();
+
+  return (
+    <nav className="flex-1 px-2" aria-label={t("nav.primary")}>
+      <div className="space-y-0.5">
+        <NavList items={NAV_WORK} collapsed={collapsed} onNavigate={onNavigate} />
+      </div>
+      <div className="my-2 border-t border-navy-foreground/10" />
+      <div className="space-y-0.5">
+        <NavList items={NAV_OFFICE} collapsed={collapsed} onNavigate={onNavigate} />
+      </div>
     </nav>
   );
 }
 
-function SidebarFooter({ collapsed }: { collapsed: boolean }) {
+function SidebarFooter({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { t } = useI18n();
-  if (collapsed) return null;
   return (
-    <div className="border-t border-navy-foreground/10 px-4 py-4 text-xs text-navy-muted">
-      <div className="flex items-start gap-2">
-        <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <div>
-          <div className="text-navy-foreground/90">{t("common.date")}</div>
-          <div>{t("common.time")}</div>
+    <div className="border-t border-navy-foreground/10 pt-2">
+      <div className="space-y-0.5 px-2">
+        <NavList items={NAV_SYSTEM} collapsed={collapsed} onNavigate={onNavigate} />
+      </div>
+      {!collapsed && (
+        <div className="px-4 pb-4 pt-3 text-xs text-navy-muted">
+          <div className="flex items-start gap-2">
+            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <div>
+              <div className="text-navy-foreground/90">{t("common.date")}</div>
+              <div>{t("common.time")}</div>
+            </div>
+          </div>
+          <div className="mt-3 flex items-start gap-2">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <div>{t("common.location")}</div>
+          </div>
         </div>
-      </div>
-      <div className="mt-3 flex items-start gap-2">
-        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <div>{t("common.location")}</div>
-      </div>
+      )}
     </div>
   );
 }
 
 function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const [newOpen, setNewOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   useCommandK(setSearchOpen);
+  const { identity, logout, isLoggingOut } = useSession();
+  const memberName = identity?.user.displayName ?? "";
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur md:px-6">
@@ -193,37 +215,6 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
 
-      <div
-        className="hidden items-center gap-1 rounded-md border border-border bg-surface p-0.5 text-sm md:flex"
-        role="group"
-        aria-label={t("top.language")}
-      >
-        <button
-          onClick={() => setLang("fr")}
-          className={
-            "rounded px-2.5 py-1 text-xs font-medium transition-colors " +
-            (lang === "fr"
-              ? "bg-background text-foreground shadow-sm ring-1 ring-border"
-              : "text-muted-foreground hover:text-foreground")
-          }
-          aria-pressed={lang === "fr"}
-        >
-          FR
-        </button>
-        <button
-          onClick={() => setLang("ar")}
-          className={
-            "rounded px-2.5 py-1 text-xs font-medium transition-colors " +
-            (lang === "ar"
-              ? "bg-background text-foreground shadow-sm ring-1 ring-border"
-              : "text-muted-foreground hover:text-foreground")
-          }
-          aria-pressed={lang === "ar"}
-        >
-          العربية
-        </button>
-      </div>
-
       <Button
         variant="ghost"
         size="icon"
@@ -248,20 +239,22 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           >
             <Avatar className="h-8 w-8">
               <AvatarFallback className="bg-gold/20 text-xs font-semibold text-gold-foreground">
-                MA
+                {initialsFor(memberName)}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden text-sm font-medium md:inline">Maître Amine</span>
+            <span className="hidden text-sm font-medium md:inline">{memberName}</span>
             <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:inline rtl-flip" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel>Maître Amine</DropdownMenuLabel>
+          <DropdownMenuLabel>{memberName}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link to="/parametres">{t("nav.settings")}</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem disabled>{t("top.logout")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => logout()} disabled={isLoggingOut}>
+            {t("top.logout")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -282,7 +275,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
         collapsed={!mobile && collapsed}
         onNavigate={mobile ? () => setMobileOpen(false) : undefined}
       />
-      <SidebarFooter collapsed={!mobile && collapsed} />
+      <SidebarFooter
+        collapsed={!mobile && collapsed}
+        onNavigate={mobile ? () => setMobileOpen(false) : undefined}
+      />
       {!mobile && (
         <button
           onClick={() => setCollapsed((v) => !v)}

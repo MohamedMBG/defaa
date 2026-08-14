@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { ar, fr, interpolate } from "./i18n";
+import { ar, interpolate } from "./i18n";
 
 describe("interpolate", () => {
   it("returns the template unchanged when no params are given", () => {
-    expect(interpolate("Aucun résultat")).toBe("Aucun résultat");
+    expect(interpolate("لا توجد نتائج")).toBe("لا توجد نتائج");
   });
 
   it("replaces {token} placeholders with provided values", () => {
-    expect(interpolate("{shown} sur {total}", { shown: 3, total: 12 })).toBe("3 sur 12");
+    expect(interpolate("{shown} من {total}", { shown: 3, total: 12 })).toBe("3 من 12");
   });
 
   it("leaves unknown placeholders untouched", () => {
-    expect(interpolate("Dossier {ref}", { other: "x" })).toBe("Dossier {ref}");
+    expect(interpolate("الملف {ref}", { other: "x" })).toBe("الملف {ref}");
   });
 
   it("coerces numeric values to strings", () => {
@@ -19,29 +19,30 @@ describe("interpolate", () => {
   });
 });
 
-describe("catalogue parity (fr ⇄ ar)", () => {
-  const frKeys = Object.keys(fr).sort();
-  const arKeys = Object.keys(ar).sort();
+describe("Arabic catalogue", () => {
+  const keys = Object.keys(ar);
 
-  it("Arabic covers exactly the same keys as French", () => {
-    expect(arKeys).toEqual(frKeys);
+  it("has no empty value", () => {
+    expect(keys.filter((k) => ar[k].trim() === "")).toEqual([]);
   });
 
-  it("no French value is empty", () => {
-    const empty = frKeys.filter((k) => fr[k].trim() === "");
-    expect(empty).toEqual([]);
-  });
-
-  it("no Arabic value is empty", () => {
-    const empty = arKeys.filter((k) => ar[k].trim() === "");
-    expect(empty).toEqual([]);
-  });
-
-  it("every {token} in a French message also appears in its Arabic counterpart", () => {
-    const tokensOf = (s: string) => (s.match(/\{(\w+)\}/g) ?? []).sort();
-    const mismatched = frKeys.filter(
-      (k) => tokensOf(fr[k]).join(",") !== tokensOf(ar[k] ?? "").join(","),
+  it("contains no Latin-script user-facing text outside identifiers and file extensions", () => {
+    // ICE, PDF, DOCX and JPG are technical identifiers and file formats, which
+    // AGENTS.md §4 renders verbatim. {token} placeholders are not user-facing text.
+    const allowed = new Set([
+      "settings.identity.ice",
+      "party.field.iceNumber",
+      "party.duplicate.ICE",
+      "documents.dialog.drophint",
+      "documents.dialog.namePlaceholder",
+    ]);
+    const latin = keys.filter(
+      (k) => !allowed.has(k) && /[A-Za-z]/.test(ar[k].replace(/\{\w+\}/g, "")),
     );
-    expect(mismatched).toEqual([]);
+    expect(latin).toEqual([]);
+  });
+
+  it("uses موكل rather than عميل for the firm's clients", () => {
+    expect(keys.filter((k) => ar[k].includes("عميل") || ar[k].includes("العملاء"))).toEqual([]);
   });
 });

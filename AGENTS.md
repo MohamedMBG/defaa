@@ -8,6 +8,10 @@ If a task conflicts with this file, stop and explain the conflict before changin
 
 Build the easiest, safest, and most fluid management system for Moroccan law firms.
 
+The product identity is:
+
+> **منصة متكاملة لإدارة مكتب المحاماة** — or simply **نظام إدارة مكتب المحاماة**.
+
 The product is not merely a client list or document archive. It is a digital legal-office operating system that:
 
 - tells each user what requires attention;
@@ -15,13 +19,55 @@ The product is not merely a client list or document archive. It is a digital leg
 - gives every dossier a complete chronological memory;
 - makes the next required legal action explicit;
 - reduces repetitive administrative work;
-- remains easy enough for lawyers, secretaries, assistants, and trainees to use with minimal training;
-- supports Moroccan legal practice in French and Arabic;
+- remains easy enough for lawyers and their authorised assistants to use with minimal training;
+- serves Moroccan legal practice in Arabic;
 - protects highly confidential legal and personal information.
 
 The core product promise is:
 
 > Open the system and immediately know what needs attention. Open a dossier and understand it in one minute. Record an event once and let the system organise the follow-up.
+
+### 1.1 Scope — internal law-firm software only
+
+This is an **internal law firm management system**. Its only users are:
+
+- المحامون — lawyers and law-firm administrators;
+- المساعدون المصرح لهم داخل مكتب المحاماة — assistants authorised inside the firm.
+
+It is **not** a public legal platform. It is not built for clients, courts, bailiffs, opposing counsel, or the general public. Nobody outside the cabinet ever signs in.
+
+Never design, plan, or implement:
+
+- بوابة العميل — a client portal or any client-facing login;
+- تتبع قضية عامة — public case tracking;
+- التسجيل كموكل — public or self-service registration;
+- البحث عن محام / تقييم المحامين — lawyer directory, search, or ratings;
+- طلب استشارة / سوق الخدمات القانونية — consultation requests or a legal-services marketplace.
+
+Every screen, workflow, label, dashboard metric, and feature must be designed around the daily operations of a Moroccan law firm. Do not expand into unrelated legal-industry features.
+
+### 1.2 Guiding question
+
+Evaluate every proposed feature from this perspective:
+
+> "A Moroccan lawyer opens the system in the morning. What does the law firm need to manage today?"
+
+If a feature does not serve the firm's own operations, it is out of scope.
+
+### 1.3 Domain priority order
+
+When sequencing work or resolving a trade-off, these come first, in this order:
+
+1. الموكل — client
+2. الملف — dossier
+3. الجلسة — hearing
+4. الوثيقة — document
+5. التبليغ — notification file
+6. التنفيذ — enforcement file
+7. المهمة — task
+8. الموعد — appointment
+9. المصاريف والأتعاب — expenses and fees
+10. المساعد والصلاحيات — assistants and permissions
 
 ## 2. Non-Negotiable Domain Model
 
@@ -29,26 +75,65 @@ The system must preserve this hierarchy:
 
 ```text
 Cabinet
-├── Users and teams
+├── Lawyers and authorised assistants
 ├── Clients
 │   └── Dossiers / affaires
 │       ├── Parties and representatives
 │       ├── Court and procedural information
 │       ├── Hearings and legal actions
 │       ├── Documents and versions
+│       ├── Notification files (ملف التبليغ)
+│       ├── Enforcement files (ملف التنفيذ)
 │       ├── Deadlines, tasks, and reminders
-│       ├── Communications and notes
+│       ├── Appointments and notes
 │       ├── Fees, payments, and expenses
 │       └── Immutable activity timeline
 ├── Calendar
-├── Templates
+├── Legal templates
 ├── Reports
+├── Archive
 └── Administration and audit
 ```
 
 A client may have many dossiers. Case-specific documents, hearings, deadlines, parties, procedural actions, and finances belong to a dossier, not directly to the client. Shared client identity documents may live on the client profile and be linked to relevant dossiers.
 
 Never collapse the client and dossier concepts into one entity.
+
+### Users — lawyer and assistants
+
+The primary account belongs to the lawyer or the law-firm administrator. That account can create one or more assistant accounts inside the same cabinet.
+
+Assistants do not share a single fixed role. Each assistant carries an explicit permission set, drawn from a functional vocabulary that must cover at least:
+
+| Arabic | Capability |
+| --- | --- |
+| مشاهدة الموكلين | view clients |
+| إضافة موكل | create a client |
+| تعديل بيانات الموكل | update client details |
+| الاطلاع على الملفات | view dossiers |
+| إضافة ملف | create a dossier |
+| تعديل ملف | update a dossier |
+| رفع الوثائق | upload documents |
+| إنشاء الوثائق | generate documents from templates |
+| تحميل الوثائق | download documents |
+| إدارة الجلسات | manage hearings |
+| إدارة المواعيد | manage appointments |
+| إدارة المهام | manage tasks |
+| الاطلاع على ملف التبليغ | view a notification file |
+| تعديل ملف التبليغ | edit a notification file |
+| الاطلاع على ملف التنفيذ | view an enforcement file |
+| تعديل ملف التنفيذ | edit an enforcement file |
+| إدارة المصاريف | manage expenses |
+| الاطلاع على الأتعاب | view fees |
+
+Permissions are additionally scoped **per dossier**. An assistant may be allowed into الملف A and الملف B while being explicitly denied الملف C and الملف D.
+
+These rules are authorisation, not presentation:
+
+- Enforce every functional and per-dossier rule **server-side, on every request**. Hiding a control in the UI is never authorisation.
+- An explicit deny always wins over a role preset, an assignment, an explicit allow, or a broad access mode.
+- A denied dossier must not leak its existence through error codes, counts, search results, or dashboard metrics.
+- Every permission or access-rule change is audited.
 
 ### Client
 
@@ -110,6 +195,53 @@ Documents must be classified by source:
 
 Support metadata, access level, tags, related events, submission receipts, and version history. Draft, reviewed, approved, and submitted versions must remain distinguishable. A newer upload must never silently overwrite an approved or submitted document.
 
+### ملف التبليغ — notification file
+
+A dedicated, first-class record, always linked to a dossier. It is an **internal law-firm workflow** for preparing and following up a notification — not a channel to or from the notified party, and not a public service.
+
+It must carry:
+
+- نموذج جاهز قابل للتعديل — a prepared, editable template;
+- معلومات الملف المرتبط — the linked dossier;
+- الموكل — the client;
+- الطرف المراد تبليغه — the party to be notified;
+- العنوان — the address;
+- نوع التبليغ — notification type;
+- موضوع التبليغ — subject;
+- المحكمة — the court;
+- تتبع الإجراءات — procedural follow-up steps;
+- الحالة — status;
+- الملاحظات — notes;
+- المرفقات — attachments;
+- المسؤول عن المتابعة — the member responsible for follow-up.
+
+Supported actions: تعديل، حفظ، معاينة، تحميل PDF، تحميل Word، طباعة.
+
+### ملف التنفيذ — enforcement file
+
+A dedicated, first-class record, linked to the originating dossier and managed internally by the firm.
+
+It must carry:
+
+- نموذج جاهز قابل للتعديل — a prepared, editable template;
+- رقم ملف التنفيذ — enforcement file number;
+- الملف الأصلي — the originating dossier;
+- الموكل — the client;
+- المنفذ ضده — the party subject to enforcement;
+- المحكمة — the court;
+- الحكم أو القرار — the judgment or decision;
+- تاريخ الحكم — judgment date;
+- موضوع التنفيذ — enforcement subject;
+- المبلغ — the amount, where applicable;
+- إجراءات التنفيذ — enforcement steps;
+- المرفقات — attachments;
+- الحالة — status;
+- المسؤول عن المتابعة — the member responsible for follow-up.
+
+Supported actions: تعديل، حفظ، معاينة، تحميل PDF، تحميل Word، طباعة.
+
+Both files follow the ordinary dossier rules: tenant-owned, permission-gated (view and edit are separate permissions), audited, and represented on the dossier timeline. Generated PDF/Word output is a sensitive export and is subject to §6.
+
 ### Deadlines and reminders
 
 Deadlines are safety-critical domain records, not disposable notifications.
@@ -139,23 +271,27 @@ Build features in this order unless an approved specification says otherwise.
 - court and procedural information;
 - document classification and versioning;
 - hearings;
-- deadlines, reminders, and calendar;
+- deadlines, reminders, appointments, and calendar;
 - tasks and responsibility;
+- notification files (ملف التبليغ);
+- enforcement files (ملف التنفيذ);
 - next legal action;
 - chronological timeline;
-- global French/Arabic search;
+- global Arabic search;
 - activity and security audit.
 
 ### Cabinet operations
 
 - fees, instalments, payments, and expenses;
-- reusable templates and document generation;
+- reusable legal templates (النماذج القانونية) and document generation;
 - missing-document checklists;
-- team workload;
-- notifications;
+- assistant workload;
+- in-app notifications and reminders for firm members;
 - reporting;
-- communications history;
-- secure client portal.
+- internal communications history;
+- archive (الأرشيف).
+
+There is no client portal and no external-user surface of any kind. See §1.1.
 
 ### Differentiating capabilities
 
@@ -163,7 +299,7 @@ Build features in this order unless an approved specification says otherwise.
 - one-minute dossier summary grounded in stored records;
 - dossier health/risk indicator;
 - conflict-of-interest detection;
-- Arabic/French name and document search;
+- Arabic name and document search, tolerant of spelling and transliteration variants;
 - document text extraction;
 - internal precedent and similar-case discovery;
 - suggested next actions with source references and human confirmation.
@@ -188,35 +324,48 @@ Every screen should answer:
 
 ### Navigation
 
-Keep top-level navigation focused:
+The sidebar is Arabic and centred on law-firm operations. This is the canonical order:
 
-- Today;
-- Clients;
-- Dossiers;
-- Calendar;
-- Tasks;
-- Documents;
-- Finances;
-- Team;
-- Settings.
+| Arabic | Route concept |
+| --- | --- |
+| لوحة التحكم | dashboard |
+| الموكلون | clients |
+| الملفات | dossiers |
+| الجلسات | hearings |
+| المواعيد | appointments |
+| المهام | tasks |
+| الوثائق | documents |
+| التبليغ | notification files |
+| التنفيذ | enforcement files |
+| النماذج القانونية | legal templates |
+| المصاريف والأتعاب | expenses and fees |
+| المساعدون | assistants |
+| التقارير | reports |
+| الأرشيف | archive |
 
-Provide persistent global search and role-appropriate quick actions.
+Pinned at the bottom: **الإعدادات** and **تسجيل الخروج**.
 
-### Today screen
+Provide persistent global search and permission-appropriate quick actions. Never add a public-facing entry (§1.1). A navigation item the signed-in member has no permission for is hidden — and the route behind it still refuses the request server-side.
 
-Prioritise actionable work over decorative analytics:
+### لوحة التحكم — dashboard
 
-- hearings today and upcoming;
-- critical or overdue deadlines;
-- submissions to prepare;
-- tasks requiring action;
-- dossiers missing a next action;
-- unresolved post-hearing updates;
-- missing client documents;
-- outstanding payments;
-- recently modified dossiers.
+The dashboard answers one question: **ماذا يحتاج مكتب المحاماة اليوم؟**
 
-Every summary item should lead directly to the filtered records or action.
+Show work that can be acted on:
+
+- جلسات اليوم — today's hearings;
+- الجلسات القادمة — upcoming hearings;
+- الملفات النشطة — active dossiers;
+- ملفات التبليغ قيد المتابعة — notification files under follow-up;
+- ملفات التنفيذ قيد التنفيذ — enforcement files in progress;
+- المهام المتأخرة — overdue tasks;
+- المهام المستحقة اليوم — tasks due today;
+- آخر الوثائق المضافة — recently added documents;
+- آخر النشاطات — recent activity;
+- الأتعاب غير المؤداة — unpaid fees, once finances are supported;
+- المصاريف الأخيرة — recent expenses, once finances are supported.
+
+Every item links directly to the filtered records or the action itself. Reject vanity metrics: a number nobody acts on does not belong on this screen. Dashboard figures are computed from records the viewer is permitted to see, so a denied dossier never surfaces in a count.
 
 ### Dossier workspace
 
@@ -233,7 +382,22 @@ The dossier overview must be understandable in approximately one minute. Show:
 - financial balance;
 - recent timeline.
 
-Use clear tabs such as Overview, Timeline, Documents, Hearings, Tasks, Parties, and Finances. Put uncommon fields behind progressive disclosure rather than presenting a wall of inputs.
+Every dossier behaves as a workspace: the lawyer and authorised assistants manage the file's whole lifecycle from one place, without leaving for another module. The canonical tabs are:
+
+| Arabic | Tab |
+| --- | --- |
+| نظرة عامة | overview |
+| معلومات الملف | file information |
+| الجلسات | hearings |
+| الوثائق | documents |
+| التبليغ | notification file |
+| التنفيذ | enforcement file |
+| المهام | tasks |
+| المصاريف والأتعاب | expenses and fees |
+| الملاحظات | notes |
+| سجل النشاط | activity log |
+
+Put uncommon fields behind progressive disclosure rather than presenting a wall of inputs. A tab the member lacks permission for is not rendered, and its data is not sent to the client.
 
 ### Guided workflows
 
@@ -267,12 +431,26 @@ These related changes must succeed atomically or fail safely without leaving a p
 
 ### Language and locale
 
-- Treat French and Arabic as first-class languages.
-- Support RTL layout rather than translating labels inside an LTR layout.
-- Avoid hard-coded user-facing strings.
-- Test long French labels and Arabic text in every major workflow.
-- Use explicit Moroccan date, currency, phone, and identifier formatting.
-- Search should account for common Arabic/French transliterations and spelling variations without hiding exact matches.
+The user-facing application is **Arabic-only** and **fully RTL**.
+
+- Write professional Arabic appropriate to a Moroccan law firm — the register a lawyer would use in practice, not machine translation and not colloquial Darija.
+- The layout is RTL by construction, not an LTR layout with translated labels.
+- Do not put French or English in visible UI. The only exceptions are official legal identifiers and technical values that are genuinely issued in that form (for example a tribunal reference, ICE, or RC number); render those verbatim, in their own direction, without translating them.
+- Source-code identifiers, routes, database columns, API fields, permission names, and log messages stay English. This rule governs what the user sees, not what the developer types.
+- Avoid hard-coded user-facing strings; every label goes through the catalogue.
+- Test long Arabic labels, RTL mirroring of icons and layout, and Arabic numeral/date rendering in every major workflow.
+- Use explicit Moroccan date, currency (MAD), phone, and identifier formatting.
+- Search must tolerate common Arabic spelling and transliteration variation without hiding exact matches.
+
+The prototype's French catalogue, the `fr` default locale, and the `fr` membership language value are legacy from the bilingual phase. They are scheduled for removal and must not be extended: add no new French strings, and build no new feature that assumes a language switcher.
+
+### Visual design
+
+Keep the existing design system and visual identity. Do not redesign the product from scratch; extend the established tokens and components.
+
+The interface must communicate الثقة (trust), التنظيم (order), السرية (confidentiality), الاحتراف (professionalism), and الوضوح (clarity). It should feel like premium professional software used every day inside a lawyer's office.
+
+It must not look like a public government website, a sales CRM, a generic admin dashboard, or a startup landing page.
 
 ## 5. Scalable Architecture
 
@@ -397,7 +575,7 @@ Do not perform unrelated refactors inside a feature change.
 
 - Follow existing conventions unless they conflict with an approved architectural decision.
 - Keep functions and components focused.
-- Use domain names consistently in French, Arabic, and code. Document translations where ambiguity exists.
+- Use domain names consistently between the Arabic the user sees and the English used in code. Document the mapping where ambiguity exists.
 - Add comments for non-obvious intent and legal/business invariants, not for obvious syntax.
 - Do not leave silent TODOs. Link deferred work to a tracked issue where possible.
 - Preserve backward compatibility or document and coordinate the breaking change.
@@ -440,7 +618,7 @@ A change is done only when:
 - type checks and relevant tests pass;
 - migrations are safe and reviewed;
 - permissions and tenant isolation are verified;
-- accessibility and bilingual/RTL behaviour are checked where applicable;
+- accessibility and Arabic/RTL behaviour are checked where applicable;
 - security and privacy implications are addressed;
 - documentation and changelog are updated;
 - no secrets or real client data are included;
@@ -549,7 +727,10 @@ Never:
 
 - fabricate legal rules, court data, user data, or test results;
 - claim a command, test, deployment, or migration succeeded without running or verifying it;
+- build a client portal, public registration, public case tracking, a lawyer directory, or any other surface for users outside the cabinet (§1.1);
+- add a user-facing French or English string outside the narrow identifier exception in §4;
 - bypass server-side authorisation for convenience;
+- rely on hidden UI as the enforcement of a functional or per-dossier permission;
 - expose one cabinet's records to another;
 - silently overwrite submitted legal documents;
 - silently alter or remove deadlines, payments, audit history, or procedural events;

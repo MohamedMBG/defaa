@@ -59,6 +59,83 @@ enum InvitationStatus {
   REVOKED
 }
 
+/// Lifecycle of a dossier. Mirrors DOSSIER_STATUSES in @dossier-calm/contracts
+/// (dossiers.ts). ARCHIVED is the terminal state and is the ONLY soft-delete a
+/// dossier has: there is no `deletedAt` here, because archiving already is the
+/// removal a law firm performs on a file it must keep.
+enum DossierStatus {
+  DRAFT
+  ACTIVE
+  STAYED
+  CLOSED
+  ARCHIVED
+}
+
+/// Subject-matter classification. Mirrors DOSSIER_CATEGORIES in contracts.
+enum DossierCategory {
+  CIVIL
+  COMMERCIAL
+  CRIMINAL
+  FAMILY
+  ADMINISTRATIVE
+  LABOR
+  REAL_ESTATE
+  OTHER
+}
+
+/// Where the matter stands procedurally. Distinct from status: a STAYED dossier
+/// still sits at a stage. Mirrors DOSSIER_STAGES in contracts.
+enum DossierStage {
+  INTAKE
+  INVESTIGATION
+  PLEADING
+  DELIBERATION
+  JUDGMENT
+  APPEAL
+  CASSATION
+  ENFORCEMENT
+  OTHER
+}
+
+/// State of the firm's representation relationship with a party. Mirrors
+/// CLIENT_STATUSES in @dossier-calm/contracts (clients.ts). ARCHIVED is terminal
+/// and is the client's only soft delete — there is no `deletedAt` here, matching
+/// DossierStatus, and a CHECK constraint keeps it from disagreeing with
+/// `archivedAt`.
+enum ClientStatus {
+  PROSPECT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+/// Mirrors PARTY_TYPES in @dossier-calm/contracts (parties.ts).
+enum PartyType {
+  PERSON
+  COMPANY
+  ORGANIZATION
+  ADMINISTRATION
+  OTHER
+}
+
+/// Legal role a party holds in ONE dossier. Mirrors PARTY_ROLES in
+/// @dossier-calm/contracts (parties.ts). Stored on CaseParty, never on Party:
+/// the same person is DEFENDANT in one matter and APPELLANT in the next.
+enum PartyRole {
+  PLAINTIFF
+  DEFENDANT
+  APPELLANT
+  RESPONDENT
+  APPLICANT
+  RESPONDING_PARTY
+  COMPLAINANT
+  ACCUSED
+  VICTIM
+  INTERVENING_PARTY
+  CIVIL_RESPONSIBLE_PARTY
+  OTHER
+}
+
 model Cabinet {
   id          String        @id @default(uuid()) @db.Uuid
   name        String
@@ -70,6 +147,9 @@ model Cabinet {
   audit       AuditEvent[]
   memberships Membership[]
   invitations Invitation[]
+  parties     Party[]
+  dossiers    Dossier[]
+  clients     Client[]
 
   @@map("cabinets")
 }
@@ -130,6 +210,7 @@ model Membership {
   user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
   permissions  PermissionGrant[]
   accessRules  DossierAccessRule[]
+  assignments  DossierAssignment[]
   sessions     Session[]
 
   @@unique([cabinetId, userId])
@@ -187,8 +268,10 @@ model PermissionGrant {
 /// (enforced by the contracts evaluation core). `validUntil` supports expiring
 /// access; `reason` is required product-side for auditability.
 ///
-/// Note: `dossierId` has no FK yet. The Dossier model lands in Milestone 3.
-/// Add the relation + onDelete when that table exists.
+/// `dossierId` is a real foreign key. A rule that outlives the dossier it names
+/// grants or denies nothing, so it CASCADEs — matching how the rule already
+/// cascades with its membership. Dossiers are archived rather than deleted in
+/// normal operation, so this fires only on an administrative hard delete.
 model DossierAccessRule {
   id           String              @id @default(uuid()) @db.Uuid
   cabinetId    String              @map("cabinet_id") @db.Uuid
@@ -201,6 +284,7 @@ model DossierAccessRule {
   createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy    String?             @map("created_by") @db.Uuid
   membership   Membership          @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  dossier      Dossier             @relation(fields: [dossierId], references: [id], onDelete: Cascade)
 
   @@unique([membershipId, dossierId])
   @@index([cabinetId, dossierId])
@@ -230,4 +314,267 @@ model Invitation {
   @@unique([cabinetId, email])
   @@index([email, status])
   @@map("invitations")
+}
+
+/// الطرف — a reusable legal identity owned by one cabinet: a person, a company,
+/// an association, or a public administration. Identity ONLY. A party carries no
+/// legal role and no dossier link; involvement lives on CaseParty, because the
+/// same person holds different roles in different matters.
+///
+/// A party is not a client. The firm's own client (موكل المكتب) is a party whose
+/// CaseParty row is flagged `isFirmClient` for that dossier. There is no Client
+/// table yet; when it lands it must reference a Party rather than copy identity
+/// fields, so one human is never stored four times (AGENTS.md §2).
+///
+/// Identifier fields are type-appropriate and all optional: a person carries a
+/// CIN, an entity an RC/ICE, and an opposing party first met through a filing is
+/// often known only by name. Deliberately NOT unique — see the migration.
+///
+/// Soft-deleted via `deletedAt` (the Membership convention). Archiving a party
+/// never removes it from a dossier's history.
+model Party {
+  id                  String      @id @default(uuid()) @db.Uuid
+  cabinetId           String      @map("cabinet_id") @db.Uuid
+  type                PartyType
+  displayName         String      @map("display_name")
+  /// Accent/diacritic-folded `displayName` for search and duplicate hints.
+  /// A search key, never an identity: two parties may share one.
+  searchName          String      @map("search_name")
+  nationalId          String?     @map("national_id")
+  registrationNumber  String?     @map("registration_number")
+  iceNumber           String?     @map("ice_number")
+  legalRepresentative String?     @map("legal_representative")
+  phone               String?
+  email               String?
+  addressLine         String?     @map("address_line")
+  city                String?
+  notes               String?
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy           String?     @map("created_by") @db.Uuid
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy           String?     @map("updated_by") @db.Uuid
+  version             Int         @default(1)
+  deletedAt           DateTime?   @map("deleted_at") @db.Timestamptz(6)
+  deletedBy           String?     @map("deleted_by") @db.Uuid
+  cabinet             Cabinet     @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  caseParties         CaseParty[]
+  /// At most ONE row in practice: `Client` is unique per (cabinet, party) and a
+  /// party belongs to exactly one cabinet. Modelled as a list because the
+  /// uniqueness lives on the composite key, which Prisma cannot express as 1-1.
+  clients             Client[]
+
+  /// Not an identity rule — `id` is already the primary key. This composite key
+  /// exists so `clients` can carry a (party_id, cabinet_id) foreign key, which
+  /// makes a client referencing another cabinet's party impossible in the
+  /// database rather than only under RLS.
+  @@unique([id, cabinetId])
+  @@index([cabinetId, searchName])
+  @@index([cabinetId, type])
+  @@index([cabinetId, nationalId])
+  @@index([cabinetId, registrationNumber])
+  @@index([cabinetId, iceNumber])
+  @@index([cabinetId, phone])
+  @@map("parties")
+}
+
+/// One party's involvement in ONE dossier: the legal role, whether they are the
+/// firm's client, and case-specific notes. A dossier may hold any number of
+/// these — two plaintiffs, four defendants, an intervening party, a company, and
+/// an administration is an ordinary file.
+///
+/// `isFirmClient` is the authoritative marker for موكل المكتب. It is explicit
+/// rather than inferred from `role`, because the firm's client is the plaintiff
+/// in one matter and the defendant in the next. There is no competing
+/// `Dossier.clientId` to disagree with it — no Dossier table exists yet.
+///
+/// `dossierId` is a real foreign key with onDelete: Restrict. Deleting a dossier
+/// must never erase the record of who was involved in it; a dossier leaves
+/// service by being ARCHIVED, which keeps every link readable.
+///
+/// Unlinking is a soft delete (`deletedAt`), so removing a party from a dossier
+/// never destroys the record of their past involvement and never touches the
+/// global Party row (`onDelete: Restrict`).
+model CaseParty {
+  id           String    @id @default(uuid()) @db.Uuid
+  cabinetId    String    @map("cabinet_id") @db.Uuid
+  dossierId    String    @map("dossier_id") @db.Uuid
+  partyId      String    @map("party_id") @db.Uuid
+  role         PartyRole
+  /// Free-text role, allowed only with role OTHER, so an unusual matter never
+  /// blocks on an enum migration.
+  roleLabel    String?   @map("role_label")
+  isFirmClient Boolean   @default(false) @map("is_firm_client")
+  notes        String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?   @map("created_by") @db.Uuid
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy    String?   @map("updated_by") @db.Uuid
+  version      Int       @default(1)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy    String?   @map("deleted_by") @db.Uuid
+  party        Party     @relation(fields: [partyId], references: [id], onDelete: Restrict)
+  dossier      Dossier   @relation(fields: [dossierId], references: [id], onDelete: Restrict)
+
+  /// One link per (dossier, party, role): the same party may hold two roles in
+  /// one dossier (plaintiff and civilly responsible party is real), but the same
+  /// role twice is a duplicate. Re-linking a previously removed party revives
+  /// the soft-deleted row rather than inserting a second one.
+  @@unique([dossierId, partyId, role])
+  @@index([cabinetId, dossierId])
+  @@index([cabinetId, partyId])
+  @@index([dossierId, isFirmClient])
+  @@map("case_parties")
+}
+
+/// الموكل — a party this cabinet formally represents (ADR 0013).
+///
+/// A representation RELATIONSHIP, not an identity. Every identity field lives on
+/// the referenced `Party` and is deliberately absent here: no name, CIN, RC,
+/// ICE, phone, or address, so one human is never stored twice (AGENTS.md §2,
+/// ADR 0009). The same party is a client of one cabinet and an ordinary opposing
+/// party in another; each cabinet holds its own party row, so that follows from
+/// tenancy without any special case.
+///
+/// WHICH DOSSIERS A CLIENT HAS is NOT stored here and there is no link table.
+/// `CaseParty.isFirmClient` is the single source of truth for موكل المكتب
+/// (ADR 0009), and a client's dossiers are read through their party's case
+/// links. A second table would be a second answer that could disagree.
+///
+/// A client exists before any dossier does — intake precedes the file — and one
+/// client may hold many dossiers while one dossier may have many clients.
+///
+/// Archive is the only removal. There is no `deletedAt`: `archivedAt` plus
+/// `status = ARCHIVED` is the soft delete, and a CHECK constraint in the
+/// migration keeps the two from ever disagreeing (the Dossier convention).
+model Client {
+  id          String       @id @default(uuid()) @db.Uuid
+  cabinetId   String       @map("cabinet_id") @db.Uuid
+  partyId     String       @map("party_id") @db.Uuid
+  /// The cabinet's own client number (رقم الموكل). Optional, and unique inside
+  /// the cabinet when present — never globally, because two firms numbering
+  /// their clients M/2026/001 is normal.
+  reference   String?
+  status      ClientStatus @default(ACTIVE)
+  /// When the representation began. Not the party's creation date.
+  clientSince DateTime?    @map("client_since") @db.Timestamptz(6)
+  /// Notes about the RELATIONSHIP (engagement, billing, contact preference).
+  /// Distinct from `Party.notes`, which describes the identity and is visible
+  /// wherever that party appears — including in a file where they are opposing.
+  notes       String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy   String?      @map("created_by") @db.Uuid
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy   String?      @map("updated_by") @db.Uuid
+  version     Int          @default(1)
+  archivedAt  DateTime?    @map("archived_at") @db.Timestamptz(6)
+  archivedBy  String?      @map("archived_by") @db.Uuid
+  cabinet     Cabinet      @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  /// RESTRICT: deleting a party must never erase the record that the firm
+  /// represented them. Parties are archived, not deleted, in normal operation.
+  ///
+  /// The key is COMPOSITE — (party_id, cabinet_id) → parties(id, cabinet_id) —
+  /// so a client pointing at another cabinet's party is rejected by the database
+  /// itself, not only by RLS. Migrations and seeds run as a superuser and bypass
+  /// RLS; a foreign key binds them too.
+  party       Party        @relation(fields: [partyId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  /// One client per party per cabinet — registering the same party twice is a
+  /// duplicate, not a second relationship. Archiving does NOT free the slot:
+  /// re-registering an archived client revives that row, so the relationship
+  /// keeps one continuous history instead of stacking tombstones.
+  @@unique([cabinetId, partyId])
+  @@unique([cabinetId, reference])
+  @@index([cabinetId, status])
+  @@map("clients")
+}
+
+/// الملف — a legal matter the cabinet handles. The spine of the domain: parties,
+/// access rules, and assignments all hang off it, and every table that already
+/// carried an opaque `dossier_id` now points here.
+///
+/// Identity of the people involved is NOT stored here. A dossier holds no name,
+/// CIN, RC, ICE, address, or phone: who is involved — including the firm's own
+/// client (موكل المكتب) — lives in Party/CaseParty, so one human is never
+/// recorded twice (AGENTS.md §2, ADR 0009).
+///
+/// `internalReference` is the cabinet's own file number and is unique per
+/// cabinet; `courtReference` is the tribunal's, which is assigned later, may be
+/// absent, and is never unique in our records because two cabinets — or two
+/// courts — can issue the same string.
+///
+/// `status` is lifecycle (DRAFT → ACTIVE → STAYED/CLOSED → ARCHIVED); `stage` is
+/// procedural position. They move independently: a STAYED matter still sits at
+/// PLEADING.
+///
+/// Archive is the only removal. There is no `deletedAt`: `archivedAt` plus
+/// `status = ARCHIVED` is the soft-delete, and a CHECK constraint in the
+/// migration keeps the two from ever disagreeing.
+///
+/// `isRestricted` is the confidentiality flag the authorization evaluator reads
+/// (`canAccessDossier`). Setting or clearing it requires `dossier.restrict`.
+model Dossier {
+  id                String              @id @default(uuid()) @db.Uuid
+  cabinetId         String              @map("cabinet_id") @db.Uuid
+  /// The cabinet's own file number. Unique per cabinet, never globally.
+  internalReference String              @map("internal_reference")
+  /// The tribunal's reference. Optional and deliberately not unique.
+  courtReference    String?             @map("court_reference")
+  title             String
+  category          DossierCategory     @default(OTHER)
+  stage             DossierStage        @default(INTAKE)
+  status            DossierStatus       @default(DRAFT)
+  court             String?
+  city              String?
+  chamber           String?
+  openedAt          DateTime?           @map("opened_at") @db.Timestamptz(6)
+  /// The explicit next legal action, in the firm's own words (AGENTS.md §2).
+  nextActionText    String?             @map("next_action_text")
+  nextActionAt      DateTime?           @map("next_action_at") @db.Timestamptz(6)
+  isRestricted      Boolean             @default(false) @map("is_restricted")
+  notes             String?
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?             @map("created_by") @db.Uuid
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?             @map("updated_by") @db.Uuid
+  version           Int                 @default(1)
+  archivedAt        DateTime?           @map("archived_at") @db.Timestamptz(6)
+  archivedBy        String?             @map("archived_by") @db.Uuid
+  cabinet           Cabinet             @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  caseParties       CaseParty[]
+  accessRules       DossierAccessRule[]
+  assignments       DossierAssignment[]
+
+  @@unique([cabinetId, internalReference])
+  @@index([cabinetId, status])
+  @@index([cabinetId, nextActionAt])
+  @@index([cabinetId, isRestricted])
+  @@map("dossiers")
+}
+
+/// A membership made responsible for one dossier. This is what `ASSIGNED_ONLY`
+/// means: the access evaluator reads these rows for `isAssigned`, so an
+/// assistant in that mode sees exactly the files they are assigned to and
+/// nothing else.
+///
+/// An assignment is NOT an override. An explicit DENY still wins over it, and a
+/// restricted dossier still requires an explicit ALLOW — assignment expresses
+/// responsibility, `DossierAccessRule` expresses exceptions.
+///
+/// Hard-deleted rather than soft-deleted: unassigning someone must actually
+/// remove their access, and a soft-deleted row that still grants it would be a
+/// security bug waiting to happen. The removal is audited instead.
+model DossierAssignment {
+  id           String     @id @default(uuid()) @db.Uuid
+  cabinetId    String     @map("cabinet_id") @db.Uuid
+  dossierId    String     @map("dossier_id") @db.Uuid
+  membershipId String     @map("membership_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?    @map("created_by") @db.Uuid
+  dossier      Dossier    @relation(fields: [dossierId], references: [id], onDelete: Cascade)
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dossierId, membershipId])
+  @@index([cabinetId, dossierId])
+  @@index([membershipId])
+  @@map("dossier_assignments")
 }

@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { AppLayout } from "@/components/app-layout";
+import { CasePartiesPanel } from "@/components/case-parties-panel";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,12 +23,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useI18n, type Lang, type TParams } from "@/lib/i18n";
+import { useI18n, uiLocale, type TParams } from "@/lib/i18n";
+import { can } from "@/lib/session";
 import {
   dossierById,
   timelineForDossier,
-  partiesForDossier,
-  team,
+  cabinetMembers,
   documents as docs,
   tasks as allTasks,
   type TimelineEvent,
@@ -37,8 +38,14 @@ import {
   Lock,
   Landmark,
   User,
+  Users,
   Layers,
   CalendarClock,
+  CalendarPlus,
+  CheckSquare,
+  FileUp,
+  Send,
+  Gavel,
   ArrowRight,
   ChevronLeft,
   FileText,
@@ -51,13 +58,13 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/dossiers/$id")({
   head: ({ params }) => ({
     meta: [
-      { title: `Dossier ${params.id} — Cabinet Al Fajr` },
+      { title: `الملف ${params.id} — مكتب الفجر` },
       {
         name: "description",
-        content: `Vue d’ensemble du dossier ${params.id} : audiences, échéances, documents et tâches.`,
+        content: `نظرة عامة على الملف ${params.id}: الجلسات والآجال والوثائق والمهام.`,
       },
-      { property: "og:title", content: `Dossier ${params.id} — Cabinet Al Fajr` },
-      { property: "og:description", content: "Comprendre un dossier en une minute." },
+      { property: "og:title", content: `الملف ${params.id} — مكتب الفجر` },
+      { property: "og:description", content: "فهم الملف في دقيقة واحدة." },
     ],
   }),
   loader: ({ params }) => {
@@ -68,10 +75,8 @@ export const Route = createFileRoute("/dossiers/$id")({
   component: DossierPage,
 });
 
-const localeFor = (lang: Lang) => (lang === "ar" ? "ar-MA" : "fr-FR");
-
-function formatLong(iso: string, lang: Lang) {
-  return new Date(iso).toLocaleDateString(localeFor(lang), {
+function formatLong(iso: string) {
+  return new Date(iso).toLocaleDateString(uiLocale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -93,8 +98,9 @@ type OutcomePayload = {
 function DossierPage() {
   // The loader throws notFound() for unknown ids, so this lookup is always defined.
   const d = dossierById(Route.useParams().id)!;
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [outcomeOpen, setOutcomeOpen] = useState(false);
+  const [tab, setTab] = useState("overview");
 
   // Local prototype state: the post-hearing workflow mutates these in memory.
   const [timeline, setTimeline] = useState<TimelineEvent[]>(() => timelineForDossier(d.id));
@@ -102,10 +108,9 @@ function DossierPage() {
 
   const dossierDocs = docs.filter((x) => x.dossierRef === d.ref);
   const dossierTasks = allTasks.filter((x) => x.dossierRef === d.ref);
-  const parties = partiesForDossier(d.id);
 
   const applyOutcome = (p: OutcomePayload) => {
-    const today = new Date().toLocaleDateString(localeFor(lang), {
+    const today = new Date().toLocaleDateString(uiLocale, {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -188,14 +193,71 @@ function DossierPage() {
             <MetaItem
               icon={<CalendarClock className="h-4 w-4" />}
               label={t("dossier.nextHearing")}
-              value={formatLong(next.date, lang)}
+              value={formatLong(next.date)}
               accent={d.urgency === "high"}
             />
           </dl>
+
+          {/*
+            Quick actions — what a lawyer does to a file without hunting through
+            tabs. Only actions the member is permitted to take are rendered; the
+            not-yet-built modules say so plainly rather than pretending to work.
+          */}
+          <div className="mt-6 border-t border-border pt-4">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t("dossier.quickActions")}
+            </h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {can("hearing.manage") && (
+                <Button variant="outline" size="sm" onClick={() => toast(t("new.toast.hearing"))}>
+                  <CalendarPlus className="me-1.5 h-4 w-4" /> {t("new.hearing")}
+                </Button>
+              )}
+              {can("task.manage") && (
+                <Button variant="outline" size="sm" onClick={() => toast(t("new.toast.task"))}>
+                  <CheckSquare className="me-1.5 h-4 w-4" /> {t("new.task")}
+                </Button>
+              )}
+              {can("document.upload") && (
+                <Button variant="outline" size="sm" onClick={() => toast(t("new.toast.document"))}>
+                  <FileUp className="me-1.5 h-4 w-4" /> {t("new.document")}
+                </Button>
+              )}
+              {can("party.manage") && (
+                <Button variant="outline" size="sm" onClick={() => setTab("parties")}>
+                  <Users className="me-1.5 h-4 w-4" /> {t("caseParties.add")}
+                </Button>
+              )}
+              {/*
+                ملف التبليغ and ملف التنفيذ are first-class records in AGENTS.md §2
+                but have no model, service, or screen yet. Disabled and labelled
+                rather than hidden, so the intended workflow is visible without
+                offering a control that would do nothing.
+              */}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                title={t("dossier.action.soon")}
+                aria-disabled="true"
+              >
+                <Send className="me-1.5 h-4 w-4" /> {t("dossier.action.notification")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                title={t("dossier.action.soon")}
+                aria-disabled="true"
+              >
+                <Gavel className="me-1.5 h-4 w-4" /> {t("dossier.action.enforcement")}
+              </Button>
+            </div>
+          </div>
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="overview" className="mt-6">
+        <Tabs value={tab} onValueChange={setTab} className="mt-6">
           <TabsList className="h-auto bg-transparent p-0 border-b border-border rounded-none w-full justify-start gap-6 overflow-x-auto">
             {[
               ["overview", t("dossier.tab.overview")],
@@ -233,9 +295,7 @@ function DossierPage() {
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <div className="text-sm font-medium text-foreground">{next.action}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {formatLong(next.date, lang)}
-                      </div>
+                      <div className="text-xs text-muted-foreground">{formatLong(next.date)}</div>
                     </div>
                     <StatusChip
                       tone={d.urgency === "high" ? "danger" : "warning"}
@@ -276,7 +336,7 @@ function DossierPage() {
                     <li className="flex items-center justify-between gap-3">
                       <span className="text-foreground">{next.action}</span>
                       <StatusChip tone="warning">
-                        {new Date(next.date).toLocaleDateString(localeFor(lang), {
+                        {new Date(next.date).toLocaleDateString(uiLocale, {
                           day: "numeric",
                           month: "short",
                         })}
@@ -287,7 +347,7 @@ function DossierPage() {
                         {t("dossier.overview.deadlineExtra")}
                       </span>
                       <StatusChip tone="neutral">
-                        {new Date("2026-08-10").toLocaleDateString(localeFor(lang), {
+                        {new Date("2026-08-10").toLocaleDateString(uiLocale, {
                           day: "numeric",
                           month: "short",
                         })}
@@ -384,7 +444,7 @@ function DossierPage() {
                     {t("status.upcoming")}
                   </StatusChip>
                   <span className="text-foreground">{next.action}</span>
-                  <span className="text-muted-foreground">— {formatLong(next.date, lang)}</span>
+                  <span className="text-muted-foreground">— {formatLong(next.date)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusChip tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
@@ -393,7 +453,7 @@ function DossierPage() {
                   <span className="text-foreground">{t("dossier.hearings.pastEvent")}</span>
                   <span className="text-muted-foreground">
                     —{" "}
-                    {new Date("2026-07-12").toLocaleDateString(localeFor(lang), {
+                    {new Date("2026-07-12").toLocaleDateString(uiLocale, {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
@@ -428,21 +488,7 @@ function DossierPage() {
           </TabsContent>
 
           <TabsContent value="parties" className="mt-6">
-            <Panel padded={false}>
-              <ul className="divide-y divide-border">
-                {parties.map((p) => (
-                  <li key={p.id} className="flex items-center gap-4 px-4 py-3">
-                    <div className="w-56 text-xs uppercase tracking-wider text-muted-foreground">
-                      {p.role}
-                    </div>
-                    <div className="flex-1 text-sm font-medium text-foreground">{p.name}</div>
-                    {p.represented && (
-                      <StatusChip tone="gold">{t("dossier.parties.ourClient")}</StatusChip>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Panel>
+            <CasePartiesPanel dossierRef={d.ref} />
           </TabsContent>
         </Tabs>
       </div>
@@ -505,7 +551,7 @@ function MetaItem({
   );
 }
 
-const RESULT_OPTIONS = ["renvoi", "delibere", "jugement", "piece", "autre"] as const;
+const RESULT_OPTIONS = ["postponement", "deliberation", "judgment", "document", "other"] as const;
 const REMINDER_OPTIONS = ["none", "1d", "3d", "7d"] as const;
 
 /**
@@ -524,21 +570,21 @@ function RecordOutcomeDialog({
 }) {
   const { t } = useI18n();
   const [step, setStep] = useState(1);
-  const [result, setResult] = useState<string>("renvoi");
+  const [result, setResult] = useState<string>("postponement");
   const [notes, setNotes] = useState("");
   const [nextDate, setNextDate] = useState("");
   const [nextAction, setNextAction] = useState("");
-  const [responsible, setResponsible] = useState(team[0].name);
+  const [responsible, setResponsible] = useState(cabinetMembers[0].name);
   const [deadline, setDeadline] = useState("");
   const [reminder, setReminder] = useState<string>("3d");
 
   const reset = () => {
     setStep(1);
-    setResult("renvoi");
+    setResult("postponement");
     setNotes("");
     setNextDate("");
     setNextAction("");
-    setResponsible(team[0].name);
+    setResponsible(cabinetMembers[0].name);
     setDeadline("");
     setReminder("3d");
   };
@@ -640,7 +686,7 @@ function RecordOutcomeDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {team.map((m) => (
+                    {cabinetMembers.map((m) => (
                       <SelectItem key={m.id} value={m.name}>
                         {m.name}
                       </SelectItem>

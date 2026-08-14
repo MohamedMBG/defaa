@@ -1,9 +1,13 @@
 import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { SessionIdentity } from "@dossier-calm/contracts";
 import { Controller, Get, Inject, Post, Req, Res } from "@nestjs/common";
 
+import { createProblemDetails } from "../problem-details.js";
+import { resolveRequestId, type TenantRequest } from "../request-context.js";
 import { AUTH_SESSION_CONFIG } from "./auth-session.config.js";
 import { readCookie } from "./auth-context.middleware.js";
 import { AUTH_REQUEST_COOKIE, AuthService } from "./auth.service.js";
+import { SessionIdentityService } from "./session-identity.service.js";
 
 type EnabledConfig = Extract<AuthSessionConfig, { enabled: true }>;
 
@@ -13,6 +17,7 @@ interface HttpResponse {
   redirect(url: string): void;
   status(code: number): HttpResponse;
   send(body?: unknown): void;
+  json(body: unknown): void;
 }
 
 interface HttpRequest {
@@ -33,6 +38,7 @@ function nowSeconds(): number {
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly identities: SessionIdentityService,
     @Inject(AUTH_SESSION_CONFIG) private readonly config: AuthSessionConfig,
   ) {}
 
@@ -87,6 +93,50 @@ export class AuthController {
 
     res.cookie(config.cookie.name, result.sessionToken, this.cookieOptions(result.maxAgeSeconds));
     res.redirect(new URL("/", config.appBaseUrl).toString());
+  }
+
+  /**
+   * The caller's own session context: who they are, which cabinet and membership
+   * are active, and what that membership may do.
+   *
+   * Public at the controller level like its siblings — a `@RequirePermission`
+   * here would be circular, since a client cannot know which permissions it
+   * holds until it has asked. Authentication still gates the answer: the route
+   * reads only what {@link AuthContextMiddleware} already resolved from the
+   * session cookie, and answers 401 when there is nothing.
+   *
+   * The response describes the ACTIVE cabinet and membership only. A user with
+   * memberships in several cabinets sees the one their session is scoped to and
+   * learns nothing about the others; cabinet switching is a later slice.
+   *
+   * A non-ACTIVE membership (INVITED, SUSPENDED, DEACTIVATED) is reported
+   * honestly with its status rather than refused, preserving the middleware's
+   * existing policy: it resolves such a session and leaves the refusal to
+   * `PermissionsGuard`, which answers 403 on every protected route. Collapsing
+   * that into a 401 here would send a suspended member back to a login that
+   * succeeds, and round again.
+   */
+  @Get("session")
+  async session(@Req() req: HttpRequest & TenantRequest, @Res() res: HttpResponse): Promise<void> {
+    if (!this.auth.enabled) return void res.status(404).send();
+
+    const identity: SessionIdentity | null = await this.identities.findForRequest(req);
+    if (!identity) {
+      // One body for every unauthenticated cause. Which of them applied —
+      // missing cookie, tampered cookie, expired or revoked session — is not the
+      // caller's to learn.
+      return void res.status(401).json(
+        createProblemDetails({
+          status: 401,
+          code: "AUTHENTICATION_REQUIRED",
+          title: "Authentication required",
+          detail: "Sign in before accessing this resource.",
+          requestId: resolveRequestId(req),
+        }),
+      );
+    }
+
+    res.status(200).json(identity);
   }
 
   @Post("logout")

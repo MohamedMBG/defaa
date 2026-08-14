@@ -21,6 +21,7 @@
     "infra:down": "docker compose --env-file .env -f infra/docker/docker-compose.yml down",
     "db:generate": "pnpm --filter @dossier-calm/database prisma:generate",
     "db:migrate": "pnpm --filter @dossier-calm/database prisma:migrate",
+    "db:seed": "pnpm --filter @dossier-calm/api seed:dev",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "ci": "pnpm run check"
   },
@@ -33,6 +34,13 @@
     "overrides": {
       "minimatch@3.1.5": "10.2.6",
       "minimatch@10.2.6>brace-expansion": "5.0.9"
-    }
+    },
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "msgpackr-extract",
+      "prisma"
+    ]
   }
 }

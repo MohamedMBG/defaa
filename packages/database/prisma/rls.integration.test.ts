@@ -92,6 +92,70 @@ describeDb("tenant row-level security", () => {
     expect(rows[0]?.count).toBe(0);
   });
 
+  it("clients are confined to their cabinet and fail closed when unscoped", async () => {
+    // The firm's whole book of business hangs off this table, so it gets the
+    // same three proofs as memberships: scoped reads see only their own rows, an
+    // unscoped connection sees none, and WITH CHECK refuses a foreign write.
+    const partyA = randomUUID();
+    const partyB = randomUUID();
+    const clientA = randomUUID();
+    const clientB = randomUUID();
+    await client.query(
+      `INSERT INTO parties (id, cabinet_id, type, display_name, search_name, updated_at)
+       VALUES ($1,$3,'PERSON','A','a',now()), ($2,$4,'PERSON','B','b',now())`,
+      [partyA, partyB, cabinetA, cabinetB],
+    );
+    await client.query(
+      `INSERT INTO clients (id, cabinet_id, party_id, updated_at)
+       VALUES ($1,$3,$5,now()), ($2,$4,$6,now())`,
+      [clientA, clientB, cabinetA, cabinetB, partyA, partyB],
+    );
+
+    try {
+      const seen = await asScoped<{ id: string }>(cabinetA, `SELECT id FROM clients`);
+      expect(seen.rows.map((r) => r.id)).toEqual([clientA]);
+
+      const unscoped = await asScoped<{ count: number }>(
+        null,
+        `SELECT count(*)::int AS count FROM clients`,
+      );
+      expect(unscoped.rows[0]?.count).toBe(0);
+
+      await expect(
+        asScoped(
+          cabinetA,
+          `INSERT INTO clients (id, cabinet_id, party_id, updated_at) VALUES ($1,$2,$3,now())`,
+          [randomUUID(), cabinetB, partyB],
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await client.query(`DELETE FROM clients WHERE id = ANY($1)`, [[clientA, clientB]]);
+      await client.query(`DELETE FROM parties WHERE id = ANY($1)`, [[partyA, partyB]]);
+    }
+  });
+
+  it("a client cannot reference another cabinet's party, even as superuser", async () => {
+    // The composite foreign key, not RLS: migrations, seeds, and admin tooling
+    // bypass RLS and must still be unable to cross a tenant.
+    const partyB = randomUUID();
+    await client.query(
+      `INSERT INTO parties (id, cabinet_id, type, display_name, search_name, updated_at)
+       VALUES ($1,$2,'PERSON','B','b',now())`,
+      [partyB, cabinetB],
+    );
+
+    try {
+      await expect(
+        client.query(
+          `INSERT INTO clients (id, cabinet_id, party_id, updated_at) VALUES ($1,$2,$3,now())`,
+          [randomUUID(), cabinetA, partyB],
+        ),
+      ).rejects.toMatchObject({ code: "23503" });
+    } finally {
+      await client.query(`DELETE FROM parties WHERE id = $1`, [partyB]);
+    }
+  });
+
   it("WITH CHECK blocks writing a row into another cabinet", async () => {
     await expect(
       asScoped(

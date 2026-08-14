@@ -3,7 +3,7 @@ import { AppLayout } from "@/components/app-layout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusChip } from "@/components/status-chip";
 import { useI18n } from "@/lib/i18n";
-import { tasks as seed, team, type Task } from "@/lib/mock-data";
+import { tasks as seed, cabinetMembers, type Task } from "@/lib/mock-data";
 import { useMemo, useState } from "react";
 import {
   Select,
@@ -17,13 +17,13 @@ import { CircleAlert, Clock, CalendarClock } from "lucide-react";
 export const Route = createFileRoute("/taches")({
   head: () => ({
     meta: [
-      { title: "Tâches — Cabinet Al Fajr" },
+      { title: "المهام — مكتب الفجر" },
       {
         name: "description",
-        content: "Suivi des tâches en retard, du jour et à venir, par membre de l’équipe.",
+        content: "تنظيم ومتابعة مهام المكتب: المتأخرة، مهام اليوم والمهام القادمة.",
       },
-      { property: "og:title", content: "Tâches — Cabinet Al Fajr" },
-      { property: "og:description", content: "Ce qui doit être fait, par vous ou par l’équipe." },
+      { property: "og:title", content: "المهام — مكتب الفجر" },
+      { property: "og:description", content: "تنظيم ومتابعة مهام المكتب." },
     ],
   }),
   component: TasksPage,
@@ -64,7 +64,7 @@ function TasksPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("tasks.filter.all")}</SelectItem>
-                {team.map((m) => (
+                {cabinetMembers.map((m) => (
                   <SelectItem key={m.id} value={m.name}>
                     {m.name}
                   </SelectItem>
