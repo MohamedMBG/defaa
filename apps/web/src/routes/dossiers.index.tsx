@@ -1,11 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { AlertTriangle, ChevronRight, FolderOpen, Loader2, Lock, Search } from "lucide-react";
+
 import { AppLayout } from "@/components/app-layout";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusChip } from "@/components/status-chip";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { DOSSIER_PAGE_SIZE_DEFAULT, listDossiers, type DossierSummary } from "@/lib/api/dossiers";
+import { ApiError } from "@/lib/api/errors";
+import {
+  DOSSIER_STATUS_FILTERS,
+  dossierCategoryKey,
+  dossierStageKey,
+  dossierStatusKey,
+  dossierStatusTone,
+  type DossierStatus,
+} from "@/lib/dossier-labels";
 import { useI18n, uiLocale } from "@/lib/i18n";
-import { dossiers, type DossierCategory } from "@/lib/mock-data";
-import { useMemo, useState } from "react";
-import { Search, Lock, ChevronRight, FolderOpen } from "lucide-react";
+import { can } from "@/lib/session";
 
 export const Route = createFileRoute("/dossiers/")({
   head: () => ({
@@ -22,33 +37,118 @@ export const Route = createFileRoute("/dossiers/")({
   component: DossiersPage,
 });
 
-const FILTERS: { key: DossierCategory | "all"; labelKey: string }[] = [
-  { key: "all", labelKey: "dossiers.filter.all" },
-  { key: "civil", labelKey: "dossiers.filter.civil" },
-  { key: "commercial", labelKey: "dossiers.filter.commercial" },
-  { key: "penal", labelKey: "dossiers.filter.penal" },
-  { key: "family", labelKey: "dossiers.filter.family" },
-];
+type TFn = ReturnType<typeof useI18n>["t"];
 
-function DossiersPage() {
+function DossierRow({ dossier, t }: { dossier: DossierSummary; t: TFn }) {
+  return (
+    <tr className="group cursor-pointer hover:bg-accent/50">
+      <td className="px-4 py-3 align-top">
+        <Link
+          to="/dossiers/$id"
+          params={{ id: dossier.id }}
+          aria-label={t("dossiers.open", { ref: dossier.internalReference })}
+          className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-navy hover:underline"
+        >
+          {dossier.isRestricted && (
+            <Lock className="h-3 w-3 text-warning" aria-label={t("dossier.restricted")} />
+          )}
+          {dossier.internalReference}
+        </Link>
+      </td>
+      <td className="px-4 py-3 align-top">
+        <div className="font-medium text-foreground">{dossier.title}</div>
+        {dossier.courtReference && (
+          <div className="text-xs italic text-muted-foreground" dir="ltr">
+            {dossier.courtReference}
+          </div>
+        )}
+      </td>
+      <td className="hidden px-4 py-3 align-top text-muted-foreground xl:table-cell">
+        {dossier.court ?? <span className="text-muted-foreground">—</span>}
+      </td>
+      <td className="hidden px-4 py-3 align-top md:table-cell">
+        <StatusChip tone="navy">{t(dossierCategoryKey(dossier.category))}</StatusChip>
+      </td>
+      <td className="hidden px-4 py-3 align-top lg:table-cell">
+        <StatusChip tone="navy">{t(dossierStageKey(dossier.stage))}</StatusChip>
+      </td>
+      <td className="px-4 py-3 align-top">
+        <StatusChip tone={dossierStatusTone(dossier.status)}>
+          {t(dossierStatusKey(dossier.status))}
+        </StatusChip>
+      </td>
+      <td className="px-4 py-3 align-top">
+        {dossier.nextActionText ? (
+          <>
+            <div className="text-foreground">{dossier.nextActionText}</div>
+            {dossier.nextActionAt && (
+              <div className="text-xs text-muted-foreground">
+                {dossier.nextActionAt.toLocaleDateString(uiLocale, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          <span className="text-xs text-muted-foreground">{t("dossiers.noNextAction")}</span>
+        )}
+      </td>
+      <td className="px-4 py-3 text-muted-foreground">
+        <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+      </td>
+    </tr>
+  );
+}
+
+export function DossiersPage() {
   const { t } = useI18n();
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState<DossierCategory | "all">("all");
+  const canView = can("dossier.view");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<DossierStatus | null>(null);
+  const [page, setPage] = useState(1);
 
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return dossiers.filter((d) => {
-      if (cat !== "all" && d.category !== cat) return false;
-      if (!s) return true;
-      return (
-        d.ref.toLowerCase().includes(s) ||
-        d.title.toLowerCase().includes(s) ||
-        d.parties.toLowerCase().includes(s) ||
-        d.court.toLowerCase().includes(s) ||
-        d.clientName.toLowerCase().includes(s)
-      );
-    });
-  }, [q, cat]);
+  const debouncedSearch = useDebouncedValue(search);
+  const trimmedSearch = debouncedSearch.trim();
+  const pageSize = DOSSIER_PAGE_SIZE_DEFAULT;
+
+  // Server-side filtering and pagination, mirroring the clients list: every
+  // parameter that changes what the server returns is part of the query key.
+  const queryParams = {
+    search: trimmedSearch === "" ? undefined : trimmedSearch,
+    status: status ?? undefined,
+    includeArchived: status === "ARCHIVED",
+    page,
+    pageSize,
+  };
+
+  const query = useQuery({
+    queryKey: ["dossiers", "list", queryParams] as const,
+    queryFn: ({ signal }) => listDossiers(queryParams, signal),
+    enabled: canView,
+    placeholderData: keepPreviousData,
+  });
+
+  if (!canView) {
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-lg py-16 text-center">
+          <FolderOpen className="mx-auto h-8 w-8 text-muted-foreground" />
+          <p className="mt-3 text-sm text-muted-foreground">{t("dossiers.unauthorized")}</p>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  const isSearching = trimmedSearch !== "" || status !== null;
+  const items = query.data?.items ?? [];
+  const total = query.data?.total ?? 0;
+  const pages = query.data ? Math.max(1, Math.ceil(query.data.total / query.data.pageSize)) : 1;
+  const isInitialLoading = query.isPending;
+  const isRefetching = query.isFetching && !query.isPending;
+  const authorizationDenied =
+    query.error instanceof ApiError && query.error.code === "AUTHORIZATION_DENIED";
 
   return (
     <AppLayout>
@@ -64,28 +164,42 @@ function DossiersPage() {
           <div className="relative w-full max-w-md">
             <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto h-4 w-4 text-muted-foreground" />
             <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder={t("dossiers.search")}
               className="h-10 ps-10 bg-card"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-card p-1">
-            {FILTERS.map((f) => (
+            {DOSSIER_STATUS_FILTERS.map((filter) => (
               <button
-                key={f.key}
-                onClick={() => setCat(f.key)}
+                key={filter.labelKey}
+                onClick={() => {
+                  setStatus(filter.value);
+                  setPage(1);
+                }}
                 className={
                   "rounded px-3 py-1.5 text-xs font-medium transition-colors " +
-                  (cat === f.key
+                  (status === filter.value
                     ? "bg-navy text-navy-foreground"
                     : "text-muted-foreground hover:text-foreground")
                 }
               >
-                {t(f.labelKey)}
+                {t(filter.labelKey)}
               </button>
             ))}
           </div>
+          {query.isSuccess && (
+            <span className="text-xs text-muted-foreground">
+              {t("dossiers.count", { shown: items.length, total })}
+            </span>
+          )}
+          {isRefetching && (
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+          )}
         </div>
 
         <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card">
@@ -94,88 +208,97 @@ function DossiersPage() {
               <tr className="border-b border-border bg-surface text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-3 text-start font-medium">{t("dossiers.col.ref")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("dossiers.col.title")}</th>
-                <th className="hidden px-4 py-3 text-start font-medium lg:table-cell">
-                  {t("dossiers.col.client")}
-                </th>
                 <th className="hidden px-4 py-3 text-start font-medium xl:table-cell">
                   {t("dossiers.col.court")}
                 </th>
                 <th className="hidden px-4 py-3 text-start font-medium md:table-cell">
-                  {t("dossiers.col.stage")}
+                  {t("dossiers.col.category")}
                 </th>
                 <th className="hidden px-4 py-3 text-start font-medium lg:table-cell">
-                  {t("dossiers.col.responsible")}
+                  {t("dossiers.col.stage")}
                 </th>
+                <th className="px-4 py-3 text-start font-medium">{t("dossiers.col.status")}</th>
                 <th className="px-4 py-3 text-start font-medium">{t("dossiers.col.next")}</th>
-                <th className="w-8"></th>
+                <th className="w-8" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.map((d) => (
-                <tr key={d.id} className="group cursor-pointer hover:bg-accent/50">
-                  <td className="px-4 py-3 align-top">
-                    <Link
-                      to="/dossiers/$id"
-                      params={{ id: d.id }}
-                      aria-label={t("dossiers.open", { ref: d.ref })}
-                      className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-navy hover:underline"
-                    >
-                      {d.confidential && (
-                        <Lock
-                          className="h-3 w-3 text-warning"
-                          aria-label={t("dossier.confidential")}
-                        />
-                      )}
-                      {d.ref}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <div className="font-medium text-foreground">{d.title}</div>
-                    <div className="text-xs italic text-muted-foreground">{d.parties}</div>
-                  </td>
-                  <td className="hidden px-4 py-3 align-top text-muted-foreground lg:table-cell">
-                    {d.clientName}
-                  </td>
-                  <td className="hidden px-4 py-3 align-top text-muted-foreground xl:table-cell">
-                    {d.court}
-                  </td>
-                  <td className="hidden px-4 py-3 align-top md:table-cell">
-                    <StatusChip tone="navy">{t(`stage.${d.stage}`)}</StatusChip>
-                  </td>
-                  <td className="hidden px-4 py-3 align-top text-muted-foreground lg:table-cell">
-                    {d.responsible}
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <div className="text-foreground">{d.nextAction}</div>
-                    <div
-                      className={
-                        "text-xs " +
-                        (d.urgency === "high" ? "text-destructive" : "text-muted-foreground")
-                      }
-                    >
-                      {new Date(d.nextDate).toLocaleDateString(uiLocale, {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
+            <tbody
+              className={"divide-y divide-border" + (isRefetching ? " opacity-60" : "")}
+              aria-busy={isRefetching || isInitialLoading}
+            >
+              {isInitialLoading &&
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={`skeleton-${i}`} data-testid="dossier-row-skeleton">
+                    <td className="px-4 py-3" colSpan={8}>
+                      <Skeleton className="h-8 w-full" />
+                    </td>
+                  </tr>
+                ))}
+
+              {!isInitialLoading && query.isError && (
+                <tr>
+                  <td colSpan={8} className="px-4 py-16 text-center">
+                    <AlertTriangle className="mx-auto h-8 w-8 text-destructive" />
+                    <div className="mt-3 text-sm font-medium text-foreground">
+                      {authorizationDenied
+                        ? t("api.error.authorizationDenied")
+                        : t("dossiers.error.load")}
                     </div>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-4"
+                      onClick={() => query.refetch()}
+                    >
+                      {t("dossiers.retry")}
+                    </Button>
                   </td>
                 </tr>
-              ))}
-              {filtered.length === 0 && (
+              )}
+
+              {!isInitialLoading &&
+                !query.isError &&
+                items.map((d) => <DossierRow key={d.id} dossier={d} t={t} />)}
+
+              {!isInitialLoading && !query.isError && items.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-4 py-16 text-center">
                     <FolderOpen className="mx-auto h-8 w-8 text-muted-foreground" />
-                    <div className="mt-3 text-sm text-muted-foreground">{t("dossiers.empty")}</div>
+                    <div className="mt-3 text-sm text-muted-foreground">
+                      {isSearching ? t("dossiers.empty.search") : t("dossiers.empty")}
+                    </div>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+
+        {query.isSuccess && pages > 1 && (
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">
+              {t("dossiers.page", { page, pages })}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || isRefetching}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                {t("dossiers.prev")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= pages || isRefetching}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                {t("dossiers.next")}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </AppLayout>
   );
