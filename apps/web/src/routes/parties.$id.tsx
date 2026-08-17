@@ -1,30 +1,15 @@
 import { isEntityPartyType } from "@dossier-calm/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft, Pencil, Users } from "lucide-react";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ExternalLink, Users } from "lucide-react";
 
 import { AppLayout } from "@/components/app-layout";
-import { FormActions, PartyForm } from "@/components/party-form";
 import { CasePartyRoleBadge, FirmClientBadge, PartyTypeBadge } from "@/components/party-type-badge";
-import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getParty } from "@/lib/api/parties";
+import { ApiError } from "@/lib/api/errors";
 import { useI18n } from "@/lib/i18n";
-import {
-  partyToForm,
-  validatePartyForm,
-  type PartyFormErrors,
-  type PartyFormValues,
-} from "@/lib/party-form-values";
-import { partyDetail, updateParty } from "@/lib/party-store";
 import { can } from "@/lib/session";
 
 export const Route = createFileRoute("/parties/$id")({
@@ -40,7 +25,7 @@ export const Route = createFileRoute("/parties/$id")({
 });
 
 /** One labelled value; omitted entirely when empty, never rendered as "—". */
-function InfoRow({ label, value, ltr }: { label: string; value?: string; ltr?: boolean }) {
+function InfoRow({ label, value, ltr }: { label: string; value?: string | null; ltr?: boolean }) {
   if (!value) return null;
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
@@ -54,25 +39,18 @@ function InfoRow({ label, value, ltr }: { label: string; value?: string; ltr?: b
   );
 }
 
-function PartyDetailPage() {
+export function PartyDetailPage() {
   const { t } = useI18n();
   const { id } = Route.useParams();
-  const [version, setVersion] = useState(0);
-  const [editing, setEditing] = useState(false);
-  const [values, setValues] = useState<PartyFormValues | null>(null);
-  const [errors, setErrors] = useState<PartyFormErrors>({});
-  const [submitting, setSubmitting] = useState(false);
-
   const canView = can("party.view");
   const canManage = can("party.manage");
 
-  // Returns only the involvements this member is allowed to see; a file they
-  // cannot open is absent rather than redacted.
-  const detail = useMemo(
-    () => partyDetail(id),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` forces a re-read after a local mutation.
-    [id, version],
-  );
+  const query = useQuery({
+    queryKey: ["parties", "detail", id] as const,
+    queryFn: ({ signal }) => getParty(id, signal),
+    enabled: canView,
+  });
+  const party = query.data;
 
   if (!canView) {
     return (
@@ -85,66 +63,48 @@ function PartyDetailPage() {
     );
   }
 
-  if (!detail) {
+  if (query.isPending) {
     return (
       <AppLayout>
-        <div className="mx-auto max-w-lg py-16 text-center">
-          <p className="text-sm text-muted-foreground">{t("party.notFound")}</p>
-          <Link
-            to="/parties"
-            className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
-          >
-            {t("party.back")}
-          </Link>
+        <div className="mx-auto max-w-[1100px] space-y-4">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-48 w-full" />
         </div>
       </AppLayout>
     );
   }
 
-  const { party, dossiers: related } = detail;
-  const entity = isEntityPartyType(party.type);
-
-  const openEdit = () => {
-    setValues(
-      partyToForm({
-        type: party.type,
-        displayName: party.displayName,
-        nationalId: party.nationalId ?? "",
-        registrationNumber: party.registrationNumber ?? "",
-        iceNumber: party.iceNumber ?? "",
-        legalRepresentative: party.legalRepresentative ?? "",
-        phone: party.phone ?? "",
-        email: party.email ?? "",
-        addressLine: party.addressLine ?? "",
-        city: party.city ?? "",
-        notes: party.notes ?? "",
-      }),
+  if (query.isError) {
+    // A missing party and one the caller cannot access read identically — the
+    // API itself never discloses which (AGENTS.md §2).
+    const notFound = query.error instanceof ApiError && query.error.code === "RESOURCE_NOT_FOUND";
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-lg py-16 text-center">
+          <p className="text-sm text-muted-foreground">
+            {notFound ? t("party.notFound") : t("party.error.load")}
+          </p>
+          {notFound ? (
+            <Link
+              to="/parties"
+              className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
+            >
+              {t("party.back")}
+            </Link>
+          ) : (
+            <Button variant="outline" size="sm" className="mt-4" onClick={() => query.refetch()}>
+              {t("parties.retry")}
+            </Button>
+          )}
+        </div>
+      </AppLayout>
     );
-    setErrors({});
-    setEditing(true);
-  };
+  }
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!values) return;
-    const { input, errors: found } = validatePartyForm(values);
-    setErrors(found);
-    if (!input) return;
+  if (!party) return null;
 
-    setSubmitting(true);
-    try {
-      // Global identity only — a party's role in any file is untouched here.
-      const { type: _type, ...identity } = input;
-      updateParty(party.id, identity);
-      setVersion((v) => v + 1);
-      setEditing(false);
-      setSubmitting(false);
-      toast.success(t("party.toast.updated"));
-    } catch {
-      setSubmitting(false);
-      toast.error(t("party.error.save"));
-    }
-  };
+  const entity = isEntityPartyType(party.type);
 
   return (
     <AppLayout>
@@ -167,8 +127,13 @@ function PartyDetailPage() {
               </div>
             </div>
             {canManage && (
-              <Button variant="outline" onClick={openEdit}>
-                <Pencil className="me-2 h-4 w-4" /> {t("common.edit")}
+              <Button
+                variant="outline"
+                disabled
+                title={t("parties.write.soon")}
+                aria-disabled="true"
+              >
+                {t("common.edit")}
               </Button>
             )}
           </div>
@@ -209,25 +174,25 @@ function PartyDetailPage() {
           <h2 className="border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t("party.section.dossiers")}
           </h2>
-          {related.length === 0 ? (
+          {party.caseParties.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
               {t("party.noDossiers")}
             </p>
           ) : (
             <ul className="divide-y divide-border">
-              {related.map(({ caseParty, dossier }) => (
-                <li key={caseParty.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <Link to="/dossiers/$id" params={{ id: dossier.id }} className="min-w-0 flex-1">
-                    <span className="font-mono text-xs font-semibold text-navy hover:underline">
-                      {dossier.ref}
-                    </span>
-                    <div className="truncate text-sm text-foreground">{dossier.title}</div>
-                    <div className="truncate text-xs text-muted-foreground">{dossier.court}</div>
+              {party.caseParties.map((link) => (
+                <li key={link.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <Link
+                    to="/dossiers/$id"
+                    params={{ id: link.dossierId }}
+                    className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-navy hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{t("party.openDossier")}</span>
                   </Link>
                   <div className="flex flex-wrap items-center gap-2">
-                    <CasePartyRoleBadge role={caseParty.role} roleLabel={caseParty.roleLabel} />
-                    {caseParty.isFirmClient && <FirmClientBadge />}
-                    <StatusChip tone="navy">{t(`stage.${dossier.stage}`)}</StatusChip>
+                    <CasePartyRoleBadge role={link.role} roleLabel={link.roleLabel ?? undefined} />
+                    {link.isFirmClient && <FirmClientBadge />}
                   </div>
                 </li>
               ))}
@@ -235,25 +200,6 @@ function PartyDetailPage() {
           )}
         </section>
       </div>
-
-      <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-          {values && (
-            <form onSubmit={submit}>
-              <DialogHeader>
-                <DialogTitle>{t("party.dialog.edit")}</DialogTitle>
-                <DialogDescription>{t("party.dialog.editDesc")}</DialogDescription>
-              </DialogHeader>
-              <div className="py-4">
-                <PartyForm values={values} errors={errors} onChange={setValues} lockType />
-              </div>
-              <DialogFooter>
-                <FormActions onCancel={() => setEditing(false)} submitting={submitting} />
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
     </AppLayout>
   );
 }

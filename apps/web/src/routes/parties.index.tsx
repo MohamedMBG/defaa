@@ -1,33 +1,29 @@
-import { PARTY_PAGE_SIZE_DEFAULT, type PartyType } from "@dossier-calm/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Building2, ChevronRight, Plus, Search, User, Users } from "lucide-react";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  Building2,
+  ChevronRight,
+  Loader2,
+  Plus,
+  Search,
+  User,
+  Users,
+} from "lucide-react";
+import { useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
-import { FormActions, PartyForm } from "@/components/party-form";
 import { PartyTypeBadge } from "@/components/party-type-badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { PARTY_PAGE_SIZE_DEFAULT, listParties, type PartySummary } from "@/lib/api/parties";
+import { ApiError } from "@/lib/api/errors";
 import { useI18n } from "@/lib/i18n";
-import {
-  emptyPartyForm,
-  validatePartyForm,
-  type PartyFormErrors,
-  type PartyFormValues,
-} from "@/lib/party-form-values";
 import { PARTY_TYPE_FILTERS, identifierFor } from "@/lib/party-labels";
-import { accessibleDossierCount, createParty, listParties } from "@/lib/party-store";
 import { can } from "@/lib/session";
+import type { PartyType } from "@dossier-calm/contracts";
 
 export const Route = createFileRoute("/parties/")({
   head: () => ({
@@ -44,58 +40,66 @@ export const Route = createFileRoute("/parties/")({
   component: PartiesPage,
 });
 
-function PartiesPage() {
+function PartyRow({ party }: { party: PartySummary }) {
+  const identifier = identifierFor(party);
+  return (
+    <tr className="group hover:bg-accent/50">
+      <td className="px-4 py-3">
+        <Link to="/parties/$id" params={{ id: party.id }} className="flex items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy/8 text-navy">
+            {party.type === "PERSON" ? (
+              <User className="h-4 w-4" />
+            ) : (
+              <Building2 className="h-4 w-4" />
+            )}
+          </span>
+          <span className="font-medium text-foreground hover:underline">{party.displayName}</span>
+        </Link>
+      </td>
+      <td className="hidden px-4 py-3 md:table-cell">
+        <PartyTypeBadge type={party.type} />
+      </td>
+      {/* Latin identifiers stay LTR inside the RTL layout. */}
+      <td className="hidden px-4 py-3 text-start text-muted-foreground lg:table-cell" dir="ltr">
+        {identifier ?? <span className="text-muted-foreground">—</span>}
+      </td>
+      <td className="hidden px-4 py-3 text-start text-muted-foreground lg:table-cell" dir="ltr">
+        {party.phone ?? <span className="text-muted-foreground">—</span>}
+      </td>
+      <td className="px-4 py-3 text-muted-foreground">
+        <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+      </td>
+    </tr>
+  );
+}
+
+export function PartiesPage() {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [type, setType] = useState<PartyType | null>(null);
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<PartyFormValues>(emptyPartyForm);
-  const [errors, setErrors] = useState<PartyFormErrors>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [version, setVersion] = useState(0);
 
   const debouncedSearch = useDebouncedValue(search);
+  const trimmedSearch = debouncedSearch.trim();
   const canView = can("party.view");
   const canManage = can("party.manage");
+  const pageSize = PARTY_PAGE_SIZE_DEFAULT;
 
   // Server-side search, filter, and pagination — the browser never holds the
   // cabinet's whole party table.
-  const result = useMemo(
-    () =>
-      listParties({
-        search: debouncedSearch.trim() === "" ? undefined : debouncedSearch,
-        type: type ?? undefined,
-        page,
-        pageSize: PARTY_PAGE_SIZE_DEFAULT,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` forces a re-read after a local mutation.
-    [debouncedSearch, type, page, version],
-  );
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const { input, errors: found } = validatePartyForm(values);
-    setErrors(found);
-    // The dialog stays open on a failed submission so nothing typed is lost.
-    if (!input) return;
-
-    setSubmitting(true);
-    try {
-      const { duplicates } = createParty(input);
-      setVersion((v) => v + 1);
-      setOpen(false);
-      setValues(emptyPartyForm);
-      setErrors({});
-      setSubmitting(false);
-      toast.success(t("party.toast.created"));
-      // Advisory only — a possible duplicate never blocks recording a party.
-      if (duplicates.length > 0) toast(t("party.duplicate.title"));
-    } catch {
-      setSubmitting(false);
-      toast.error(t("party.error.save"));
-    }
+  const queryParams = {
+    search: trimmedSearch === "" ? undefined : trimmedSearch,
+    type: type ?? undefined,
+    page,
+    pageSize,
   };
+
+  const query = useQuery({
+    queryKey: ["parties", "list", queryParams] as const,
+    queryFn: ({ signal }) => listParties(queryParams, signal),
+    enabled: canView,
+    placeholderData: keepPreviousData,
+  });
 
   if (!canView) {
     return (
@@ -108,7 +112,14 @@ function PartiesPage() {
     );
   }
 
-  const isSearching = debouncedSearch.trim() !== "" || type !== null;
+  const isSearching = trimmedSearch !== "" || type !== null;
+  const items = query.data?.items ?? [];
+  const total = query.data?.total ?? 0;
+  const pages = query.data ? Math.max(1, Math.ceil(query.data.total / query.data.pageSize)) : 1;
+  const isInitialLoading = query.isPending;
+  const isRefetching = query.isFetching && !query.isPending;
+  const authorizationDenied =
+    query.error instanceof ApiError && query.error.code === "AUTHORIZATION_DENIED";
 
   return (
     <AppLayout>
@@ -122,7 +133,9 @@ function PartiesPage() {
           </div>
           {canManage && (
             <Button
-              onClick={() => setOpen(true)}
+              disabled
+              title={t("parties.write.soon")}
+              aria-disabled="true"
               className="bg-gold text-gold-foreground hover:bg-gold/90"
             >
               <Plus className="me-2 h-4 w-4" /> {t("parties.add")}
@@ -162,9 +175,14 @@ function PartiesPage() {
               </button>
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">
-            {t("parties.count", { shown: result.items.length, total: result.total })}
-          </span>
+          {query.isSuccess && (
+            <span className="text-xs text-muted-foreground">
+              {t("parties.count", { shown: items.length, total })}
+            </span>
+          )}
+          {isRefetching && (
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+          )}
         </div>
 
         <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card">
@@ -181,62 +199,50 @@ function PartiesPage() {
                 <th className="hidden px-4 py-3 text-start font-medium lg:table-cell">
                   {t("parties.col.phone")}
                 </th>
-                <th className="px-4 py-3 text-end font-medium">{t("parties.col.dossiers")}</th>
                 <th className="w-8" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
-              {result.items.map((party) => {
-                const identifier = identifierFor(party);
-                return (
-                  <tr key={party.id} className="group hover:bg-accent/50">
-                    <td className="px-4 py-3">
-                      <Link
-                        to="/parties/$id"
-                        params={{ id: party.id }}
-                        className="flex items-center gap-3"
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy/8 text-navy">
-                          {party.type === "PERSON" ? (
-                            <User className="h-4 w-4" />
-                          ) : (
-                            <Building2 className="h-4 w-4" />
-                          )}
-                        </span>
-                        <span className="font-medium text-foreground hover:underline">
-                          {party.displayName}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="hidden px-4 py-3 md:table-cell">
-                      <PartyTypeBadge type={party.type} />
-                    </td>
-                    {/* Latin identifiers stay LTR inside the RTL layout. */}
-                    <td
-                      className="hidden px-4 py-3 text-start text-muted-foreground lg:table-cell"
-                      dir="ltr"
-                    >
-                      {identifier ?? <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td
-                      className="hidden px-4 py-3 text-start text-muted-foreground lg:table-cell"
-                      dir="ltr"
-                    >
-                      {party.phone ?? <span className="text-muted-foreground">—</span>}
-                    </td>
-                    {/* Counts only the files this member may open (AGENTS.md §4). */}
-                    <td className="px-4 py-3 text-end tabular-nums text-foreground">
-                      {accessibleDossierCount(party.id)}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+            <tbody
+              className={"divide-y divide-border" + (isRefetching ? " opacity-60" : "")}
+              aria-busy={isRefetching || isInitialLoading}
+            >
+              {isInitialLoading &&
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={`skeleton-${i}`} data-testid="party-row-skeleton">
+                    <td className="px-4 py-3" colSpan={5}>
+                      <Skeleton className="h-8 w-full" />
                     </td>
                   </tr>
-                );
-              })}
-              {result.items.length === 0 && (
+                ))}
+
+              {!isInitialLoading && query.isError && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-16 text-center">
+                  <td colSpan={5} className="px-4 py-16 text-center">
+                    <AlertTriangle className="mx-auto h-8 w-8 text-destructive" />
+                    <div className="mt-3 text-sm font-medium text-foreground">
+                      {authorizationDenied
+                        ? t("api.error.authorizationDenied")
+                        : t("parties.error.load")}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-4"
+                      onClick={() => query.refetch()}
+                    >
+                      {t("parties.retry")}
+                    </Button>
+                  </td>
+                </tr>
+              )}
+
+              {!isInitialLoading &&
+                !query.isError &&
+                items.map((party) => <PartyRow key={party.id} party={party} />)}
+
+              {!isInitialLoading && !query.isError && items.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-16 text-center">
                     <Users className="mx-auto h-8 w-8 text-muted-foreground" />
                     {isSearching ? (
                       <div className="mt-3 text-sm text-muted-foreground">
@@ -250,14 +256,6 @@ function PartiesPage() {
                         <div className="mt-1 text-sm text-muted-foreground">
                           {t("parties.empty.desc")}
                         </div>
-                        {canManage && (
-                          <Button
-                            onClick={() => setOpen(true)}
-                            className="mt-4 bg-gold text-gold-foreground hover:bg-gold/90"
-                          >
-                            <Plus className="me-2 h-4 w-4" /> {t("parties.add")}
-                          </Button>
-                        )}
                       </>
                     )}
                   </td>
@@ -267,16 +265,16 @@ function PartiesPage() {
           </table>
         </div>
 
-        {result.pages > 1 && (
+        {query.isSuccess && pages > 1 && (
           <div className="mt-4 flex items-center justify-between gap-3">
             <span className="text-xs text-muted-foreground">
-              {t("parties.page", { page: result.page, pages: result.pages })}
+              {t("parties.page", { page, pages })}
             </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={result.page <= 1}
+                disabled={page <= 1 || isRefetching}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
                 {t("parties.prev")}
@@ -284,7 +282,7 @@ function PartiesPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={result.page >= result.pages}
+                disabled={page >= pages || isRefetching}
                 onClick={() => setPage((p) => p + 1)}
               >
                 {t("parties.next")}
@@ -293,23 +291,6 @@ function PartiesPage() {
           </div>
         )}
       </div>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-          <form onSubmit={submit}>
-            <DialogHeader>
-              <DialogTitle>{t("party.dialog.create")}</DialogTitle>
-              <DialogDescription>{t("party.dialog.createDesc")}</DialogDescription>
-            </DialogHeader>
-            <div className="py-4">
-              <PartyForm values={values} errors={errors} onChange={setValues} />
-            </div>
-            <DialogFooter>
-              <FormActions onCancel={() => setOpen(false)} submitting={submitting} />
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </AppLayout>
   );
 }

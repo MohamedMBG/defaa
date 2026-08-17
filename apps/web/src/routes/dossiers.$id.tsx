@@ -497,7 +497,7 @@ export function DossierPage() {
           </TabsContent>
 
           <TabsContent value="parties" className="mt-6">
-            <CasePartiesPanel dossierRef={d.internalReference} />
+            <CasePartiesPanel dossierId={d.id} />
           </TabsContent>
         </Tabs>
       </div>
