@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./client", () => ({ apiClient: { get: vi.fn() } }));
 
 import { apiClient } from "./client";
-import { listDossiers } from "./dossiers";
+import { getDossier, listDossiers } from "./dossiers";
 
 const mockedGet = vi.mocked(apiClient.get);
 
@@ -118,5 +118,58 @@ describe("listDossiers — response parsing", () => {
     });
 
     await expect(listDossiers({ page: 1, pageSize: 25 })).rejects.toBeTruthy();
+  });
+});
+
+describe("getDossier", () => {
+  it("requests the dossier by id and passes the AbortSignal through", async () => {
+    const controller = new AbortController();
+    mockedGet.mockResolvedValue({
+      id: "11111111-1111-1111-1111-111111111111",
+      internalReference: "REF-1",
+      courtReference: null,
+      title: "نزاع عقاري",
+      category: "REAL_ESTATE",
+      stage: "PLEADING",
+      status: "ACTIVE",
+      court: null,
+      city: null,
+      chamber: null,
+      openedAt: null,
+      nextActionText: null,
+      nextActionAt: null,
+      isRestricted: false,
+      notes: null,
+    });
+
+    const result = await getDossier("11111111-1111-1111-1111-111111111111", controller.signal);
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      "/dossiers/11111111-1111-1111-1111-111111111111",
+      controller.signal,
+    );
+    expect(result.title).toBe("نزاع عقاري");
+  });
+
+  it("rejects a response with a fabricated field not in the real contract", async () => {
+    mockedGet.mockResolvedValue({
+      id: "11111111-1111-1111-1111-111111111111",
+      internalReference: "REF-1",
+      courtReference: null,
+      title: "x",
+      category: "CIVIL",
+      stage: "PLEADING",
+      status: "not-a-real-status",
+      court: null,
+      city: null,
+      chamber: null,
+      openedAt: null,
+      nextActionText: null,
+      nextActionAt: null,
+      isRestricted: false,
+      notes: null,
+    });
+
+    await expect(getDossier("11111111-1111-1111-1111-111111111111")).rejects.toBeTruthy();
   });
 });
