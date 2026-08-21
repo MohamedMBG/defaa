@@ -48,8 +48,9 @@ The seed does not create a session, and it cannot: a session exists only after a
 real OIDC login, and only the identity provider knows a user's `sub`. Two paths:
 
 1. **Default — invitation.** The seed leaves a `PENDING` `OWNER` invitation for
-   `DEV_SEED_OWNER_EMAIL` (default `dev-lawyer@example.invalid`). Register that
-   address as a user in local Keycloak. The first login consumes the invitation
+   `DEV_SEED_OWNER_EMAIL` (default `dev-lawyer@example.invalid`, which the
+   imported Keycloak realm already registers). The first login consumes the
+   invitation
    through the ordinary accept-on-login path and that account becomes an owner
    of the dev cabinet.
 2. **Known subject.** If you already know your Keycloak user's `sub`, set
@@ -62,17 +63,59 @@ required before any login is possible.
 
 ## Authentication Configuration
 
-Local Keycloak runs at `http://localhost:8080`, and `.env.example` includes the
-intended local issuer URL:
+The Vite dev server takes `http://localhost:8080`, so local Keycloak is
+published on `http://localhost:8081` (override with `KEYCLOAK_PORT`).
+`.env.example` carries the matching values:
 
 ```text
-OIDC_ISSUER_URL=http://localhost:8080/realms/dossier-calm
+APP_BASE_URL=http://localhost:8080
+OIDC_ISSUER_URL=http://localhost:8081/realms/dossier-calm
 OIDC_CLIENT_ID=dossier-calm-local
 ```
 
+`pnpm infra:up` starts Keycloak with `--import-realm` and provisions
+`infra/docker/keycloak/dossier-calm-realm.json` on first run: the `dossier-calm`
+realm, the confidential client `dossier-calm-local` (PKCE S256, redirect URI
+`http://localhost:8080/api/v1/auth/callback`), and one development user.
+
+Development sign-in credentials — fictional, local only, and valid nowhere else:
+
+```text
+username  dev-lawyer   (email dev-lawyer@example.invalid)
+password  DevLawyer!2345
+```
+
+That address is the seed's default `DEV_SEED_OWNER_EMAIL`, so the first sign-in
+consumes the pending `OWNER` invitation and the account becomes an owner of the
+development cabinet. The Keycloak admin console is at `http://localhost:8081`
+with `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD` from `.env`.
+
+The realm is imported only when it does not already exist. After editing the
+realm file, recreate the container to re-import it:
+
+```sh
+docker compose --env-file .env -f infra/docker/docker-compose.yml rm -sfv keycloak
+pnpm infra:up
+```
+
+`start-dev` keeps its H2 database inside the container and the service mounts no
+volume for it, so recreating the container always re-imports the realm from
+scratch. The development user therefore carries a **pinned `id`**
+(`0f9f9f00-…0010`), which is the `sub` claim the API stores as
+`User.oidcSubject`. Without it every recreation would mint a new subject, the
+API would upsert a second user, and sign-in would fail with
+`NO_ACTIVE_MEMBERSHIP` because the seeded invitation had already been consumed
+by the previous subject. Keep that id stable.
+
+If you do hit `NO_ACTIVE_MEMBERSHIP` — for instance after registering a
+different Keycloak user — re-run `pnpm db:seed`. It re-opens the `PENDING`
+invitation so the next sign-in can claim it.
+
 OIDC-backed sessions are disabled by default with `AUTH_SESSIONS_ENABLED=false`,
 so `/api/v1/auth/login`, `/callback`, and `/logout` answer `404` until a
-developer opts in. When sessions are enabled, runtime validation requires:
+developer opts in. Set `AUTH_SESSIONS_ENABLED=true` in `.env` and restart
+`pnpm dev:api`; the API reads `.env` only at start, so a running process does
+not pick the change up. When sessions are enabled, runtime validation requires:
 
 - `APP_BASE_URL`;
 - `OIDC_ISSUER_URL`;
