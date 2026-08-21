@@ -13,6 +13,13 @@ import { PrismaService } from "../prisma.service.js";
 export interface MembershipSummary {
   id: string;
   userId: string;
+  /**
+   * The member's name, the one thing a team screen cannot be built without.
+   * Nothing else from `users` is exposed here — no email, no OIDC subject —
+   * because naming a colleague inside your own cabinet is ordinary team
+   * awareness while their login identity is not.
+   */
+  displayName: string;
   status: string;
   rolePreset: string;
   accessMode: string;
@@ -40,6 +47,24 @@ export class TeamService {
     private readonly audit: AuditService,
   ) {}
 
+  /**
+   * Names for the given users. `users` is global identity by design — no cabinet
+   * column, no RLS policy, and no grant to the tenant role — so it cannot be
+   * joined from inside a tenant transaction. It is read by primary key on the
+   * base connection instead, the same pattern `SessionIdentityService` already
+   * uses, and only ever for ids that came out of this cabinet's own memberships.
+   */
+  private async displayNames(userIds: string[]): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(userIds)] } },
+      select: { id: true, displayName: true },
+    });
+
+    return new Map(users.map((user) => [user.id, user.displayName]));
+  }
+
   async listMemberships(cabinetId: string): Promise<MembershipSummary[]> {
     const rows = await this.prisma.withTenant(cabinetId, (tx) =>
       tx.membership.findMany({
@@ -57,8 +82,13 @@ export class TeamService {
       }),
     );
 
+    const names = await this.displayNames(rows.map((row) => row.userId));
+
     return rows.map((row) => ({
       ...row,
+      // A membership's user is guaranteed by the foreign key, so the fallback is
+      // unreachable; it exists so a missing row could never crash the list.
+      displayName: names.get(row.userId) ?? "",
       permissions: row.permissions.map((grant) => grant.permission),
     }));
   }
@@ -146,16 +176,26 @@ export class TeamService {
       } as const;
     });
 
-    if (outcome.status === "OK") {
-      await this.audit.record({
-        cabinetId: context.cabinetId,
-        actorUserId: context.actorUserId,
-        action: "team.membership.updated",
-        requestId: context.requestId,
-        metadata: { targetMembershipId: targetId, fields: Object.keys(update) },
-      });
-    }
+    if (outcome.status !== "OK") return outcome;
 
-    return outcome;
+    await this.audit.record({
+      cabinetId: context.cabinetId,
+      actorUserId: context.actorUserId,
+      action: "team.membership.updated",
+      requestId: context.requestId,
+      metadata: { targetMembershipId: targetId, fields: Object.keys(update) },
+    });
+
+    // Resolved after the transaction, on the base connection, for the same
+    // reason `displayNames` documents: `users` is outside tenant scope.
+    const names = await this.displayNames([outcome.membership.userId]);
+
+    return {
+      status: "OK",
+      membership: {
+        ...outcome.membership,
+        displayName: names.get(outcome.membership.userId) ?? "",
+      },
+    };
   }
 }

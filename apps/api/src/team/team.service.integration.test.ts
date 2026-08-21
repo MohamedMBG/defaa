@@ -106,6 +106,9 @@ describeDb("TeamService.updateMembership", () => {
     if (outcome.status !== "OK") return;
     expect(outcome.membership.rolePreset).toBe("LAWYER");
     expect(outcome.membership.permissions.sort()).toEqual(["dossier.update", "dossier.view"]);
+    // The updated row carries the member's name, so the caller can render the
+    // result without a second lookup.
+    expect(outcome.membership.displayName).toBe("T");
 
     const row = await prisma.membership.findUniqueOrThrow({
       where: { id: targetMembershipId },
@@ -117,6 +120,20 @@ describeDb("TeamService.updateMembership", () => {
       where: { cabinetId, action: "team.membership.updated" },
     });
     expect(audit).not.toBeNull();
+  });
+
+  it("lists memberships with the member's name and nothing else from users", async () => {
+    const rows = await team.listMemberships(cabinetId);
+
+    const target = rows.find((row) => row.id === targetMembershipId);
+    expect(target?.displayName).toBe("T");
+    expect(rows.find((row) => row.id === ownerMembershipId)?.displayName).toBe("O");
+
+    // Identity beyond the name stays out of the team surface: the login subject
+    // and the address are not the cabinet's business.
+    const serialized = JSON.stringify(rows);
+    expect(serialized).not.toContain("@x.test");
+    expect(serialized).not.toContain(`s-${targetUser}`);
   });
 
   it("denies modifying your own membership", async () => {

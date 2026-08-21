@@ -116,6 +116,24 @@ calls `canAdministerMembershipUpdate`, which requires `team.manage_roles` for a
 role or grant change and `team.manage_access` for an access-mode or language
 change, and refuses self-modification.
 
+Both membership routes answer the same `MembershipSummary`: `id`, `userId`,
+`displayName`, `status`, `rolePreset`, `accessMode`, `language`, and the
+membership's explicit `permissions`. `PATCH` returns the stored row, so a client
+refreshes from what the server actually wrote rather than from what it sent.
+
+- `displayName` is the only field taken from `users`. The address and the OIDC
+  subject are not exposed: naming a colleague inside your own cabinet is
+  ordinary team awareness, their login identity is not. It is read by primary
+  key on the base connection, because `users` is global identity with no cabinet
+  column, no RLS policy, and no grant to the tenant role — the same pattern
+  `SessionIdentityService` uses, and only ever for ids that came out of this
+  cabinet's own memberships.
+- `permissions` is the membership's explicit grant set, never the role preset's
+  defaults, so a membership whose grants diverge from its preset is reported
+  honestly.
+- The list covers the caller's cabinet only (`withTenant`) and excludes
+  soft-deleted memberships, ordered oldest first.
+
 ### Dossiers (الملفات)
 
 Implemented in `apps/api/src/dossiers/`. Every route is tenant-scoped through
