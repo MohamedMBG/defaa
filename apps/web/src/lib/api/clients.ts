@@ -1,6 +1,9 @@
 import {
   CLIENT_PAGE_SIZE_DEFAULT,
   clientStatusSchema,
+  dossierStageSchema,
+  dossierStatusSchema,
+  partyRoleSchema,
   partyTypeSchema,
   type ClientStatus,
 } from "@dossier-calm/contracts";
@@ -63,6 +66,43 @@ export async function listClients(
 ): Promise<ClientPage> {
   const body = await apiClient.get<unknown>(`/clients?${buildQuery(params)}`, signal);
   return clientPageSchema.parse(body);
+}
+
+/**
+ * One dossier this client is the firm's client in, as `ClientService` returns
+ * it. `role` is the client's legal role in THAT file (مدعي، مدعى عليه…), not a
+ * property of the client, and `roleLabel` is free text only meaningful with
+ * `OTHER` — the API enforces that pairing.
+ */
+const clientDossierSchema = z.object({
+  dossierId: z.string().uuid(),
+  casePartyId: z.string().uuid(),
+  internalReference: z.string(),
+  title: z.string(),
+  status: dossierStatusSchema,
+  stage: dossierStageSchema,
+  role: partyRoleSchema,
+  roleLabel: z.string().nullable(),
+});
+
+export type ClientDossier = z.infer<typeof clientDossierSchema>;
+
+/**
+ * `GET /api/v1/clients/:id`. Extends the summary with the client's dossiers —
+ * and ONLY the ones the caller may open. A client may be involved in files this
+ * member cannot reach; the API omits those rows, so any count derived from this
+ * array is already the honest one and must not be "corrected" client-side.
+ */
+const clientDetailSchema = clientSummarySchema.extend({
+  dossiers: z.array(clientDossierSchema),
+});
+
+export type ClientDetail = z.infer<typeof clientDetailSchema>;
+
+/** One client by id. A client in another cabinet is a 404, like one that never existed. */
+export async function getClient(id: string, signal?: AbortSignal): Promise<ClientDetail> {
+  const body = await apiClient.get<unknown>(`/clients/${id}`, signal);
+  return clientDetailSchema.parse(body);
 }
 
 export { CLIENT_PAGE_SIZE_DEFAULT };

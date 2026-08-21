@@ -1,19 +1,24 @@
+import { isEntityPartyType } from "@dossier-calm/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Building2, ChevronLeft, ChevronRight, FolderPlus, Landmark, User } from "lucide-react";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { Building2, ChevronLeft, ChevronRight, ExternalLink, User } from "lucide-react";
 
 import { AppLayout } from "@/components/app-layout";
+import { CasePartyRoleBadge, PartyTypeBadge } from "@/components/party-type-badge";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getClient, type ClientDossier } from "@/lib/api/clients";
+import { ApiError } from "@/lib/api/errors";
+import { clientStatusKey, clientStatusTone } from "@/lib/client-labels";
+import { dossierStageKey, dossierStatusKey, dossierStatusTone } from "@/lib/dossier-labels";
 import { useI18n, uiLocale } from "@/lib/i18n";
-import { clients, dossiers } from "@/lib/mock-data";
-import { accessibleDossierRefs } from "@/lib/party-store";
 import { can } from "@/lib/session";
 
 export const Route = createFileRoute("/clients/$id")({
-  head: ({ params }) => ({
+  head: () => ({
     meta: [
-      { title: `الموكل ${params.id} — مكتب الفجر` },
+      { title: "بطاقة الموكل — مكتب الفجر" },
       { name: "description", content: "بطاقة الموكل وملفاته لدى المكتب." },
       { property: "og:title", content: "الموكل — مكتب الفجر" },
       { property: "og:description", content: "بطاقة الموكل وملفاته لدى المكتب." },
@@ -22,8 +27,10 @@ export const Route = createFileRoute("/clients/$id")({
   component: ClientDetailPage,
 });
 
+type TFn = ReturnType<typeof useI18n>["t"];
+
 /** One labelled value; omitted when empty rather than rendered as a dash. */
-function InfoRow({ label, value, ltr }: { label: string; value?: string; ltr?: boolean }) {
+function InfoRow({ label, value, ltr }: { label: string; value?: string | null; ltr?: boolean }) {
   if (!value) return null;
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
@@ -37,36 +44,98 @@ function InfoRow({ label, value, ltr }: { label: string; value?: string; ltr?: b
   );
 }
 
-function ClientDetailPage() {
+function DossierRow({ dossier, t }: { dossier: ClientDossier; t: TFn }) {
+  return (
+    <li>
+      <Link
+        to="/dossiers/$id"
+        params={{ id: dossier.dossierId }}
+        aria-label={t("dossiers.open", { ref: dossier.internalReference })}
+        className="group flex flex-wrap items-center gap-3 px-4 py-3.5 transition-colors hover:bg-accent/60"
+      >
+        <div className="min-w-0 flex-1">
+          <span className="font-mono text-xs font-semibold text-navy">
+            {dossier.internalReference}
+          </span>
+          <div className="truncate text-sm font-medium text-foreground">{dossier.title}</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The client's legal role in THIS file, not a property of the client. */}
+          <CasePartyRoleBadge role={dossier.role} roleLabel={dossier.roleLabel ?? undefined} />
+          <StatusChip tone="navy">{t(dossierStageKey(dossier.stage))}</StatusChip>
+          <StatusChip tone={dossierStatusTone(dossier.status)}>
+            {t(dossierStatusKey(dossier.status))}
+          </StatusChip>
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl-flip transition-transform group-hover:translate-x-0.5" />
+      </Link>
+    </li>
+  );
+}
+
+export function ClientDetailPage() {
   const { t } = useI18n();
   const { id } = Route.useParams();
+  const canView = can("client.view");
+  const canViewParty = can("party.view");
 
-  const client = clients.find((c) => c.id === id);
-  const canCreateDossier = can("dossier.create");
+  const query = useQuery({
+    queryKey: ["clients", "detail", id] as const,
+    queryFn: ({ signal }) => getClient(id, signal),
+    enabled: canView,
+  });
+  const client = query.data;
 
-  if (!client) {
+  if (!canView) {
     return (
       <AppLayout>
         <div className="mx-auto max-w-lg py-16 text-center">
-          <p className="text-sm text-muted-foreground">{t("client.notFound")}</p>
-          <Link
-            to="/clients"
-            className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
-          >
-            {t("client.back")}
-          </Link>
+          <p className="text-sm text-muted-foreground">{t("clients.unauthorized")}</p>
         </div>
       </AppLayout>
     );
   }
 
-  // The client's files, filtered to the ones this member may open. A confidential
-  // file they cannot access is absent — and absent from the count above it too.
-  const owned = dossiers.filter((d) => d.clientId === client.id);
-  const visible = accessibleDossierRefs(owned.map((d) => d.ref));
-  const clientDossiers = owned.filter((d) => visible.has(d.ref));
+  if (query.isPending) {
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-[1100px] space-y-4" data-testid="client-detail-skeleton">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </AppLayout>
+    );
+  }
 
-  const isOrganization = client.type === "organization";
+  if (query.isError) {
+    // An unreachable client and one that does not exist are the same 404 by
+    // design, and the page says the same thing for both.
+    const notFound = query.error instanceof ApiError && query.error.code === "RESOURCE_NOT_FOUND";
+    return (
+      <AppLayout>
+        <div className="mx-auto max-w-lg py-16 text-center">
+          <p className="text-sm text-muted-foreground">
+            {notFound ? t("client.notFound") : t("clients.error.load")}
+          </p>
+          {notFound ? (
+            <Link
+              to="/clients"
+              className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
+            >
+              {t("client.back")}
+            </Link>
+          ) : (
+            <Button variant="outline" size="sm" className="mt-4" onClick={() => query.refetch()}>
+              {t("clients.retry")}
+            </Button>
+          )}
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (!client) return null;
 
   return (
     <AppLayout>
@@ -82,29 +151,43 @@ function ClientDetailPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy/8 text-navy">
-                {isOrganization ? <Building2 className="h-5 w-5" /> : <User className="h-5 w-5" />}
+                {isEntityPartyType(client.partyType) ? (
+                  <Building2 className="h-5 w-5" />
+                ) : (
+                  <User className="h-5 w-5" />
+                )}
               </span>
               <div className="min-w-0">
-                <h1 className="text-display text-3xl text-foreground md:text-4xl">{client.name}</h1>
+                <h1 className="text-display text-3xl text-foreground md:text-4xl">
+                  {client.displayName}
+                </h1>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <StatusChip tone="neutral">
-                    {isOrganization ? t("clients.type.organization") : t("clients.type.individual")}
+                  <PartyTypeBadge type={client.partyType} />
+                  <StatusChip tone={clientStatusTone(client.status)}>
+                    {t(clientStatusKey(client.status))}
                   </StatusChip>
-                  <StatusChip tone={client.status === "active" ? "success" : "neutral"}>
-                    {client.status === "active" ? t("status.active") : t("status.inactive")}
-                  </StatusChip>
+                  {/*
+                   * No separate "archived" chip: the API writes `archivedAt` and
+                   * `status = ARCHIVED` together under a CHECK constraint, so the
+                   * status chip above already says it once.
+                   */}
                   <StatusChip tone="navy">
-                    {t("client.dossierCount", { count: clientDossiers.length })}
+                    {t("client.dossierCount", { count: client.dossiers.length })}
                   </StatusChip>
                 </div>
               </div>
             </div>
-            {canCreateDossier && (
-              <Button
-                className="bg-gold text-gold-foreground hover:bg-gold/90"
-                onClick={() => toast(t("new.toast.dossier"))}
-              >
-                <FolderPlus className="me-2 h-4 w-4" /> {t("new.dossier")}
+
+            {/*
+             * Identity — name, CIN/RC/ICE, contact — belongs to the party and is
+             * edited there (ADR 0013), so this links out instead of duplicating
+             * a second, drifting copy of it.
+             */}
+            {canViewParty && (
+              <Button variant="outline" asChild>
+                <Link to="/parties/$id" params={{ id: client.partyId }}>
+                  <ExternalLink className="me-2 h-4 w-4" /> {t("client.viewParty")}
+                </Link>
               </Button>
             )}
           </div>
@@ -115,69 +198,32 @@ function ClientDetailPage() {
             {t("client.section.info")}
           </h2>
           <dl className="divide-y divide-border px-4 py-2">
-            <InfoRow label={t("client.field.phone")} value={client.phone} ltr />
-            <InfoRow label={t("client.field.email")} value={client.email} ltr />
+            <InfoRow label={t("client.field.reference")} value={client.reference} ltr />
             <InfoRow
-              label={t("client.field.language")}
-              value={client.language === "ar" ? t("clients.lang.ar") : t("clients.lang.fr")}
+              label={t("client.field.since")}
+              value={client.clientSince?.toLocaleDateString(uiLocale)}
             />
-            <InfoRow
-              label={t("client.field.balance")}
-              value={
-                client.balanceMAD > 0
-                  ? `${client.balanceMAD.toLocaleString(uiLocale)} MAD`
-                  : undefined
-              }
-            />
+            {/* Status is not repeated here — the header chip already carries it. */}
+            {/* Notes about the REPRESENTATION, not about the party's identity. */}
+            <InfoRow label={t("client.field.notes")} value={client.notes} />
           </dl>
+          {!client.reference && !client.clientSince && !client.notes && (
+            <p className="px-4 pb-4 text-sm text-muted-foreground">{t("client.noInfo")}</p>
+          )}
         </section>
 
         <section className="mt-6 rounded-lg border border-border bg-card">
           <h2 className="border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t("client.section.dossiers")}
           </h2>
-          {clientDossiers.length === 0 ? (
+          {client.dossiers.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
               {t("client.noDossiers")}
             </p>
           ) : (
             <ul className="divide-y divide-border">
-              {clientDossiers.map((dossier) => (
-                <li key={dossier.id}>
-                  <Link
-                    to="/dossiers/$id"
-                    params={{ id: dossier.id }}
-                    className="group flex flex-wrap items-center gap-3 px-4 py-3.5 transition-colors hover:bg-accent/60"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="font-mono text-xs font-semibold text-navy">
-                        {dossier.ref}
-                      </span>
-                      <div className="truncate text-sm font-medium text-foreground">
-                        {dossier.title}
-                      </div>
-                      <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                        <Landmark className="h-3 w-3 shrink-0" />
-                        {dossier.court}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusChip tone="navy">{t(`stage.${dossier.stage}`)}</StatusChip>
-                      <StatusChip
-                        tone={
-                          dossier.urgency === "high"
-                            ? "danger"
-                            : dossier.urgency === "medium"
-                              ? "warning"
-                              : "neutral"
-                        }
-                      >
-                        {dossier.nextAction}
-                      </StatusChip>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl-flip transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                </li>
+              {client.dossiers.map((dossier) => (
+                <DossierRow key={dossier.casePartyId} dossier={dossier} t={t} />
               ))}
             </ul>
           )}

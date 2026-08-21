@@ -34,9 +34,9 @@ vi.mock("@/lib/session", async () => {
   return { ...actual, can: vi.fn() };
 });
 
-// The parties tab renders `CasePartiesPanel`, which reaches into the
-// still-mock `party-store`. Stubbed here so this suite tests the dossier
-// detail screen only, not the unrelated party-list prototype.
+// The parties tab renders `CasePartiesPanel`, which runs its own query against
+// `GET /dossiers/:id/parties`. Stubbed here so this suite tests the dossier
+// detail screen only, not the case-parties panel it embeds.
 vi.mock("@/components/case-parties-panel", () => ({
   CasePartiesPanel: () => <div data-testid="case-parties-panel" />,
 }));
