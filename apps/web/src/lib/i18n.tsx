@@ -49,6 +49,7 @@ export const ar: Dict = {
   "search.placeholder": "ابحث عن موكل، ملف، وثيقة…",
   "search.empty": "لا توجد نتائج لـ «{q}».",
   "search.hint": "اكتب للبحث في الموكلين والملفات.",
+  "search.loading": "جارٍ البحث…",
   "search.group.clients": "الموكلون",
   "search.group.dossiers": "الملفات",
 
