@@ -29,13 +29,14 @@ import { useI18n, uiLocale, type TParams } from "@/lib/i18n";
 import { can } from "@/lib/session";
 import { getDossier, type DossierSummary } from "@/lib/api/dossiers";
 import { ApiError } from "@/lib/api/errors";
+import { listMemberships, type MembershipSummary } from "@/lib/api/team";
 import {
   dossierCategoryKey,
   dossierStageKey,
   dossierStatusKey,
   dossierStatusTone,
 } from "@/lib/dossier-labels";
-import { cabinetMembers, documents as docs, tasks as allTasks } from "@/lib/mock-data";
+import { documents as docs, tasks as allTasks } from "@/lib/mock-data";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -567,9 +568,24 @@ function RecordOutcomeDialog({
   const [notes, setNotes] = useState("");
   const [nextDate, setNextDate] = useState("");
   const [nextAction, setNextAction] = useState("");
-  const [responsible, setResponsible] = useState(cabinetMembers[0].name);
+  const [responsible, setResponsible] = useState("");
   const [deadline, setDeadline] = useState("");
   const [reminder, setReminder] = useState<string>("3d");
+
+  // Fetched only while the dialog is open — the picker's only use of the
+  // team, so there is no reason to hold it in cache when the dialog is closed.
+  const membersQuery = useQuery({
+    queryKey: ["team", "memberships"] as const,
+    queryFn: ({ signal }) => listMemberships(signal),
+    enabled: open,
+  });
+  const members: MembershipSummary[] = membersQuery.data ?? [];
+
+  useEffect(() => {
+    if (responsible === "" && members.length > 0) {
+      setResponsible(members[0].displayName);
+    }
+  }, [members, responsible]);
 
   const reset = () => {
     setStep(1);
@@ -577,7 +593,7 @@ function RecordOutcomeDialog({
     setNotes("");
     setNextDate("");
     setNextAction("");
-    setResponsible(cabinetMembers[0].name);
+    setResponsible("");
     setDeadline("");
     setReminder("3d");
   };
@@ -679,9 +695,9 @@ function RecordOutcomeDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {cabinetMembers.map((m) => (
-                      <SelectItem key={m.id} value={m.name}>
-                        {m.name}
+                    {members.map((m) => (
+                      <SelectItem key={m.id} value={m.displayName}>
+                        {m.displayName}
                       </SelectItem>
                     ))}
                   </SelectContent>
