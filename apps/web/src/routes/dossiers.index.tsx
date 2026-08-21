@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AlertTriangle, ChevronRight, FolderOpen, Loader2, Lock, Search } from "lucide-react";
+import { AlertTriangle, ChevronRight, FolderOpen, Loader2, Lock, Plus, Search } from "lucide-react";
 
 import { AppLayout } from "@/components/app-layout";
+import { NewDossierDialog } from "@/components/new-dossier-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,10 +105,14 @@ function DossierRow({ dossier, t }: { dossier: DossierSummary; t: TFn }) {
 
 export function DossiersPage() {
   const { t } = useI18n();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const canView = can("dossier.view");
+  const canCreate = can("dossier.create");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<DossierStatus | null>(null);
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const debouncedSearch = useDebouncedValue(search);
   const trimmedSearch = debouncedSearch.trim();
@@ -153,11 +158,21 @@ export function DossiersPage() {
   return (
     <AppLayout>
       <div className="mx-auto max-w-[1400px]">
-        <div>
-          <h1 className="text-display text-3xl text-foreground md:text-4xl">
-            {t("dossiers.title")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("dossiers.subtitle")}</p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-display text-3xl text-foreground md:text-4xl">
+              {t("dossiers.title")}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t("dossiers.subtitle")}</p>
+          </div>
+          {canCreate && (
+            <Button
+              className="bg-gold text-gold-foreground hover:bg-gold/90"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="me-2 h-4 w-4" /> {t("dossier.new.action")}
+            </Button>
+          )}
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -300,6 +315,18 @@ export function DossiersPage() {
           </div>
         )}
       </div>
+
+      <NewDossierDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(dossier) => {
+          // Every cached page of the list is now stale — a new dossier can land
+          // on any of them under the current sort — so the whole list key is
+          // invalidated rather than one page patched.
+          void queryClient.invalidateQueries({ queryKey: ["dossiers", "list"] });
+          void navigate({ to: "/dossiers/$id", params: { id: dossier.id } });
+        }}
+      />
     </AppLayout>
   );
 }

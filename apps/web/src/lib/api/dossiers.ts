@@ -4,8 +4,10 @@ import {
   dossierStageSchema,
   dossierStatusSchema,
   type DossierCategory,
+  type DossierCreate,
   type DossierStage,
   type DossierStatus,
+  type DossierUpdate,
 } from "@dossier-calm/contracts";
 import { z } from "zod";
 
@@ -81,6 +83,53 @@ export async function listDossiers(
  * deliberately indistinguishable (AGENTS.md §2). */
 export async function getDossier(id: string, signal?: AbortSignal): Promise<DossierSummary> {
   const body = await apiClient.get<unknown>(`/dossiers/${id}`, signal);
+  return dossierSummarySchema.parse(body);
+}
+
+/**
+ * Dates cross the wire as ISO strings. `dossierCreateSchema` and
+ * `dossierUpdateSchema` coerce them back server-side, and sending a `Date`
+ * directly would serialise to the same string anyway — this makes that explicit
+ * rather than relying on `JSON.stringify`.
+ */
+function serialize<T extends Record<string, unknown>>(input: T): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(input).map(([key, value]) => [
+      key,
+      value instanceof Date ? value.toISOString() : value,
+    ]),
+  );
+}
+
+/**
+ * Creates a dossier.
+ *
+ * The payload is typed by `DossierCreate` from `@dossier-calm/contracts` — the
+ * very schema the API parses it with — so a field the API would reject cannot be
+ * sent by accident, and `cabinetId`, `version`, or the archive columns cannot be
+ * mass-assigned from here.
+ *
+ * Throws `ApiError` with `code: "CONFLICT"` (409) when another dossier in the
+ * cabinet already uses the internal reference, and `"VALIDATION_FAILED"` (422)
+ * with `fieldErrors` for anything the schema refuses. Marking a new dossier
+ * confidential additionally needs `dossier.restrict`, refused as
+ * `"AUTHORIZATION_DENIED"` (403).
+ */
+export async function createDossier(input: DossierCreate): Promise<DossierSummary> {
+  const body = await apiClient.post<unknown>("/dossiers", serialize(input));
+  return dossierSummarySchema.parse(body);
+}
+
+/**
+ * Applies a partial update and returns the stored dossier, so a caller refreshes
+ * from what the server actually wrote rather than from what it sent.
+ *
+ * The same conflict and validation codes as `createDossier` apply. There is no
+ * client-supplied version: `version` is bumped server-side and the update schema
+ * does not accept one, so this is a last-write-wins update by design.
+ */
+export async function updateDossier(id: string, update: DossierUpdate): Promise<DossierSummary> {
+  const body = await apiClient.patch<unknown>(`/dossiers/${id}`, serialize(update));
   return dossierSummarySchema.parse(body);
 }
 
