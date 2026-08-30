@@ -133,4 +133,20 @@ export async function updateDossier(id: string, update: DossierUpdate): Promise<
   return dossierSummarySchema.parse(body);
 }
 
+/**
+ * Archives a dossier — the only removal the API offers. A law firm does not
+ * hard-delete a file it is required to keep, so `DELETE /dossiers/:id` is a
+ * soft archive: the row, its parties, and its access rules survive and the
+ * dossier drops out of the default list. Answers 204 with no body, and is
+ * idempotent — archiving an already-archived dossier changes nothing.
+ *
+ * Needs `dossier.archive`; without it the API answers
+ * `"AUTHORIZATION_DENIED"` (403). An id that does not exist or is not visible
+ * to the caller is `"RESOURCE_NOT_FOUND"` (404) — the two are deliberately
+ * indistinguishable (AGENTS.md §2).
+ */
+export async function archiveDossier(id: string): Promise<void> {
+  await apiClient.delete<void>(`/dossiers/${id}`);
+}
+
 export { DOSSIER_PAGE_SIZE_DEFAULT };

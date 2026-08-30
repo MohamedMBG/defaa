@@ -80,6 +80,17 @@ enum DossierCategory {
   ADMINISTRATIVE
   LABOR
   REAL_ESTATE
+  PRESIDENT_URGENT
+  PRESIDENT_PAYMENT_ORDER
+  PRESIDENT_REQUEST_ORDER
+  PRESIDENT_PRECAUTIONARY_ATTACHMENT
+  PRESIDENT_THIRD_PARTY_ATTACHMENT
+  PRESIDENT_PRELIMINARY_REGISTRATION
+  PRESIDENT_REAL_ESTATE_WARNING
+  PRESIDENT_RENT_WARNING
+  PRESIDENT_REFERRAL
+  PRESIDENT_COUNSEL_CHAMBER
+  PRESIDENT_OTHER
   OTHER
 }
 
@@ -136,20 +147,137 @@ enum PartyRole {
   OTHER
 }
 
+/// Lifecycle of ONE hearing. Mirrors HEARING_STATUSES in @dossier-calm/contracts
+/// (hearings.ts). SCHEDULED is the only state a hearing is created in; the other
+/// four are OUTCOMES, written solely by the record-result endpoint
+/// (`hearing.record_result`). CANCELLED is the hearing's only removal — there is
+/// no `deletedAt`, because a file's procedural history is evidence.
+enum HearingStatus {
+  SCHEDULED
+  HELD
+  POSTPONED
+  ADJOURNED_FOR_DELIBERATION
+  CANCELLED
+}
+
+/// Why the court sits. Mirrors HEARING_PURPOSES in contracts. Closed enum for
+/// the same reason PartyRole is one, with OTHER plus the free-text
+/// `purposeLabel` as the escape hatch so an unusual sitting never blocks on a
+/// migration.
+enum HearingPurpose {
+  FIRST_HEARING
+  PLEADING
+  EVIDENCE
+  EXPERT_REPORT
+  DELIBERATION
+  JUDGMENT
+  ENFORCEMENT
+  OTHER
+}
+
+/// Which legal period is running. Mirrors DEADLINE_KINDS in contracts.
+/// APPEAL, CASSATION, and OPPOSITION are the periods whose loss is
+/// irreversible; they are why `isCritical` and independent verification exist.
+enum DeadlineKind {
+  APPEAL
+  CASSATION
+  OPPOSITION
+  FILING
+  EVIDENCE_SUBMISSION
+  PAYMENT
+  ENFORCEMENT
+  ADMINISTRATIVE
+  OTHER
+}
+
+/// Lifecycle of a deadline. Mirrors DEADLINE_STATUSES in contracts — three
+/// states and no more.
+///
+/// There is deliberately NO `DISMISSED` and NO `SNOOZED`. AGENTS.md §2 requires
+/// that reading or dismissing a notification never completes a deadline, and the
+/// cheapest way to guarantee it is to give the notification layer nothing to
+/// write here: a reminder's read state belongs to the reminder, not to the legal
+/// record. COMPLETED and CANCELLED are terminal, each stamps its own timestamp
+/// and actor, and CHECK constraints refuse to let them disagree with `status`.
+enum DeadlineStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum DeadlineReminderKind {
+  BEFORE_48H
+}
+
+enum DeadlineReminderStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CASH
+  CHECK
+  CREDIT_CARD
+  MOBILE_PAYMENT
+  OTHER
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIAL
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  DEADLINE
+  ASSIGNMENT
+  SYSTEM
+}
+
 model Cabinet {
   id          String        @id @default(uuid()) @db.Uuid
   name        String
+  addressLine String?       @map("address_line")
+  iceNumber   String?       @map("ice_number")
   timezone    String        @default("Africa/Casablanca")
   locale      String        @default("fr")
   status      CabinetStatus @default(ACTIVE)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  invoiceNumberSequence Int @default(0) @map("invoice_number_sequence")
   audit       AuditEvent[]
   memberships Membership[]
   invitations Invitation[]
   parties     Party[]
   dossiers    Dossier[]
   clients     Client[]
+  hearings    Hearing[]
+  deadlines   Deadline[]
+  deadlineReminderDeliveries DeadlineReminderDelivery[]
+  tasks       Task[]
+  documents   Document[]
+  notifications Notification[]
+  dossierNotes DossierNote[]
+  invoices    Invoice[]
+  payments    Payment[]
 
   @@map("cabinets")
 }
@@ -169,11 +297,13 @@ model AuditEvent {
   @@map("audit_events")
 }
 
-/// Global identity only (OIDC subject). Never tenant-scoped: one human can hold
+/// Global identity. OIDC is optional for legacy deployments; native credentials
+/// are the default and are never returned to clients.
 /// memberships in multiple cabinets. No cabinet_id here by design.
 model User {
   id          String       @id @default(uuid()) @db.Uuid
-  oidcSubject String       @unique @map("oidc_subject")
+  oidcSubject String?      @unique @map("oidc_subject")
+  passwordHash String?     @map("password_hash")
   email       String       @unique
   displayName String       @map("display_name")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -189,31 +319,47 @@ model User {
 /// `accessVersion` bumps on any grant/access change so permission caches keyed by
 /// it invalidate synchronously.
 model Membership {
-  id           String              @id @default(uuid()) @db.Uuid
-  cabinetId    String              @map("cabinet_id") @db.Uuid
-  userId       String              @map("user_id") @db.Uuid
-  status       MembershipStatus    @default(INVITED)
-  rolePreset   RolePreset          @default(CUSTOM) @map("role_preset")
-  accessMode   DossierAccessMode   @default(ASSIGNED_ONLY) @map("access_mode")
-  language     String              @default("fr")
-  accessVersion Int                @default(1) @map("access_version")
-  invitedAt    DateTime            @default(now()) @map("invited_at") @db.Timestamptz(6)
-  activatedAt  DateTime?           @map("activated_at") @db.Timestamptz(6)
-  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy    String?             @map("created_by") @db.Uuid
-  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  updatedBy    String?             @map("updated_by") @db.Uuid
-  version      Int                 @default(1)
-  deletedAt    DateTime?           @map("deleted_at") @db.Timestamptz(6)
-  deletedBy    String?             @map("deleted_by") @db.Uuid
-  cabinet      Cabinet             @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
-  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
-  permissions  PermissionGrant[]
-  accessRules  DossierAccessRule[]
-  assignments  DossierAssignment[]
-  sessions     Session[]
+  id            String              @id @default(uuid()) @db.Uuid
+  cabinetId     String              @map("cabinet_id") @db.Uuid
+  userId        String              @map("user_id") @db.Uuid
+  status        MembershipStatus    @default(INVITED)
+  rolePreset    RolePreset          @default(CUSTOM) @map("role_preset")
+  accessMode    DossierAccessMode   @default(ASSIGNED_ONLY) @map("access_mode")
+  language      String              @default("fr")
+  notifEmail    Boolean             @default(true) @map("notif_email")
+  notifDeadline Boolean             @default(true) @map("notif_deadline")
+  notifAssignment Boolean           @default(false) @map("notif_assignment")
+  accessVersion Int                 @default(1) @map("access_version")
+  invitedAt     DateTime            @default(now()) @map("invited_at") @db.Timestamptz(6)
+  activatedAt   DateTime?           @map("activated_at") @db.Timestamptz(6)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy     String?             @map("created_by") @db.Uuid
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String?             @map("updated_by") @db.Uuid
+  version       Int                 @default(1)
+  deletedAt     DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  deletedBy     String?             @map("deleted_by") @db.Uuid
+  cabinet       Cabinet             @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  user          User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  permissions   PermissionGrant[]
+  accessRules   DossierAccessRule[]
+  assignments   DossierAssignment[]
+  sessions      Session[]
+  /// Deadlines this member is answerable for. Nullable on the deadline side: a
+  /// deadline with no named owner belongs to the file's team, which is a real
+  /// state and not a missing value.
+  deadlines     Deadline[]
+  /// Dossier tasks assigned to this member. Nullable on the task side: an
+  /// unassigned task belongs to the dossier team.
+  tasks         Task[]
+  notifications Notification[]
 
   @@unique([cabinetId, userId])
+  /// Not an identity rule — `id` is already the primary key. This composite key
+  /// exists so `deadlines` can carry a (responsible_membership_id, cabinet_id)
+  /// foreign key, which makes a deadline assigned to another cabinet's member
+  /// impossible in the database rather than only under RLS.
+  @@unique([id, cabinetId])
   @@index([cabinetId, status])
   @@map("memberships")
 }
@@ -297,19 +443,19 @@ model DossierAccessRule {
 /// `permissions` seeds the accepted membership's grants. Tenant-owned (RLS);
 /// acceptance matches by email on the base connection before the tenant is known.
 model Invitation {
-  id              String           @id @default(uuid()) @db.Uuid
-  cabinetId       String           @map("cabinet_id") @db.Uuid
+  id              String            @id @default(uuid()) @db.Uuid
+  cabinetId       String            @map("cabinet_id") @db.Uuid
   email           String
-  rolePreset      RolePreset       @map("role_preset")
+  rolePreset      RolePreset        @map("role_preset")
   accessMode      DossierAccessMode @default(ASSIGNED_ONLY) @map("access_mode")
-  language        String           @default("fr")
+  language        String            @default("fr")
   permissions     String[]
-  status          InvitationStatus @default(PENDING)
-  invitedByUserId String?          @map("invited_by_user_id") @db.Uuid
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  expiresAt       DateTime?        @map("expires_at") @db.Timestamptz(6)
-  acceptedAt      DateTime?        @map("accepted_at") @db.Timestamptz(6)
-  cabinet         Cabinet          @relation(fields: [cabinetId], references: [id], onDelete: Cascade)
+  status          InvitationStatus  @default(PENDING)
+  invitedByUserId String?           @map("invited_by_user_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt       DateTime?         @map("expires_at") @db.Timestamptz(6)
+  acceptedAt      DateTime?         @map("accepted_at") @db.Timestamptz(6)
+  cabinet         Cabinet           @relation(fields: [cabinetId], references: [id], onDelete: Cascade)
 
   @@unique([cabinetId, email])
   @@index([email, status])
@@ -543,8 +689,20 @@ model Dossier {
   caseParties       CaseParty[]
   accessRules       DossierAccessRule[]
   assignments       DossierAssignment[]
+  hearings          Hearing[]
+  deadlines         Deadline[]
+  tasks             Task[]
+  documents         Document[]
+  activityNotes     DossierNote[]
+  invoices          Invoice[]
 
   @@unique([cabinetId, internalReference])
+  /// Not an identity rule — `id` is already the primary key. This composite key
+  /// exists so `hearings` and `deadlines` can carry a (dossier_id, cabinet_id)
+  /// foreign key, which makes a hearing or a deadline attached to another
+  /// cabinet's file impossible in the database rather than only under RLS
+  /// (the `parties`/`clients` pattern).
+  @@unique([id, cabinetId])
   @@index([cabinetId, status])
   @@index([cabinetId, nextActionAt])
   @@index([cabinetId, isRestricted])
@@ -577,4 +735,387 @@ model DossierAssignment {
   @@index([cabinetId, dossierId])
   @@index([membershipId])
   @@map("dossier_assignments")
+}
+
+/// الجلسة — one sitting of a court on ONE dossier (AGENTS.md §1.3, §2).
+///
+/// A hearing carries when the court sits, why, where, before whom, and — once it
+/// has taken place — what it produced. It belongs to exactly one dossier and to
+/// no client and no party: who is involved lives in Party/CaseParty (ADR 0009).
+///
+/// `court`, `chamber`, `courtroom`, and `judgePanel` are deliberately repeated
+/// here rather than read from the dossier. A file moves from first instance to
+/// appeal, and each past sitting must keep saying where it actually sat.
+///
+/// THE OUTCOME HAS ONE WRITER. `status`, `result`, `resultRecordedAt`,
+/// `resultRecordedBy`, and `nextHearingId` are written only by the record-result
+/// endpoint (`hearing.record_result`); `hearingUpdateSchema` cannot reach any of
+/// them. CHECK constraints in the migration say the same thing under
+/// concurrency: a SCHEDULED hearing carries no result, a result and its
+/// timestamp are written together, and a cancellation carries its reason.
+///
+/// A hearing is never deleted. Cancellation is the only removal —
+/// `status = CANCELLED` with `cancelledAt`, `cancelledBy`, and a required
+/// `cancelReason` — so the file's procedural history stays complete.
+///
+/// `dossierId` is a real foreign key with onDelete: Restrict, matching
+/// CaseParty: deleting a dossier must never erase the record of what happened in
+/// it. The key is COMPOSITE — (dossier_id, cabinet_id) → dossiers(id, cabinet_id)
+/// — so a hearing on another cabinet's file is impossible in the database
+/// itself, not merely invisible under RLS (migrations and seeds bypass RLS; a
+/// foreign key binds them too).
+model Hearing {
+  id               String         @id @default(uuid()) @db.Uuid
+  cabinetId        String         @map("cabinet_id") @db.Uuid
+  dossierId        String         @map("dossier_id") @db.Uuid
+  /// When the court sits. Stored UTC (timestamptz); rendered in the cabinet's
+  /// timezone at the presentation boundary only.
+  scheduledAt      DateTime       @map("scheduled_at") @db.Timestamptz(6)
+  purpose          HearingPurpose @default(OTHER)
+  /// Free-text purpose, allowed only with purpose OTHER (the CaseParty
+  /// `roleLabel` rule), so an unusual sitting never blocks on an enum migration.
+  purposeLabel     String?        @map("purpose_label")
+  status           HearingStatus  @default(SCHEDULED)
+  court            String?
+  chamber          String?
+  /// The room as the cause list names it (قاعة).
+  courtroom        String?
+  /// The bench — presiding judge and members, as announced.
+  judgePanel       String?        @map("judge_panel")
+  notes            String?
+  /// What the court did, in the firm's own words. Present exactly when
+  /// `resultRecordedAt` is, and never on a SCHEDULED hearing.
+  result           String?
+  resultRecordedAt DateTime?      @map("result_recorded_at") @db.Timestamptz(6)
+  resultRecordedBy String?        @map("result_recorded_by") @db.Uuid
+  /// The sitting this one was postponed to. Set when a postponement schedules
+  /// the follow-up hearing in the same transaction, so تأجيل reads as a chain
+  /// rather than as two unrelated rows.
+  nextHearingId    String?        @unique @map("next_hearing_id") @db.Uuid
+  cancelledAt      DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy      String?        @map("cancelled_by") @db.Uuid
+  /// Required exactly when the hearing is CANCELLED (CHECK constraint): a
+  /// sitting that vanished from the calendar with no explanation is the silent
+  /// removal AGENTS.md §10 forbids.
+  cancelReason     String?        @map("cancel_reason")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?        @map("created_by") @db.Uuid
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy        String?        @map("updated_by") @db.Uuid
+  version          Int            @default(1)
+  cabinet          Cabinet        @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier          Dossier        @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  /// RESTRICT on the self-link too: hearings are never hard-deleted, so a
+  /// follow-up sitting can never disappear out from under the postponement that
+  /// created it.
+  nextHearing      Hearing?       @relation("HearingPostponement", fields: [nextHearingId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  previousHearing  Hearing?       @relation("HearingPostponement")
+
+  /// Cabinet-leading, driven by the real query paths: the calendar window
+  /// (جلسات اليوم / الجلسات القادمة), the file's hearings tab, and the
+  /// status filter. No hearing query crosses a tenant.
+  @@index([cabinetId, scheduledAt])
+  @@index([cabinetId, dossierId])
+  @@index([cabinetId, status])
+  @@map("hearings")
+}
+
+/// الأجل — a safety-critical legal deadline on ONE dossier (AGENTS.md §2
+/// "Deadlines and reminders").
+///
+/// Missing an appeal or cassation period ends a client's case, so this is a
+/// domain record with its own lifecycle, not a notification row:
+///
+/// - it stays PENDING until a human completes it, cancels it with a reason, or
+///   reschedules it. Reading or dismissing a reminder writes nothing here —
+///   `DeadlineStatus` deliberately offers no state to dismiss into;
+/// - every date change preserves the previous value. `dueAt` is unreachable
+///   through the update schema; rescheduling is its own endpoint and records the
+///   old value with a reason in the audit history;
+/// - `isCritical` marks a period whose loss is irreversible. Those support
+///   multiple reminders and INDEPENDENT VERIFICATION: `verifiedAt`/`verifiedBy`
+///   record that a second member checked the date against its source document,
+///   and only `deadline.verify` may write them;
+/// - overdue is never stored. It is derived from `dueAt`, `status`, and an
+///   explicit instant (`isOverdue`/`deadlineUrgency` in contracts), so a
+///   background job that fails to run cannot make a missed deadline look met;
+/// - removal is cancellation. There is no hard delete and no `deletedAt`; a
+///   cancelled deadline keeps its row, its reason, and its history.
+///
+/// `dossierId` is a real foreign key with onDelete: Restrict and is COMPOSITE
+/// — (dossier_id, cabinet_id) → dossiers(id, cabinet_id) — for the same reasons
+/// as Hearing. `responsibleMembershipId` uses the same composite trick against
+/// memberships(id, cabinet_id), so a deadline can never name a member of another
+/// cabinet.
+model Deadline {
+  id                      String         @id @default(uuid()) @db.Uuid
+  cabinetId               String         @map("cabinet_id") @db.Uuid
+  dossierId               String         @map("dossier_id") @db.Uuid
+  /// What must be done, in the firm's own words.
+  title                   String
+  kind                    DeadlineKind   @default(OTHER)
+  /// When the period expires. Stored UTC (timestamptz); "due today" is decided
+  /// against an explicit timezone at the presentation boundary.
+  dueAt                   DateTime       @map("due_at") @db.Timestamptz(6)
+  /// A period whose loss is irreversible. A flag, not a status: a critical
+  /// deadline moves through the same three states as any other.
+  isCritical              Boolean        @default(false) @map("is_critical")
+  /// Independent verification by a second member (`deadline.verify`). Written
+  /// as a pair — a CHECK constraint refuses one without the other — and never
+  /// through an ordinary update.
+  verifiedAt              DateTime?      @map("verified_at") @db.Timestamptz(6)
+  verifiedBy              String?        @map("verified_by") @db.Uuid
+  status                  DeadlineStatus @default(PENDING)
+  completedAt             DateTime?      @map("completed_at") @db.Timestamptz(6)
+  completedBy             String?        @map("completed_by") @db.Uuid
+  cancelledAt             DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy             String?        @map("cancelled_by") @db.Uuid
+  /// Required exactly when the deadline is CANCELLED (CHECK constraint).
+  cancelReason            String?        @map("cancel_reason")
+  /// The member answerable for it. Nullable: a deadline with no named owner
+  /// belongs to the file's team, which is a real state and not a missing value.
+  responsibleMembershipId String?        @map("responsible_membership_id") @db.Uuid
+  /// SMTP recipients for the 48-hour reminder. These are explicit per-deadline
+  /// addresses supplied by the cabinet user, never inferred from client data.
+  emails                  String[]       @default([])
+  notes                   String?
+  createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy               String?        @map("created_by") @db.Uuid
+  updatedAt               DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy               String?        @map("updated_by") @db.Uuid
+  version                 Int            @default(1)
+  cabinet                 Cabinet        @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier                 Dossier        @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  /// RESTRICT: a membership that owns live deadlines is deactivated, never
+  /// deleted, so the record of who was answerable survives.
+  responsibleMembership   Membership?    @relation(fields: [responsibleMembershipId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  reminderDeliveries      DeadlineReminderDelivery[]
+
+  /// Cabinet-leading, driven by the real query paths: the calendar window, the
+  /// dashboard's overdue/due-today scan (status + date together), the file's
+  /// deadlines tab, and "what am I answerable for".
+  @@unique([id, cabinetId])
+  @@index([cabinetId, dueAt])
+  @@index([cabinetId, status, dueAt])
+  @@index([cabinetId, dossierId])
+  @@index([cabinetId, responsibleMembershipId])
+  @@map("deadlines")
+}
+
+/// One attempted or completed SMTP delivery for a deadline reminder.
+///
+/// This is separate from Deadline on purpose: a member reading or dismissing a
+/// reminder is not a legal lifecycle transition, and a sent/failed delivery must
+/// never mark a deadline as completed. `dueAt` snapshots the date the reminder
+/// was for, so rescheduling a deadline creates a new 48-hour reminder without
+/// rewriting the previous delivery history.
+model DeadlineReminderDelivery {
+  id            String                 @id @default(uuid()) @db.Uuid
+  cabinetId     String                 @map("cabinet_id") @db.Uuid
+  deadlineId    String                 @map("deadline_id") @db.Uuid
+  kind          DeadlineReminderKind   @default(BEFORE_48H)
+  email         String
+  dueAt         DateTime               @map("due_at") @db.Timestamptz(6)
+  status        DeadlineReminderStatus @default(PENDING)
+  attemptCount  Int                    @default(0) @map("attempt_count")
+  lastAttemptAt DateTime?              @map("last_attempt_at") @db.Timestamptz(6)
+  lockExpiresAt DateTime?              @map("lock_expires_at") @db.Timestamptz(6)
+  sentAt        DateTime?              @map("sent_at") @db.Timestamptz(6)
+  lastErrorCode String?                @map("last_error_code")
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  cabinet       Cabinet                @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  deadline      Deadline               @relation(fields: [deadlineId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@unique([deadlineId, kind, email, dueAt])
+  @@index([cabinetId, status, updatedAt])
+  @@index([cabinetId, deadlineId])
+  @@map("deadline_reminder_deliveries")
+}
+
+/// المهمة — actionable work on ONE dossier. A task is never hard-deleted:
+/// completion and cancellation are explicit, audited lifecycle transitions.
+/// The dossier and assignee foreign keys are composite with cabinet_id so even
+/// superuser maintenance code cannot create a cross-cabinet relationship.
+model Task {
+  id                   String       @id @default(uuid()) @db.Uuid
+  cabinetId            String       @map("cabinet_id") @db.Uuid
+  dossierId            String       @map("dossier_id") @db.Uuid
+  title                String
+  description          String?
+  priority             TaskPriority @default(MEDIUM)
+  dueAt                DateTime     @map("due_at") @db.Timestamptz(6)
+  status               TaskStatus   @default(PENDING)
+  assignedMembershipId String?      @map("assigned_membership_id") @db.Uuid
+  completedAt          DateTime?    @map("completed_at") @db.Timestamptz(6)
+  completedBy          String?      @map("completed_by") @db.Uuid
+  cancelledAt          DateTime?    @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy          String?      @map("cancelled_by") @db.Uuid
+  cancelReason         String?      @map("cancel_reason")
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy            String?      @map("created_by") @db.Uuid
+  updatedAt            DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy            String?      @map("updated_by") @db.Uuid
+  version              Int          @default(1)
+  cabinet              Cabinet      @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier              Dossier      @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  assignedMembership   Membership?  @relation(fields: [assignedMembershipId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@index([cabinetId, status, dueAt])
+  @@index([cabinetId, dossierId])
+  @@index([cabinetId, assignedMembershipId, status, dueAt])
+  @@map("tasks")
+}
+
+/// Where a document came from. The provenance of a filing matters as much as
+/// its content: a pleading served by the opposing party and a draft written by
+/// the cabinet are not interchangeable, and the source is what the screens
+/// filter and colour by.
+enum DocumentSource {
+  CABINET
+  ADVERSE
+  COURT
+  CLIENT
+  INTERNAL
+}
+
+/// الوثيقة — a file stored against one dossier.
+///
+/// The bytes live in object storage, never in the database: `storageKey` is the
+/// only pointer, and it is written by the server from the cabinet and dossier
+/// ids so a client can never choose where its upload lands. `checksumSha256`
+/// is recorded at upload so a later read can prove the object was not swapped
+/// underneath the row.
+///
+/// Soft-deleted with `deletedAt`, following `parties`/`case_parties`: a firm
+/// does not destroy a filing it may have to produce, so removal hides the row
+/// and leaves both it and the stored object in place.
+model Document {
+  id             String         @id @default(uuid()) @db.Uuid
+  cabinetId      String         @map("cabinet_id") @db.Uuid
+  dossierId      String         @map("dossier_id") @db.Uuid
+  /// The display name, which is the original filename unless the uploader
+  /// renamed it. Never used to build `storageKey`.
+  name           String
+  source         DocumentSource @default(CABINET)
+  /// Object storage key, server-assigned. Unique per cabinet so a retried
+  /// upload cannot overwrite an unrelated object.
+  storageKey     String         @map("storage_key")
+  contentType    String         @map("content_type")
+  sizeBytes      Int            @map("size_bytes")
+  checksumSha256 String         @map("checksum_sha256")
+  /// Cabinet-internal working material — visible only with
+  /// `document.view_internal`, which most presets do not hold.
+  isInternal     Boolean        @default(false) @map("is_internal")
+  uploadedAt     DateTime       @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  uploadedBy     String?        @map("uploaded_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?        @map("created_by") @db.Uuid
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?        @map("updated_by") @db.Uuid
+  version        Int            @default(1)
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  deletedBy      String?        @map("deleted_by") @db.Uuid
+  cabinet        Cabinet        @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier        Dossier        @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@unique([cabinetId, storageKey])
+  @@index([cabinetId, dossierId, uploadedAt])
+  @@index([cabinetId, source])
+  @@map("documents")
+}
+
+/// فاتورة — an invoice issued for ONE dossier. Tracks the amount due and
+/// payment status. Multiple invoices can exist per dossier over time.
+model Invoice {
+  id          String        @id @default(uuid()) @db.Uuid
+  cabinetId   String        @map("cabinet_id") @db.Uuid
+  dossierId   String        @map("dossier_id") @db.Uuid
+  /// Automatically generated, sequential invoice number unique per cabinet.
+  invoiceNumber String       @map("invoice_number")
+  /// Total amount due for this invoice.
+  amount      Decimal       @db.Decimal(12, 2)
+  status      InvoiceStatus @default(DRAFT)
+  /// When the invoice was issued. Nullable for draft invoices.
+  issuedAt    DateTime?     @map("issued_at") @db.Timestamptz(6)
+  /// Payment deadline.
+  dueAt       DateTime?     @map("due_at") @db.Timestamptz(6)
+  notes       String?
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy   String?       @map("created_by") @db.Uuid
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy   String?       @map("updated_by") @db.Uuid
+  version     Int           @default(1)
+  cabinet     Cabinet       @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier     Dossier       @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  payments    Payment[]
+
+  // Payment relations carry cabinetId as well as invoiceId so tenant
+  // isolation is enforced by the database relation itself.
+  @@unique([id, cabinetId])
+  @@unique([cabinetId, invoiceNumber])
+  @@index([cabinetId, dossierId])
+  @@index([cabinetId, status])
+  @@index([cabinetId, dueAt])
+  @@map("invoices")
+}
+
+/// دفعة — a payment received against an invoice.
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  cabinetId     String        @map("cabinet_id") @db.Uuid
+  invoiceId     String        @map("invoice_id") @db.Uuid
+  /// Amount paid in this transaction.
+  amount        Decimal       @db.Decimal(12, 2)
+  method        PaymentMethod
+  /// When payment was received.
+  paidAt        DateTime      @map("paid_at") @db.Timestamptz(6)
+  /// Optional reference (check number, transfer ID, etc.)
+  reference     String?
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy     String?       @map("created_by") @db.Uuid
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String?       @map("updated_by") @db.Uuid
+  version       Int           @default(1)
+  cabinet       Cabinet       @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  invoice       Invoice       @relation(fields: [invoiceId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@index([cabinetId, invoiceId])
+  @@index([cabinetId, paidAt])
+  @@map("payments")
+}
+
+/// An in-app notification addressed to one cabinet membership. Reading it is
+/// separate from every legal record: it never completes or changes a deadline.
+model Notification {
+  id           String           @id @default(uuid()) @db.Uuid
+  cabinetId    String           @map("cabinet_id") @db.Uuid
+  membershipId String           @map("membership_id") @db.Uuid
+  type         NotificationType
+  title        String
+  body         String?
+  href         String?
+  readAt       DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  cabinet      Cabinet          @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  membership   Membership       @relation(fields: [membershipId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@index([cabinetId, membershipId, readAt, createdAt])
+  @@map("notifications")
+}
+
+/// A free-form internal note in a dossier's immutable activity history.
+model DossierNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  cabinetId  String   @map("cabinet_id") @db.Uuid
+  dossierId  String   @map("dossier_id") @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  text       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  cabinet    Cabinet  @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier    Dossier  @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@index([cabinetId, dossierId, createdAt])
+  @@map("dossier_notes")
 }

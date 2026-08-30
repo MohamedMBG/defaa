@@ -24,6 +24,10 @@ export function navigateToLogin(): void {
   window.location.assign("/api/v1/auth/login");
 }
 
+export async function loginNative(email: string, password: string): Promise<void> {
+  await apiClient.post<void>("/auth/login", { email, password });
+}
+
 export async function logout(): Promise<void> {
   await apiClient.post<void>("/auth/logout");
 }

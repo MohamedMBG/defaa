@@ -19,7 +19,7 @@ import { ar, I18nProvider } from "@/lib/i18n";
 
 vi.mock("@/lib/api/dossiers", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/dossiers")>("@/lib/api/dossiers");
-  return { ...actual, listDossiers: vi.fn() };
+  return { ...actual, listDossiers: vi.fn(), archiveDossier: vi.fn() };
 });
 
 vi.mock("@/hooks/use-session", () => ({
@@ -36,11 +36,17 @@ vi.mock("@/lib/session", async () => {
   return { ...actual, can: vi.fn() };
 });
 
-import { listDossiers, type DossierPage, type DossierSummary } from "@/lib/api/dossiers";
+import {
+  archiveDossier,
+  listDossiers,
+  type DossierPage,
+  type DossierSummary,
+} from "@/lib/api/dossiers";
 import { can } from "@/lib/session";
 import { DossiersPage } from "./dossiers.index";
 
 const mockedListDossiers = vi.mocked(listDossiers);
+const mockedArchiveDossier = vi.mocked(archiveDossier);
 const mockedCan = vi.mocked(can);
 
 function dossier(overrides: Partial<DossierSummary> = {}): DossierSummary {
@@ -87,8 +93,10 @@ function buildRouter() {
   });
 }
 
-function renderPage(canView = true) {
-  mockedCan.mockImplementation((permission) => (permission === "dossier.view" ? canView : false));
+function renderPage(canView = true, permissions: string[] = []) {
+  mockedCan.mockImplementation((permission) =>
+    permission === "dossier.view" ? canView : permissions.includes(permission),
+  );
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = buildRouter();
@@ -110,6 +118,7 @@ async function waitForDebounce() {
 
 beforeEach(() => {
   mockedListDossiers.mockReset();
+  mockedArchiveDossier.mockReset();
   mockedCan.mockReset();
 });
 
@@ -260,5 +269,57 @@ describe("search resets pagination to page 1", () => {
       expect(lastCall[0].page).toBe(1);
       expect(lastCall[0].search).toBe("بحث");
     });
+  });
+});
+
+describe("archiving a dossier", () => {
+  it("offers no archive control without dossier.archive", async () => {
+    mockedListDossiers.mockResolvedValue(page());
+    renderPage();
+
+    expect(await screen.findByText("REF-100")).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(ar["dossier.archive.action.row"].replace("{ref}", "REF-100")),
+    ).not.toBeInTheDocument();
+  });
+
+  it("archives the dossier the row belongs to and refreshes the list", async () => {
+    mockedListDossiers.mockResolvedValue(page());
+    mockedArchiveDossier.mockResolvedValue(undefined);
+    const { queryClient } = renderPage(true, ["dossier.archive"]);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    fireEvent.click(
+      await screen.findByLabelText(ar["dossier.archive.action.row"].replace("{ref}", "REF-100")),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: ar["dossier.archive.confirm"] }));
+
+    await waitFor(() =>
+      expect(mockedArchiveDossier).toHaveBeenCalledWith("44444444-4444-4444-4444-444444444444"),
+    );
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["dossiers"] }));
+  });
+
+  it("archives nothing until the confirmation is accepted", async () => {
+    mockedListDossiers.mockResolvedValue(page());
+    renderPage(true, ["dossier.archive"]);
+
+    fireEvent.click(
+      await screen.findByLabelText(ar["dossier.archive.action.row"].replace("{ref}", "REF-100")),
+    );
+    expect(await screen.findByText(ar["dossier.archive.title"])).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: ar["common.cancel"] }));
+
+    expect(mockedArchiveDossier).not.toHaveBeenCalled();
+  });
+
+  it("hides the control for an already archived dossier", async () => {
+    mockedListDossiers.mockResolvedValue(page({ items: [dossier({ status: "ARCHIVED" })] }));
+    renderPage(true, ["dossier.archive"]);
+
+    expect(await screen.findByText("REF-100")).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(ar["dossier.archive.action.row"].replace("{ref}", "REF-100")),
+    ).not.toBeInTheDocument();
   });
 });

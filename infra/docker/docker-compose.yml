@@ -26,7 +26,7 @@ services:
       retries: 10
 
   minio:
-    image: minio/minio:RELEASE.2026-06-02T18-12-44Z
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
@@ -54,12 +54,13 @@ services:
       - "${KEYCLOAK_PORT:-8081}:8080"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+      # start-dev disables theme caching, so edits under keycloak-themes/ show up
+      # on the next page load without rebuilding the image.
+      - ./keycloak-themes:/opt/keycloak/themes:ro
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "exec 3<>/dev/tcp/127.0.0.1/8080; echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; grep -q '200' <&3",
-        ]
+      # The optimized Keycloak image intentionally contains no curl/wget. Use
+      # its bundled Bash TCP support to verify that the HTTP listener is ready.
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080'"]
       interval: 20s
       timeout: 10s
       retries: 15

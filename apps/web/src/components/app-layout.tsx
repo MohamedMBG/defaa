@@ -14,11 +14,14 @@ import {
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
-  MapPin,
   Clock,
   Plus,
+  LogOut,
+  Bot,
+  WalletCards,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -34,8 +37,9 @@ import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/hooks/use-session";
 import { NewMenu } from "./new-menu";
 import { GlobalSearch, useCommandK } from "./global-search";
+import { MowakilMark } from "./brand";
 import { Menu } from "lucide-react";
-import { toast } from "sonner";
+import { listNotifications, setNotificationRead } from "@/lib/api/notifications";
 
 type NavItem = {
   to: string;
@@ -56,6 +60,8 @@ const NAV_WORK: NavItem[] = [
   { to: "/calendrier", icon: Calendar, labelKey: "nav.calendar" },
   { to: "/taches", icon: CheckSquare, labelKey: "nav.tasks" },
   { to: "/documents", icon: FileText, labelKey: "nav.documents" },
+  { to: "/legal-assistant", icon: Bot, labelKey: "nav.legalAssistant" },
+  { to: "/finances", icon: WalletCards, labelKey: "nav.finance" },
 ];
 
 const NAV_OFFICE: NavItem[] = [{ to: "/equipe", icon: UserCog, labelKey: "nav.assistants" }];
@@ -73,20 +79,23 @@ function initialsFor(displayName: string): string {
 }
 
 function BrandMark({ collapsed }: { collapsed: boolean }) {
-  const { t } = useI18n();
   return (
-    <div className="flex items-center gap-3 px-4 py-5">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gold/15 text-gold ring-1 ring-gold/30">
-        <span className="text-display text-lg leading-none">A</span>
+    <div className={collapsed ? "flex items-center justify-center px-3 py-5" : "px-4 py-5"}>
+      <div
+        className={
+          collapsed
+            ? "flex h-12 w-12 items-center justify-center"
+            : "block"
+        }
+      >
+        <MowakilMark
+          className={
+            collapsed
+              ? "h-12 w-12 shrink-0 object-cover"
+              : "block h-auto max-h-[132px] w-full object-contain"
+          }
+        />
       </div>
-      {!collapsed && (
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-navy-foreground">
-            {t("app.brand")}
-          </div>
-          <div className="truncate text-xs text-navy-muted">{t("app.brand.sub")}</div>
-        </div>
-      )}
     </div>
   );
 }
@@ -153,26 +162,29 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
 
 function SidebarFooter({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { t } = useI18n();
+  const { logout, isLoggingOut } = useSession();
   return (
     <div className="border-t border-navy-foreground/10 pt-2">
       <div className="space-y-0.5 px-2">
         <NavList items={NAV_SYSTEM} collapsed={collapsed} onNavigate={onNavigate} />
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate?.();
+            logout();
+          }}
+          disabled={isLoggingOut}
+          title={collapsed ? t("top.logout") : undefined}
+          className={[
+            "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-navy-muted transition-colors hover:bg-navy-foreground/5 hover:text-navy-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+            collapsed ? "justify-center" : "",
+          ].join(" ")}
+        >
+          <LogOut className="h-[18px] w-[18px] shrink-0 rtl-flip" />
+          {!collapsed && <span>{t("top.logout")}</span>}
+        </button>
       </div>
-      {!collapsed && (
-        <div className="px-4 pb-4 pt-3 text-xs text-navy-muted">
-          <div className="flex items-start gap-2">
-            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <div>
-              <div className="text-navy-foreground/90">{t("common.date")}</div>
-              <div>{t("common.time")}</div>
-            </div>
-          </div>
-          <div className="mt-3 flex items-start gap-2">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <div>{t("common.location")}</div>
-          </div>
-        </div>
-      )}
+      <div className="h-2" />
     </div>
   );
 }
@@ -184,6 +196,18 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   useCommandK(setSearchOpen);
   const { identity, logout, isLoggingOut } = useSession();
   const memberName = identity?.user.displayName ?? "";
+  const queryClient = useQueryClient();
+  const notificationsQuery = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => listNotifications(),
+    enabled: Boolean(identity),
+    refetchInterval: 60_000,
+  });
+  const readMutation = useMutation({
+    mutationFn: ({ id, read }: { id: string; read: boolean }) => setNotificationRead(id, read),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+  const unreadCount = notificationsQuery.data?.items.filter((item) => !item.readAt).length ?? 0;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur md:px-6">
@@ -203,7 +227,7 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           onClick={() => setSearchOpen(true)}
           aria-label={t("top.searchLabel")}
           aria-keyshortcuts="Control+K Meta+K"
-          className="flex h-10 w-full items-center rounded-md border border-border bg-surface ps-10 pe-14 text-start text-sm text-muted-foreground shadow-none transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/70"
+          className="flex h-10 w-full items-center rounded-md border border-border bg-surface ps-10 pe-14 text-start text-sm text-muted-foreground shadow-none transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto h-4 w-4 text-muted-foreground" />
           <span className="truncate">{t("top.search")}</span>
@@ -215,18 +239,62 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
 
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t("top.notifications")}
-        onClick={() => toast(t("top.notificationsSoon"))}
-      >
-        <Bell className="h-5 w-5" />
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("top.notifications")}
+            className="relative"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadCount > 0 && (
+              <span className="absolute -end-0.5 -top-0.5 min-w-4 rounded-full bg-destructive px-1 text-[10px] leading-4 text-destructive-foreground">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-80">
+          <DropdownMenuLabel>{t("top.notifications")}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {notificationsQuery.isPending && (
+            <div className="px-3 py-4 text-sm text-muted-foreground">
+              {t("notifications.loading")}
+            </div>
+          )}
+          {notificationsQuery.isError && (
+            <div className="px-3 py-4 text-sm text-destructive">{t("notifications.error")}</div>
+          )}
+          {notificationsQuery.isSuccess && notificationsQuery.data.items.length === 0 && (
+            <div className="px-3 py-4 text-sm text-muted-foreground">
+              {t("notifications.empty")}
+            </div>
+          )}
+          {notificationsQuery.data?.items.map((notification) => (
+            <DropdownMenuItem
+              key={notification.id}
+              className="items-start gap-2 py-3"
+              onClick={() =>
+                !notification.readAt && readMutation.mutate({ id: notification.id, read: true })
+              }
+            >
+              <span className={notification.readAt ? "min-w-0" : "min-w-0 font-semibold"}>
+                <span className="block truncate">{notification.title}</span>
+                {notification.body && (
+                  <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                    {notification.body}
+                  </span>
+                )}
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <Button
         onClick={() => setNewOpen(true)}
-        className="hidden bg-gold text-gold-foreground hover:bg-gold/90 md:inline-flex"
+        className="hidden bg-teal text-teal-foreground shadow-sm hover:bg-teal/90 md:inline-flex"
       >
         <Plus className="me-1.5 h-4 w-4" /> {t("top.new")}
       </Button>
@@ -238,7 +306,7 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             aria-label={t("top.profileMenu")}
           >
             <Avatar className="h-8 w-8">
-              <AvatarFallback className="bg-gold/20 text-xs font-semibold text-gold-foreground">
+              <AvatarFallback className="bg-navy/8 text-xs font-semibold text-navy">
                 {initialsFor(memberName)}
               </AvatarFallback>
             </Avatar>
@@ -269,7 +337,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { t, dir } = useI18n();
 
   const sidebarInner = (mobile: boolean) => (
-    <div className="flex h-full flex-col bg-navy text-navy-foreground">
+    <div className="flex h-full flex-col bg-sidebar-navy text-navy-foreground">
       <BrandMark collapsed={!mobile && collapsed} />
       <SidebarNav
         collapsed={!mobile && collapsed}
@@ -315,7 +383,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </SheetTrigger>
         <SheetContent
           side={dir === "rtl" ? "right" : "left"}
-          className="w-72 border-0 bg-navy p-0 text-navy-foreground"
+          className="w-72 border-0 bg-sidebar-navy p-0 text-navy-foreground"
         >
           {sidebarInner(true)}
         </SheetContent>

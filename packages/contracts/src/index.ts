@@ -10,16 +10,20 @@ export * from "./clients.js";
 // dossierStatusSchema/DossierStatus now live with the rest of the dossier
 // vocabulary in ./dossiers.js and are re-exported here unchanged.
 export * from "./dossiers.js";
-
-export const hearingStatusSchema = z.enum(["SCHEDULED", "COMPLETED", "POSTPONED", "CANCELLED"]);
-export const deadlineStatusSchema = z.enum([
-  "DRAFT",
-  "PENDING_VERIFICATION",
-  "ACTIVE",
-  "COMPLETED",
-  "RESCHEDULED",
-  "CANCELLED",
-]);
+// الجلسة and الأجل. Both modules own their own vocabulary, so
+// hearingStatusSchema/HearingStatus and deadlineStatusSchema/DeadlineStatus now
+// come from here rather than from a placeholder enum in this barrel. The
+// placeholders they replace were never read by any caller, and both differ
+// deliberately: a hearing is HELD rather than COMPLETED, and a deadline has no
+// DRAFT, PENDING_VERIFICATION, or RESCHEDULED state — see the doc comments in
+// deadlines.ts for why dismissal and rescheduling must not be statuses.
+export * from "./hearings.js";
+export * from "./deadlines.js";
+export * from "./payments.js";
+export * from "./tasks.js";
+export * from "./documents.js";
+export * from "./settings.js";
+export * from "./notifications.js";
 
 export const problemDetailsSchema = z.object({
   type: z.string().url(),
@@ -39,6 +43,4 @@ export const problemDetailsSchema = z.object({
     .optional(),
 });
 
-export type HearingStatus = z.infer<typeof hearingStatusSchema>;
-export type DeadlineStatus = z.infer<typeof deadlineStatusSchema>;
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;

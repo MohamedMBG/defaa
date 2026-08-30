@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./client", () => ({ apiClient: { get: vi.fn() } }));
+vi.mock("./client", () => ({ apiClient: { get: vi.fn(), delete: vi.fn() } }));
 
 import { apiClient } from "./client";
-import { getDossier, listDossiers } from "./dossiers";
+import { archiveDossier, getDossier, listDossiers } from "./dossiers";
 
 const mockedGet = vi.mocked(apiClient.get);
+const mockedDelete = vi.mocked(apiClient.delete);
 
 const emptyPage = { items: [], total: 0, page: 1, pageSize: 25 };
 
@@ -171,5 +172,22 @@ describe("getDossier", () => {
     });
 
     await expect(getDossier("11111111-1111-1111-1111-111111111111")).rejects.toBeTruthy();
+  });
+});
+
+describe("archiveDossier", () => {
+  it("sends DELETE to the dossier path and resolves on the empty 204 body", async () => {
+    mockedDelete.mockReset();
+    mockedDelete.mockResolvedValue(undefined);
+
+    await expect(archiveDossier("11111111-1111-1111-1111-111111111111")).resolves.toBeUndefined();
+    expect(mockedDelete).toHaveBeenCalledWith("/dossiers/11111111-1111-1111-1111-111111111111");
+  });
+
+  it("propagates the API failure instead of reporting a removal that did not happen", async () => {
+    mockedDelete.mockReset();
+    mockedDelete.mockRejectedValue(new Error("403"));
+
+    await expect(archiveDossier("11111111-1111-1111-1111-111111111111")).rejects.toBeTruthy();
   });
 });

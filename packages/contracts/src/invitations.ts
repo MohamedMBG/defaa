@@ -30,6 +30,15 @@ export const invitationCreateSchema = z
 
 export type InvitationCreate = z.infer<typeof invitationCreateSchema>;
 
+export const invitationAcceptSchema = z
+  .object({
+    token: z.string().uuid(),
+    password: z.string().min(12).max(128),
+    displayName: z.string().trim().min(2).max(160),
+  })
+  .strict();
+export type InvitationAccept = z.infer<typeof invitationAcceptSchema>;
+
 export type InvitationDenyReason =
   | "MEMBERSHIP_INACTIVE"
   | "MISSING_PERMISSION"

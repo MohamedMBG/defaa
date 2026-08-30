@@ -1,43 +1,54 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/app-layout";
 import { CasePartiesPanel } from "@/components/case-parties-panel";
+import { DossierClientPanel } from "@/components/dossier-client-panel";
+import { DossierArchiveAction } from "@/components/dossier-archive-action";
+import { DeadlinesPanel } from "@/components/deadlines-panel";
+import { HearingDialog } from "@/components/hearing-dialog";
+import { TaskDialog } from "@/components/task-dialog";
+import { TaskRowActions } from "@/components/task-row-actions";
+import { RecordOutcomeDialog } from "@/components/record-outcome-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusChip } from "@/components/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { useI18n, uiLocale, type TParams } from "@/lib/i18n";
+import { useI18n, uiLocale } from "@/lib/i18n";
 import { can } from "@/lib/session";
-import { getDossier, type DossierSummary } from "@/lib/api/dossiers";
+import { getDossier, updateDossier, type DossierSummary } from "@/lib/api/dossiers";
+import { addDossierNote, listDossierActivity } from "@/lib/api/activity";
+import {
+  HEARING_PAGE_SIZE_DEFAULT,
+  listDossierHearings,
+  type HearingSummary,
+} from "@/lib/api/hearings";
+import { completeTask, listDossierTasks, TASK_PAGE_SIZE_DEFAULT } from "@/lib/api/tasks";
 import { ApiError } from "@/lib/api/errors";
-import { listMemberships, type MembershipSummary } from "@/lib/api/team";
+import { formatZonedTime } from "@/lib/calendar-week";
+import {
+  hearingPurposeText,
+  hearingStatusKey,
+  hearingStatusTone,
+  isSettledHearing,
+} from "@/lib/hearing-labels";
 import {
   dossierCategoryKey,
   dossierStageKey,
   dossierStatusKey,
   dossierStatusTone,
 } from "@/lib/dossier-labels";
-import { documents as docs, tasks as allTasks } from "@/lib/mock-data";
-import { useEffect, useState } from "react";
+import { DOCUMENT_PAGE_SIZE_DEFAULT, documentContentUrl, listDocuments } from "@/lib/api/documents";
+import {
+  DOCUMENT_SOURCES,
+  DocumentUploadDialog,
+  formatDocumentSize,
+} from "@/components/document-upload-dialog";
+import { taskUrgency, type DocumentSource } from "@dossier-calm/contracts";
+import { Checkbox } from "@/components/ui/checkbox";
+import { InvoicesTab } from "@/components/invoices-tab";
+import { useState } from "react";
 import {
   AlertTriangle,
   Lock,
@@ -49,24 +60,24 @@ import {
   FileUp,
   Send,
   Gavel,
-  ArrowRight,
   ChevronLeft,
   FileText,
-  CheckCircle2,
-  CircleAlert,
   Users,
+  PenLine,
+  Download,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/dossiers/$id")({
   head: ({ params }) => ({
     meta: [
-      { title: `الملف ${params.id} — مكتب الفجر` },
+      { title: `الملف ${params.id} — موكل` },
       {
         name: "description",
         content: `نظرة عامة على الملف ${params.id}: الجلسات والآجال والوثائق والمهام.`,
       },
-      { property: "og:title", content: `الملف ${params.id} — مكتب الفجر` },
+      { property: "og:title", content: `الملف ${params.id} — موكل` },
       { property: "og:description", content: "فهم الملف في دقيقة واحدة." },
     ],
   }),
@@ -82,30 +93,27 @@ function formatLong(date: Date) {
   });
 }
 
-/** What the post-hearing workflow collected, ready to apply to local state. */
-type OutcomePayload = {
-  result: string;
-  notes: string;
-  nextDate: string;
-  nextAction: string;
-  responsible: string;
-  deadline: string;
-  reminder: string;
-};
-
-/**
- * The dossier's own "last event" and "next action" as this screen currently
- * tracks them. Seeded from the real dossier's `nextActionText`/`nextActionAt`
- * once it loads, then mutated locally by the post-hearing dialog — no
- * timeline/hearing backend exists yet (AGENTS.md §3), so nothing here is
- * written back to the server.
- */
-type LocalTimelineEvent = { id: string; date: string; label: string };
-
 export function DossierPage() {
   const { id } = Route.useParams();
   const { t } = useI18n();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const canView = can("dossier.view");
+  const canViewTasks = can("task.view");
+  const canManageTasks = can("task.manage");
+  const canCompleteTasks = can("task.complete");
+  const canViewHearings = can("hearing.view");
+  const canViewDeadlines = can("deadline.view");
+  const canManageHearings = can("hearing.manage");
+  const canViewDocuments = can("document.view");
+  const canUploadDocuments = can("document.upload");
+  const canDownloadDocuments = can("document.download");
+  const canViewInvoices = can("invoice.view");
+
+  /** Source filter for the documents tab, read by the query below. */
+  const [docSourceFilter, setDocSourceFilter] = useState<DocumentSource | "all">("all");
+  const [docUploadOpen, setDocUploadOpen] = useState(false);
+  const canRecordResult = can("hearing.record_result");
 
   const query = useQuery({
     queryKey: ["dossiers", "detail", id] as const,
@@ -113,46 +121,103 @@ export function DossierPage() {
     enabled: canView,
   });
   const d = query.data;
-
-  const [outcomeOpen, setOutcomeOpen] = useState(false);
-  const [tab, setTab] = useState("overview");
-  const [timeline, setTimeline] = useState<LocalTimelineEvent[]>([]);
-  const [next, setNext] = useState<{ action: string | null; date: Date | null }>({
-    action: null,
-    date: null,
+  const activityQuery = useQuery({
+    queryKey: ["dossier-activity", id] as const,
+    queryFn: () => listDossierActivity(id),
+    enabled: canView,
   });
 
-  // The dialog mutates local state only; re-seed from the server whenever the
-  // real dossier (re)loads so a refetch does not resurrect a stale local edit.
-  useEffect(() => {
-    if (d) setNext({ action: d.nextActionText, date: d.nextActionAt });
-  }, [d]);
+  const taskQuery = useQuery({
+    queryKey: ["tasks", "dossier", id] as const,
+    queryFn: ({ signal }) =>
+      listDossierTasks(
+        id,
+        { status: "PENDING", page: 1, pageSize: TASK_PAGE_SIZE_DEFAULT },
+        signal,
+      ),
+    enabled: canView && canViewTasks,
+  });
 
-  const dossierDocs = d ? docs.filter((x) => x.dossierRef === d.internalReference) : [];
-  const dossierTasks = d ? allTasks.filter((x) => x.dossierRef === d.internalReference) : [];
+  const documentQuery = useQuery({
+    queryKey: ["documents", "dossier", id, docSourceFilter] as const,
+    queryFn: ({ signal }) =>
+      listDocuments(
+        {
+          dossierId: id,
+          ...(docSourceFilter === "all" ? {} : { source: docSourceFilter }),
+          page: 1,
+          pageSize: DOCUMENT_PAGE_SIZE_DEFAULT,
+        },
+        signal,
+      ),
+    enabled: canView && canViewDocuments,
+  });
 
-  const applyOutcome = (p: OutcomePayload) => {
-    const today = new Date().toLocaleDateString(uiLocale, {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-    setTimeline((prev) => [
-      {
-        id: "ev-" + prev.length,
-        date: today,
-        label: t("outcome.review.hearing", { result: t(`outcome.result.${p.result}`) }),
-      },
-      ...prev,
-    ]);
-    if (p.nextDate || p.nextAction) {
-      setNext((current) => ({
-        action: p.nextAction || current.action,
-        date: p.nextDate ? new Date(p.nextDate) : current.date,
-      }));
-    }
-    toast.success(t("outcome.saved"));
+  const hearingQuery = useQuery({
+    queryKey: ["hearings", "dossier", id] as const,
+    queryFn: ({ signal }) =>
+      listDossierHearings(id, { page: 1, pageSize: HEARING_PAGE_SIZE_DEFAULT }, signal),
+    enabled: canView && canViewHearings,
+  });
+
+  const hearings = hearingQuery.data?.items ?? [];
+  /**
+   * The sitting the file is waiting for: the earliest one still `SCHEDULED`.
+   * It drives الجلسة القادمة in the header and is the default target of the
+   * post-hearing workflow, so the lawyer does not pick from a list to record
+   * what just happened.
+   */
+  const nextHearing = hearings.find((hearing) => !isSettledHearing(hearing.status)) ?? null;
+
+  const completeTaskMutation = useMutation({
+    mutationFn: (taskId: string) => completeTask(taskId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      toast.success(t("tasks.complete.success"));
+    },
+    onError: () => toast.error(t("dashboard.error.tasks")),
+  });
+
+  const [taskOpen, setTaskOpen] = useState(false);
+  const [tab, setTab] = useState("overview");
+  /** The hearing dialog doubles as create and edit; the hearing decides which. */
+  const [hearingDialog, setHearingDialog] = useState<{
+    open: boolean;
+    hearing: HearingSummary | undefined;
+  }>({ open: false, hearing: undefined });
+  const [outcomeHearing, setOutcomeHearing] = useState<HearingSummary | null>(null);
+  const canUpdate = can("dossier.update");
+
+  const timeline = activityQuery.data ?? [];
+  const next = {
+    action: d?.nextActionText ?? null,
+    date: d?.nextActionAt ? d.nextActionAt.toISOString().slice(0, 10) : null,
   };
+  const [nextEditing, setNextEditing] = useState(false);
+  const [nextDraft, setNextDraft] = useState({ action: "", date: "" });
+  const [noteDraft, setNoteDraft] = useState("");
+  const nextMutation = useMutation({
+    mutationFn: (draft: { action: string | null; date: string | null }) =>
+      updateDossier(id, {
+        nextActionText: draft.action,
+        nextActionAt: draft.date ? new Date(`${draft.date}T00:00:00.000Z`) : null,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["dossiers", "detail", id] });
+      setNextEditing(false);
+      toast.success(t("dossier.nextAction.saved"));
+    },
+    onError: () => toast.error(t("dossiers.error.load")),
+  });
+  const noteMutation = useMutation({
+    mutationFn: (text: string) => addDossierNote(id, text),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["dossier-activity", id] });
+      setNoteDraft("");
+      toast.success(t("dossier.timeline.noteSaved"));
+    },
+    onError: () => toast.error(t("dossiers.error.load")),
+  });
 
   if (!canView) {
     return (
@@ -188,7 +253,7 @@ export function DossierPage() {
           {notFound ? (
             <Link
               to="/dossiers"
-              className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
+              className="mt-4 inline-block text-sm font-medium text-teal underline-offset-4 hover:underline"
             >
               {t("dossier.back")}
             </Link>
@@ -240,13 +305,22 @@ export function DossierPage() {
                 </p>
               )}
             </div>
-            <Button
-              size="lg"
-              className="bg-gold text-gold-foreground hover:bg-gold/90"
-              onClick={() => setOutcomeOpen(true)}
-            >
-              {t("dossier.recordOutcome")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {canRecordResult && nextHearing && (
+                <Button
+                  size="lg"
+                  className="bg-teal text-teal-foreground hover:bg-teal/90"
+                  onClick={() => setOutcomeHearing(nextHearing)}
+                >
+                  {t("dossier.recordOutcome")}
+                </Button>
+              )}
+              <DossierArchiveAction
+                dossier={d}
+                variant="button"
+                onArchived={() => void navigate({ to: "/dossiers" })}
+              />
+            </div>
           </div>
 
           <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-6 md:grid-cols-3">
@@ -263,7 +337,11 @@ export function DossierPage() {
             <MetaItem
               icon={<CalendarClock className="h-4 w-4" />}
               label={t("dossier.nextHearing")}
-              value={next.date ? formatLong(next.date) : t("dossiers.noNextAction")}
+              value={
+                nextHearing
+                  ? `${formatLong(nextHearing.scheduledAt)} — ${formatZonedTime(nextHearing.scheduledAt)}`
+                  : t("dossiers.noNextAction")
+              }
             />
           </dl>
 
@@ -272,18 +350,22 @@ export function DossierPage() {
               {t("dossier.quickActions")}
             </h2>
             <div className="mt-3 flex flex-wrap gap-2">
-              {can("hearing.manage") && (
-                <Button variant="outline" size="sm" onClick={() => toast(t("new.toast.hearing"))}>
+              {canManageHearings && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setHearingDialog({ open: true, hearing: undefined })}
+                >
                   <CalendarPlus className="me-1.5 h-4 w-4" /> {t("new.hearing")}
                 </Button>
               )}
               {can("task.manage") && (
-                <Button variant="outline" size="sm" onClick={() => toast(t("new.toast.task"))}>
+                <Button variant="outline" size="sm" onClick={() => setTaskOpen(true)}>
                   <CheckSquare className="me-1.5 h-4 w-4" /> {t("new.task")}
                 </Button>
               )}
               {can("document.upload") && (
-                <Button variant="outline" size="sm" onClick={() => toast(t("new.toast.document"))}>
+                <Button variant="outline" size="sm" onClick={() => setDocUploadOpen(true)}>
                   <FileUp className="me-1.5 h-4 w-4" /> {t("new.document")}
                 </Button>
               )}
@@ -322,7 +404,9 @@ export function DossierPage() {
               ["timeline", t("dossier.tab.timeline")],
               ["documents", t("dossier.tab.documents")],
               ["hearings", t("dossier.tab.hearings")],
-              ["tasks", t("dossier.tab.tasks")],
+              ...(canViewDeadlines ? [["deadlines", t("dossier.tab.deadlines")]] : []),
+              ...(canViewTasks ? [["tasks", t("dossier.tab.tasks")]] : []),
+              ...(canViewInvoices ? [["invoices", t("dossier.tab.finance")]] : []),
               ["parties", t("dossier.tab.parties")],
             ].map(([v, label]) => (
               <TabsTrigger
@@ -340,35 +424,120 @@ export function DossierPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
                 <Panel title={t("dossier.overview.lastEvent")}>
-                  {timeline.length === 0 ? (
+                  {activityQuery.isPending ? (
+                    <p className="text-sm text-muted-foreground">{t("dossier.timeline.loading")}</p>
+                  ) : activityQuery.isError ? (
+                    <p className="text-sm text-destructive">{t("dossier.timeline.error")}</p>
+                  ) : timeline.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t("dossier.timeline.empty")}</p>
                   ) : (
                     <div className="flex items-start gap-3">
                       <div className="mt-0.5 h-2 w-2 rounded-full bg-gold" />
                       <div>
                         <div className="text-sm font-medium text-foreground">
-                          {timeline[0]!.label}
+                          {timeline[0]!.kind === "HEARING"
+                            ? t("dossier.timeline.hearing")
+                            : timeline[0]!.kind === "DEADLINE"
+                              ? t("dossier.timeline.deadline")
+                              : timeline[0]!.kind === "TASK"
+                                ? t("dossier.timeline.task")
+                                : timeline[0]!.kind === "DOCUMENT"
+                                  ? t("dossier.timeline.document")
+                                  : timeline[0]!.kind === "DOSSIER"
+                                    ? t("dossier.timeline.opened")
+                                    : timeline[0]!.text}
                         </div>
-                        <div className="text-xs text-muted-foreground">{timeline[0]!.date}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {formatLong(timeline[0]!.occurredAt)}
+                        </div>
                       </div>
                     </div>
                   )}
                 </Panel>
 
                 <Panel title={t("dossier.nextAction")}>
-                  {next.action ? (
+                  {nextEditing ? (
+                    <div className="space-y-2">
+                      <div>
+                        <label htmlFor="next-action-input" className="sr-only">
+                          {t("dossier.nextAction.edit")}
+                        </label>
+                        <Input
+                          id="next-action-input"
+                          value={nextDraft.action}
+                          onChange={(e) => setNextDraft((p) => ({ ...p, action: e.target.value }))}
+                          placeholder={t("dossier.timeline.notePlaceholder")}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="next-action-date" className="sr-only">
+                          {t("dossier.nextAction.edit")}
+                        </label>
+                        <Input
+                          id="next-action-date"
+                          type="date"
+                          value={nextDraft.date}
+                          onChange={(e) => setNextDraft((p) => ({ ...p, date: e.target.value }))}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            nextMutation.mutate({
+                              action: nextDraft.action.trim() || null,
+                              date: nextDraft.date || null,
+                            });
+                          }}
+                        >
+                          {t("dossier.nextAction.save")}
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setNextEditing(false)}>
+                          {t("dossier.nextAction.cancel")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : next.action ? (
                     <div className="flex items-center justify-between gap-4">
                       <div>
                         <div className="text-sm font-medium text-foreground">{next.action}</div>
                         {next.date && (
-                          <div className="text-xs text-muted-foreground">
-                            {formatLong(next.date)}
-                          </div>
+                          <div className="text-xs text-muted-foreground">{next.date}</div>
                         )}
                       </div>
+                      {canUpdate && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setNextDraft({ action: next.action ?? "", date: next.date ?? "" });
+                            setNextEditing(true);
+                          }}
+                          aria-label={t("dossier.nextAction.edit")}
+                        >
+                          <PenLine className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">{t("dossiers.noNextAction")}</p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">{t("dossiers.noNextAction")}</p>
+                      {canUpdate && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setNextDraft({ action: "", date: "" });
+                            setNextEditing(true);
+                          }}
+                          aria-label={t("dossier.nextAction.edit")}
+                        >
+                          <PenLine className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </Panel>
 
@@ -377,7 +546,7 @@ export function DossierPage() {
                     <p className="text-sm text-muted-foreground">{t("dossier.timeline.empty")}</p>
                   ) : (
                     <ol className="space-y-4">
-                      {timeline.map((e, i) => (
+                      {timeline.slice(0, 5).map((e, i) => (
                         <li key={e.id} className="flex gap-3">
                           <div className="flex flex-col items-center">
                             <div
@@ -385,13 +554,27 @@ export function DossierPage() {
                                 "h-2 w-2 rounded-full " + (i === 0 ? "bg-gold" : "bg-border-strong")
                               }
                             />
-                            {i < timeline.length - 1 && (
+                            {i < Math.min(timeline.length, 5) - 1 && (
                               <div className="mt-1 w-px flex-1 bg-border" />
                             )}
                           </div>
                           <div className="pb-2">
-                            <div className="text-sm text-foreground">{e.label}</div>
-                            <div className="text-xs text-muted-foreground">{e.date}</div>
+                            <div className="text-sm text-foreground">
+                              {e.kind === "HEARING"
+                                ? t("dossier.timeline.hearing")
+                                : e.kind === "DEADLINE"
+                                  ? e.text
+                                  : e.kind === "TASK"
+                                    ? e.text
+                                    : e.kind === "DOCUMENT"
+                                      ? e.text
+                                      : e.kind === "DOSSIER"
+                                        ? t("dossier.timeline.opened")
+                                        : e.text}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {formatLong(e.occurredAt)}
+                            </div>
                           </div>
                         </li>
                       ))}
@@ -401,6 +584,9 @@ export function DossierPage() {
               </div>
 
               <div className="space-y-6">
+                {/* من نمثل؟ — answered on the first screen of the file, not
+                    only inside the parties tab. */}
+                <DossierClientPanel dossierId={d.id} />
                 <Panel title={t("dossier.responsible")}>
                   <p className="text-sm text-muted-foreground">{t("dossier.responsible.empty")}</p>
                 </Panel>
@@ -410,12 +596,50 @@ export function DossierPage() {
 
           <TabsContent value="timeline" className="mt-6">
             <Panel>
-              {timeline.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("dossier.timeline.empty")}</p>
+              {canUpdate && (
+                <div className="flex gap-3">
+                  <div className="flex-1">
+                    <label htmlFor="timeline-note-input" className="sr-only">
+                      {t("dossier.timeline.addNote")}
+                    </label>
+                    <Input
+                      id="timeline-note-input"
+                      value={noteDraft}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                      placeholder={t("dossier.timeline.notePlaceholder")}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && noteDraft.trim() && !noteMutation.isPending) {
+                          noteMutation.mutate(noteDraft.trim());
+                        }
+                      }}
+                    />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!noteDraft.trim() || noteMutation.isPending}
+                    onClick={() => {
+                      if (noteDraft.trim() && !noteMutation.isPending) {
+                        noteMutation.mutate(noteDraft.trim());
+                      }
+                    }}
+                  >
+                    {t("dossier.timeline.addNote")}
+                  </Button>
+                </div>
+              )}
+              {activityQuery.isPending ? (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {t("dossier.timeline.loading")}
+                </p>
+              ) : activityQuery.isError ? (
+                <p className="mt-4 text-sm text-destructive">{t("dossier.timeline.error")}</p>
+              ) : timeline.length === 0 ? (
+                <p className="mt-4 text-sm text-muted-foreground">{t("dossier.timeline.empty")}</p>
               ) : (
-                <ol className="space-y-5">
+                <ol className="mt-4 space-y-4">
                   {timeline.map((e, i) => (
-                    <li key={e.id} className="flex gap-4">
+                    <li key={e.id} className="flex gap-3">
                       <div className="flex flex-col items-center">
                         <div
                           className={
@@ -424,9 +648,23 @@ export function DossierPage() {
                         />
                         {i < timeline.length - 1 && <div className="mt-1 w-px flex-1 bg-border" />}
                       </div>
-                      <div className="pb-3">
-                        <div className="text-sm font-medium text-foreground">{e.label}</div>
-                        <div className="text-xs text-muted-foreground">{e.date}</div>
+                      <div className="pb-2">
+                        <div className="text-sm font-medium text-foreground">
+                          {e.kind === "HEARING"
+                            ? t("dossier.timeline.hearing")
+                            : e.kind === "DEADLINE"
+                              ? e.text
+                              : e.kind === "TASK"
+                                ? e.text
+                                : e.kind === "DOCUMENT"
+                                  ? e.text
+                                  : e.kind === "DOSSIER"
+                                    ? t("dossier.timeline.opened")
+                                    : e.text}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {formatLong(e.occurredAt)}
+                        </div>
                       </div>
                     </li>
                   ))}
@@ -437,20 +675,101 @@ export function DossierPage() {
 
           <TabsContent value="documents" className="mt-6">
             <Panel padded={false}>
+              <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+                <span className="text-xs text-muted-foreground">
+                  {t("dossier.documents.count", { count: documentQuery.data?.total ?? 0 })}
+                </span>
+                <div className="me-auto" />
+                {(["all", ...DOCUMENT_SOURCES] as const).map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => setDocSourceFilter(src)}
+                    className={`rounded-full px-2.5 py-0.5 text-xs transition-colors ${
+                      docSourceFilter === src
+                        ? "bg-navy text-navy-foreground"
+                        : "bg-surface text-muted-foreground hover:bg-accent"
+                    }`}
+                  >
+                    {src === "all" ? t("documents.filter.all") : t(`documents.source.${src}`)}
+                  </button>
+                ))}
+                {canUploadDocuments && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ms-2"
+                    onClick={() => setDocUploadOpen(true)}
+                  >
+                    <FileUp className="me-1 h-3.5 w-3.5" /> {t("dossier.documents.upload")}
+                  </Button>
+                )}
+              </div>
               <ul className="divide-y divide-border">
-                {dossierDocs.length === 0 && (
+                {!canViewDocuments && (
                   <li className="px-4 py-8 text-center text-sm text-muted-foreground">
-                    {t("dossier.documents.empty")}
+                    {t("documents.denied")}
                   </li>
                 )}
-                {dossierDocs.map((doc) => (
+                {canViewDocuments && documentQuery.isPending && (
+                  <li className="space-y-2 px-4 py-5" aria-label={t("documents.loading")}>
+                    <Skeleton className="h-8 w-full" />
+                    <Skeleton className="h-8 w-full" />
+                  </li>
+                )}
+                {canViewDocuments && documentQuery.isError && (
+                  <li className="px-4 py-8 text-center text-sm text-destructive">
+                    {t("documents.error.load")}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ms-3"
+                      onClick={() => documentQuery.refetch()}
+                    >
+                      {t("calendar.retry")}
+                    </Button>
+                  </li>
+                )}
+                {canViewDocuments &&
+                  documentQuery.isSuccess &&
+                  documentQuery.data.items.length === 0 && (
+                    <li className="px-4 py-8 text-center text-sm text-muted-foreground">
+                      {t("dossier.documents.empty")}
+                    </li>
+                  )}
+                {(documentQuery.data?.items ?? []).map((doc) => (
                   <li key={doc.id} className="flex items-center gap-3 px-4 py-3">
                     <FileText className="h-4 w-4 text-muted-foreground" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-foreground">{doc.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {t(`documents.source.${doc.source}`)} · {doc.version} · {doc.uploadedAt}
+                      <div className="truncate text-sm font-medium text-foreground">
+                        {doc.name}
+                        {doc.isInternal && (
+                          <span className="ms-2 text-xs text-muted-foreground">
+                            ({t("documents.internal.badge")})
+                          </span>
+                        )}
                       </div>
+                      <div className="text-xs text-muted-foreground">
+                        {t(`documents.source.${doc.source}`)} · {formatDocumentSize(doc.sizeBytes)}{" "}
+                        · {formatLong(doc.uploadedAt)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      {canDownloadDocuments && (
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground"
+                          title={t("documents.download")}
+                        >
+                          {/* A plain link: the response is an attachment, so the
+                              browser downloads it and no copy passes through JS. */}
+                          <a href={documentContentUrl(doc.id)} download={doc.name}>
+                            <Download className="h-3.5 w-3.5" />
+                          </a>
+                        </Button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -459,55 +778,208 @@ export function DossierPage() {
           </TabsContent>
 
           <TabsContent value="hearings" className="mt-6">
-            <Panel>
-              {next.action ? (
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <StatusChip tone="warning">{t("status.upcoming")}</StatusChip>
-                  <span className="text-foreground">{next.action}</span>
-                  {next.date && (
-                    <span className="text-muted-foreground">— {formatLong(next.date)}</span>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">{t("dossier.hearings.empty")}</p>
-              )}
+            <Panel padded={false}>
+              <ul className="divide-y divide-border">
+                {!canViewHearings && (
+                  <li className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    {t("api.error.authorizationDenied")}
+                  </li>
+                )}
+                {canViewHearings && hearingQuery.isPending && (
+                  <li className="space-y-2 px-4 py-5" aria-label={t("hearing.list.loading")}>
+                    <Skeleton className="h-8 w-full" />
+                    <Skeleton className="h-8 w-full" />
+                  </li>
+                )}
+                {canViewHearings && hearingQuery.isError && (
+                  <li className="px-4 py-8 text-center text-sm text-destructive">
+                    {t("hearing.list.error")}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ms-3"
+                      onClick={() => hearingQuery.refetch()}
+                    >
+                      {t("calendar.retry")}
+                    </Button>
+                  </li>
+                )}
+                {canViewHearings && hearingQuery.isSuccess && hearings.length === 0 && (
+                  <li className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    {t("dossier.hearings.empty")}
+                  </li>
+                )}
+                {canViewHearings &&
+                  hearings.map((hearing) => {
+                    const settled = isSettledHearing(hearing.status);
+                    return (
+                      <li key={hearing.id} className="px-4 py-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <StatusChip tone={hearingStatusTone(hearing.status)}>
+                                {t(hearingStatusKey(hearing.status))}
+                              </StatusChip>
+                              <span className="text-sm font-medium text-foreground">
+                                {hearingPurposeText(hearing, t)}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {formatLong(hearing.scheduledAt)} —{" "}
+                              {formatZonedTime(hearing.scheduledAt)}
+                              {hearing.court ? ` · ${hearing.court}` : ""}
+                              {hearing.courtroom ? ` · ${hearing.courtroom}` : ""}
+                            </div>
+                            {hearing.result && (
+                              <p className="mt-2 text-sm text-foreground">
+                                <span className="text-xs text-muted-foreground">
+                                  {t("hearing.list.result")}:{" "}
+                                </span>
+                                {hearing.result}
+                              </p>
+                            )}
+                            {hearing.cancelReason && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {t("hearing.list.cancelReason")}: {hearing.cancelReason}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 flex-wrap gap-2">
+                            {canManageHearings && !settled && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setHearingDialog({ open: true, hearing })}
+                              >
+                                {t("common.edit")}
+                              </Button>
+                            )}
+                            {canRecordResult && !settled && (
+                              <Button size="sm" onClick={() => setOutcomeHearing(hearing)}>
+                                {t("hearing.action.recordResult")}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+              </ul>
             </Panel>
           </TabsContent>
 
           <TabsContent value="tasks" className="mt-6">
             <Panel padded={false}>
               <ul className="divide-y divide-border">
-                {dossierTasks.length === 0 && (
-                  <li className="px-4 py-8 text-center text-sm text-muted-foreground">
-                    {t("dossier.tasks.empty")}
+                {taskQuery.isPending && (
+                  <li className="space-y-2 px-4 py-5" aria-label={t("tasks.loading")}>
+                    <Skeleton className="h-8 w-full" />
+                    <Skeleton className="h-8 w-full" />
                   </li>
                 )}
-                {dossierTasks.map((tk) => (
-                  <li key={tk.id} className="flex items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium text-foreground">{tk.title}</div>
-                      <div className="text-xs text-muted-foreground">{tk.assignee}</div>
-                    </div>
-                    <StatusChip tone={tk.due === "late" ? "danger" : "warning"}>
-                      {tk.dueLabel}
-                    </StatusChip>
+                {taskQuery.isError && (
+                  <li className="px-4 py-8 text-center text-sm text-destructive">
+                    {t("tasks.error.load")}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ms-3"
+                      onClick={() => taskQuery.refetch()}
+                    >
+                      {t("calendar.retry")}
+                    </Button>
                   </li>
-                ))}
+                )}
+                {!taskQuery.isPending &&
+                  !taskQuery.isError &&
+                  (taskQuery.data?.items.length ?? 0) === 0 && (
+                    <li className="px-4 py-8 text-center text-sm text-muted-foreground">
+                      {t("dossier.tasks.empty")}
+                    </li>
+                  )}
+                {taskQuery.data?.items.map((task) => {
+                  const urgency = taskUrgency(task, new Date(), "Africa/Casablanca");
+                  return (
+                    <li key={task.id} className="flex items-center gap-3 px-4 py-3">
+                      <Checkbox
+                        checked={false}
+                        disabled={!canCompleteTasks || completeTaskMutation.isPending}
+                        onCheckedChange={(checked) =>
+                          checked === true && completeTaskMutation.mutate(task.id)
+                        }
+                        aria-label={t("tasks.complete", { title: task.title })}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-foreground">{task.title}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {formatLong(task.dueAt)}
+                        </div>
+                      </div>
+                      <StatusChip tone={urgency === "OVERDUE" ? "danger" : "warning"}>
+                        {t(
+                          urgency === "OVERDUE"
+                            ? "tasks.group.late"
+                            : urgency === "DUE_TODAY"
+                              ? "tasks.group.today"
+                              : "tasks.group.upcoming",
+                        )}
+                      </StatusChip>
+                      <TaskRowActions task={task} />
+                    </li>
+                  );
+                })}
               </ul>
             </Panel>
           </TabsContent>
 
+          <TabsContent value="deadlines" className="mt-6">
+            <DeadlinesPanel dossierId={d.id} />
+          </TabsContent>
+
+          {canViewInvoices && (
+            <TabsContent value="invoices" className="mt-6">
+              <InvoicesTab dossierId={d.id} />
+            </TabsContent>
+          )}
+
+          {/*
+            الموكل first and on its own, then الأطراف. Two sections rather than
+            one list of everyone involved: the firm represents the first and is
+            in dispute with the second, and a lawyer opening a file must be able
+            to answer "من هو موكلي؟" before reading any role badge.
+          */}
           <TabsContent value="parties" className="mt-6">
-            <CasePartiesPanel dossierId={d.id} />
+            <div className="space-y-6">
+              <DossierClientPanel dossierId={d.id} />
+              <CasePartiesPanel dossierId={d.id} />
+            </div>
           </TabsContent>
         </Tabs>
       </div>
 
-      <RecordOutcomeDialog
-        open={outcomeOpen}
-        onOpenChange={setOutcomeOpen}
-        onConfirm={applyOutcome}
-      />
+      {canManageHearings && (
+        <HearingDialog
+          open={hearingDialog.open}
+          onOpenChange={(open) => setHearingDialog((current) => ({ ...current, open }))}
+          dossierId={d.id}
+          hearing={hearingDialog.hearing}
+        />
+      )}
+      {canRecordResult && outcomeHearing && (
+        <RecordOutcomeDialog
+          open={outcomeHearing !== null}
+          onOpenChange={(open) => !open && setOutcomeHearing(null)}
+          hearing={outcomeHearing}
+        />
+      )}
+      {canManageTasks && <TaskDialog open={taskOpen} onOpenChange={setTaskOpen} dossierId={d.id} />}
+      {canUploadDocuments && (
+        <DocumentUploadDialog
+          open={docUploadOpen}
+          onOpenChange={setDocUploadOpen}
+          dossierId={d.id}
+        />
+      )}
     </AppLayout>
   );
 }
@@ -536,233 +1008,11 @@ function Panel({
 function MetaItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="mt-0.5 text-gold">{icon}</span>
+      <span className="mt-0.5 text-teal">{icon}</span>
       <div className="min-w-0">
         <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
         <dd className="mt-0.5 text-sm font-medium text-foreground">{value}</dd>
       </div>
     </div>
-  );
-}
-
-const RESULT_OPTIONS = ["postponement", "deliberation", "judgment", "document", "other"] as const;
-const REMINDER_OPTIONS = ["none", "1d", "3d", "7d"] as const;
-
-/**
- * Frontend-only post-hearing assistant. Collects the result and follow-up, shows
- * exactly which records WOULD change, then applies them to local prototype state.
- * No legal record is written to any server here.
- */
-function RecordOutcomeDialog({
-  open,
-  onOpenChange,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  onConfirm: (p: OutcomePayload) => void;
-}) {
-  const { t } = useI18n();
-  const [step, setStep] = useState(1);
-  const [result, setResult] = useState<string>("postponement");
-  const [notes, setNotes] = useState("");
-  const [nextDate, setNextDate] = useState("");
-  const [nextAction, setNextAction] = useState("");
-  const [responsible, setResponsible] = useState("");
-  const [deadline, setDeadline] = useState("");
-  const [reminder, setReminder] = useState<string>("3d");
-
-  // Fetched only while the dialog is open — the picker's only use of the
-  // team, so there is no reason to hold it in cache when the dialog is closed.
-  const membersQuery = useQuery({
-    queryKey: ["team", "memberships"] as const,
-    queryFn: ({ signal }) => listMemberships(signal),
-    enabled: open,
-  });
-  const members: MembershipSummary[] = membersQuery.data ?? [];
-
-  useEffect(() => {
-    if (responsible === "" && members.length > 0) {
-      setResponsible(members[0].displayName);
-    }
-  }, [members, responsible]);
-
-  const reset = () => {
-    setStep(1);
-    setResult("postponement");
-    setNotes("");
-    setNextDate("");
-    setNextAction("");
-    setResponsible("");
-    setDeadline("");
-    setReminder("3d");
-  };
-
-  const close = () => {
-    onOpenChange(false);
-    setTimeout(reset, 200);
-  };
-
-  const submit = () => {
-    onConfirm({ result, notes, nextDate, nextAction, responsible, deadline, reminder });
-    onOpenChange(false);
-    setTimeout(reset, 200);
-  };
-
-  // Records that this confirmation would update — shown to the user in step 3.
-  const records: { key: string; params?: TParams }[] = [
-    { key: "outcome.review.hearing", params: { result: t(`outcome.result.${result}`) } },
-    { key: "outcome.review.timeline" },
-  ];
-  if (nextDate) records.push({ key: "outcome.review.nextHearing", params: { date: nextDate } });
-  if (nextAction) records.push({ key: "outcome.review.action", params: { action: nextAction } });
-  if (deadline || nextAction)
-    records.push({ key: "outcome.review.task", params: { who: responsible } });
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("dossier.recordOutcome")}</DialogTitle>
-          <DialogDescription>{t("outcome.step", { step })}</DialogDescription>
-        </DialogHeader>
-
-        {step === 1 && (
-          <div className="space-y-4">
-            <div className="text-sm font-medium text-foreground">{t("outcome.step1.title")}</div>
-            <RadioGroup value={result} onValueChange={setResult} className="space-y-2">
-              {RESULT_OPTIONS.map((v) => (
-                <label
-                  key={v}
-                  className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 hover:bg-accent/50"
-                >
-                  <RadioGroupItem value={v} id={"res-" + v} />
-                  <span className="text-sm">{t(`outcome.result.${v}`)}</span>
-                </label>
-              ))}
-            </RadioGroup>
-            <div className="space-y-1.5">
-              <Label htmlFor="notes">
-                {t("outcome.notes")} ({t("common.optional")})
-              </Label>
-              <Textarea
-                id="notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-4">
-            <div className="text-sm font-medium text-foreground">{t("outcome.step2.title")}</div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="ndate">{t("outcome.nextDate")}</Label>
-                <Input
-                  id="ndate"
-                  type="date"
-                  value={nextDate}
-                  onChange={(e) => setNextDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="deadline">{t("outcome.deadline")}</Label>
-                <Input
-                  id="deadline"
-                  type="date"
-                  value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="naction">{t("outcome.nextAction")}</Label>
-              <Input
-                id="naction"
-                placeholder={t("outcome.nextActionPlaceholder")}
-                value={nextAction}
-                onChange={(e) => setNextAction(e.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>{t("outcome.responsible")}</Label>
-                <Select value={responsible} onValueChange={setResponsible}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {members.map((m) => (
-                      <SelectItem key={m.id} value={m.displayName}>
-                        {m.displayName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t("outcome.reminder")}</Label>
-                <Select value={reminder} onValueChange={setReminder}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {REMINDER_OPTIONS.map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {t(`outcome.reminder.${r}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-3">
-            <div className="text-sm font-medium text-foreground">{t("outcome.step3.title")}</div>
-            <div className="rounded-md border border-border bg-surface p-4">
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("outcome.review")}
-              </div>
-              <ul className="space-y-2 text-sm">
-                {records.map((r, i) => (
-                  <li key={i} className="flex items-start gap-2 text-foreground">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                    <span>{t(r.key, r.params)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-xs text-foreground">
-              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-              <span>{t("outcome.disclaimer")}</span>
-            </p>
-          </div>
-        )}
-
-        <DialogFooter className="justify-between sm:justify-between">
-          <Button variant="outline" onClick={step === 1 ? close : () => setStep((s) => s - 1)}>
-            {step === 1 ? t("common.cancel") : t("common.back")}
-          </Button>
-          {step < 3 ? (
-            <Button
-              className="bg-navy text-navy-foreground hover:bg-navy/90"
-              onClick={() => setStep((s) => s + 1)}
-            >
-              {t("common.next")} <ArrowRight className="ms-2 h-4 w-4 rtl-flip" />
-            </Button>
-          ) : (
-            <Button className="bg-gold text-gold-foreground hover:bg-gold/90" onClick={submit}>
-              {t("common.confirm")}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

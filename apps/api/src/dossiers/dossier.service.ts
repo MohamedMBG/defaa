@@ -9,6 +9,7 @@ import {
 } from "@dossier-calm/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 
 import { AuditService } from "../audit/audit.service.js";
 import { DossierAccessResolver } from "../parties/dossier-access.resolver.js";
@@ -70,7 +71,11 @@ export type CreateDossierOutcome =
   /** The cabinet already uses this internal reference. */
   | { status: "CONFLICT" }
   /** Marking a file confidential is a separate permission from creating one. */
-  | { status: "RESTRICTION_DENIED" };
+  | { status: "RESTRICTION_DENIED" }
+  /** No such client in this cabinet. Nothing was written. */
+  | { status: "CLIENT_NOT_FOUND" }
+  /** The client exists but is archived, so the firm no longer acts for them. */
+  | { status: "CLIENT_ARCHIVED" };
 
 /**
  * Why a restriction could not be applied without silently changing an existing
@@ -178,19 +183,51 @@ export class DossierService {
    * Opens a dossier. The internal reference is the cabinet's own file number and
    * is unique inside the cabinet; a collision is a conflict the caller must
    * resolve, never a silently renumbered file.
+   *
+   * A dossier is opened FOR a client, so `input.client` is required and the
+   * `CaseParty` carrying `isFirmClient` — the single source of truth for موكل
+   * المكتب (ADR 0009) — is written in the same transaction as the dossier row.
+   * A file with no client is therefore not a state this code can produce: either
+   * both rows land or neither does.
+   *
+   * The client must be one of this cabinet's own and must not be archived. Both
+   * refusals happen before anything is written, and neither reveals whether a
+   * client with that id exists in some other cabinet — the tenant transaction
+   * cannot see one.
    */
   async create(context: DossierContext, input: DossierCreate): Promise<CreateDossierOutcome> {
     if (input.isRestricted && !hasPermission(context.actorSubject, "dossier.restrict")) {
       return { status: "RESTRICTION_DENIED" };
     }
 
-    let created: { dossier: DossierSummary; selfAccessRuleId?: string };
+    let created: {
+      dossier?: DossierSummary;
+      selfAccessRuleId?: string;
+      casePartyId?: string;
+      clientPartyId?: string;
+      status?: "CLIENT_NOT_FOUND" | "CLIENT_ARCHIVED";
+    };
     try {
       created = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+        // Resolved first: opening the file and then failing to name its client
+        // would leave exactly the client-less dossier this rule exists to
+        // prevent, and a rolled-back create still burns the internal reference
+        // on some databases.
+        const client = await tx.client.findFirst({
+          where: { id: input.client.clientId },
+          select: { partyId: true, archivedAt: true },
+        });
+        if (!client) return { status: "CLIENT_NOT_FOUND" } as const;
+        if (client.archivedAt) return { status: "CLIENT_ARCHIVED" } as const;
+
         const dossier = await tx.dossier.create({
           data: {
             cabinetId: context.cabinetId,
-            internalReference: input.internalReference,
+            // The cabinet reference is optional at intake, but the domain still
+            // requires every dossier to have a unique internal reference. A
+            // server-generated value preserves that invariant until a lawyer
+            // assigns their own reference later.
+            internalReference: input.internalReference ?? `D/${new Date().getUTCFullYear()}/${randomUUID()}`,
             courtReference: input.courtReference,
             title: input.title,
             category: input.category,
@@ -210,6 +247,24 @@ export class DossierService {
           select: DOSSIER_SELECT,
         });
 
+        // The dossier and the party row naming its client are one write. The
+        // link is new by construction — the dossier id was just minted — so
+        // there is no prior CaseParty here to revive, unlike `linkDossier`.
+        const caseParty = await tx.caseParty.create({
+          data: {
+            cabinetId: context.cabinetId,
+            dossierId: dossier.id,
+            partyId: client.partyId,
+            role: input.client.role,
+            roleLabel: input.client.roleLabel ?? null,
+            isFirmClient: true,
+            notes: input.client.notes ?? null,
+            createdBy: context.actorUserId,
+            updatedBy: context.actorUserId,
+          },
+          select: { id: true },
+        });
+
         // Opening a file already marked confidential has the same hazard as
         // restricting one later: `canAccessDossier` needs an explicit ALLOW for
         // every access mode, so without this the author could not reopen the
@@ -227,17 +282,23 @@ export class DossierService {
             },
             select: { id: true },
           });
-          return { dossier, selfAccessRuleId: rule.id };
+          return {
+            dossier,
+            selfAccessRuleId: rule.id,
+            casePartyId: caseParty.id,
+            clientPartyId: client.partyId,
+          };
         }
 
-        return { dossier };
+        return { dossier, casePartyId: caseParty.id, clientPartyId: client.partyId };
       });
     } catch (error) {
       if (isUniqueViolation(error)) return { status: "CONFLICT" };
       throw error;
     }
 
-    const dossier = created.dossier;
+    if (created.status) return { status: created.status };
+    const dossier = created.dossier!;
 
     await this.audit.record({
       cabinetId: context.cabinetId,
@@ -252,6 +313,21 @@ export class DossierService {
         stage: dossier.stage,
         status: dossier.status,
         isRestricted: dossier.isRestricted,
+      },
+    });
+
+    await this.audit.record({
+      cabinetId: context.cabinetId,
+      actorUserId: context.actorUserId,
+      action: "dossier.client_linked",
+      requestId: context.requestId,
+      // Ids and the closed role vocabulary only — never the client's name (§6).
+      metadata: {
+        dossierId: dossier.id,
+        clientId: input.client.clientId,
+        partyId: created.clientPartyId,
+        casePartyId: created.casePartyId,
+        role: input.client.role,
       },
     });
 

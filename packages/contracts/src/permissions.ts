@@ -60,6 +60,8 @@ export const FUNCTIONAL_PERMISSIONS = [
   "task.view",
   "task.manage",
   "task.complete",
+  "invoice.view",
+  "invoice.manage",
   "finance.view",
   "finance.manage",
   "template.manage",
@@ -136,6 +138,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "task.view",
     "task.manage",
     "task.complete",
+    "invoice.view",
+    "invoice.manage",
     "finance.view",
     "template.manage",
     "report.view",
@@ -167,6 +171,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "task.view",
     "task.manage",
     "task.complete",
+    "invoice.view",
+    "invoice.manage",
     "finance.view",
     "report.view",
   ],
@@ -191,6 +197,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "task.view",
     "task.manage",
     "task.complete",
+    "invoice.view",
   ],
   SECRETARY: [
     "team.view",
@@ -203,6 +210,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "hearing.view",
     "deadline.view",
     "task.view",
+    "invoice.view",
   ],
   TRAINEE: [
     "client.view",
@@ -217,6 +225,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
   FINANCE_EMPLOYEE: [
     "client.view",
     "dossier.view",
+    "invoice.view",
+    "invoice.manage",
     "finance.view",
     "finance.manage",
     "report.view",
@@ -242,6 +252,25 @@ export type DossierAccessMode = z.infer<typeof dossierAccessModeSchema>;
 export const MEMBERSHIP_STATUSES = ["INVITED", "ACTIVE", "SUSPENDED", "DEACTIVATED"] as const;
 export const membershipStatusSchema = z.enum(MEMBERSHIP_STATUSES);
 export type MembershipStatus = z.infer<typeof membershipStatusSchema>;
+
+export const signupSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(320),
+    password: z.string().min(12).max(128),
+    displayName: z.string().trim().min(2).max(160),
+  cabinetName: z.string().trim().min(2).max(200),
+  inviteToken: z.string().uuid().optional(),
+  })
+  .strict();
+export type SignupInput = z.infer<typeof signupSchema>;
+
+export const nativeLoginSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(320),
+    password: z.string().min(1).max(128),
+  })
+  .strict();
+export type NativeLoginInput = z.infer<typeof nativeLoginSchema>;
 
 /**
  * The authorization subject: a resolved membership. `permissions` is the

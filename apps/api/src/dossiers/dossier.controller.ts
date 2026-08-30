@@ -100,6 +100,47 @@ function restrictionBlocked(
   });
 }
 
+/**
+ * A dossier is opened for a client, so the create payload names one. An id that
+ * resolves to nothing inside this cabinet is the caller's mistake about their
+ * own data, not a disclosure: the tenant transaction cannot see another
+ * cabinet's clients, so this answer is identical whether or not the id exists
+ * elsewhere.
+ */
+function clientNotFound(requestId: string): ProblemDetailsException {
+  return new ProblemDetailsException({
+    status: 422,
+    code: "VALIDATION_FAILED",
+    title: "Unknown client",
+    detail: "No client in this cabinet matches the client named in this dossier.",
+    requestId,
+    errors: [
+      {
+        field: "client.clientId",
+        code: "CLIENT_NOT_FOUND",
+        messageKey: "dossier.error.clientNotFound",
+      },
+    ],
+  });
+}
+
+function clientArchived(requestId: string): ProblemDetailsException {
+  return new ProblemDetailsException({
+    status: 409,
+    code: "CONFLICT",
+    title: "Client is archived",
+    detail: "An archived client cannot open a new dossier. Restore the client first.",
+    requestId,
+    errors: [
+      {
+        field: "client.clientId",
+        code: "CLIENT_ARCHIVED",
+        messageKey: "dossier.error.clientArchived",
+      },
+    ],
+  });
+}
+
 function assignmentDenied(requestId: string): ProblemDetailsException {
   // The caller's own permission, so refusing it discloses nothing about the
   // dossier. The route guard normally answers first; this covers the service
@@ -171,6 +212,8 @@ export class DossierController {
     const outcome = await this.dossiers.create(this.context(request), parsed.data);
     if (outcome.status === "CONFLICT") throw referenceConflict(requestId);
     if (outcome.status === "RESTRICTION_DENIED") throw restrictionDenied(requestId);
+    if (outcome.status === "CLIENT_NOT_FOUND") throw clientNotFound(requestId);
+    if (outcome.status === "CLIENT_ARCHIVED") throw clientArchived(requestId);
     return outcome.dossier;
   }
 

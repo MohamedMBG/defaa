@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./client", () => ({ apiClient: { get: vi.fn() } }));
+vi.mock("./client", () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
 
 import { apiClient } from "./client";
-import { getParty, listDossierParties, listParties } from "./parties";
+import { createParty, getParty, listDossierParties, listParties } from "./parties";
 
 const mockedGet = vi.mocked(apiClient.get);
+const mockedPost = vi.mocked(apiClient.post);
 
 const emptyPage = { items: [], total: 0, page: 1, pageSize: 25 };
 
@@ -15,6 +16,7 @@ const CASE_PARTY_ID = "33333333-3333-3333-3333-333333333333";
 
 beforeEach(() => {
   mockedGet.mockReset();
+  mockedPost.mockReset();
   mockedGet.mockResolvedValue(emptyPage);
 });
 
@@ -74,6 +76,24 @@ function partyRow(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+describe("createParty", () => {
+  it("unwraps the API response envelope returned by POST /parties", async () => {
+    mockedPost.mockResolvedValue({
+      status: "OK",
+      party: partyRow(),
+      duplicates: [],
+    });
+
+    const result = await createParty({ type: "PERSON", displayName: "فاطمة الزهراء" });
+
+    expect(mockedPost).toHaveBeenCalledWith("/parties", {
+      type: "PERSON",
+      displayName: "فاطمة الزهراء",
+    });
+    expect(result.displayName).toBe("فاطمة الزهراء");
+  });
+});
 
 describe("listParties — response parsing", () => {
   it("parses a well-formed page", async () => {

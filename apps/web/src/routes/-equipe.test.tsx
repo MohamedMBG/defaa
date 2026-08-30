@@ -17,7 +17,14 @@ import { ar, I18nProvider } from "@/lib/i18n";
 
 vi.mock("@/lib/api/team", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/team")>("@/lib/api/team");
-  return { ...actual, listMemberships: vi.fn(), updateMembership: vi.fn() };
+  return {
+    ...actual,
+    listMemberships: vi.fn(),
+    updateMembership: vi.fn(),
+    listInvitations: vi.fn(),
+    createInvitation: vi.fn(),
+    revokeInvitation: vi.fn(),
+  };
 });
 
 const SELF_MEMBERSHIP_ID = "11111111-1111-1111-1111-111111111111";
@@ -50,12 +57,23 @@ vi.mock("@/lib/session", async () => {
   return { ...actual, can: vi.fn() };
 });
 
-import { listMemberships, updateMembership, type MembershipSummary } from "@/lib/api/team";
+import {
+  listMemberships,
+  updateMembership,
+  listInvitations,
+  createInvitation,
+  revokeInvitation,
+  type MembershipSummary,
+  type InvitationSummary,
+} from "@/lib/api/team";
 import { can } from "@/lib/session";
 import { TeamPage } from "./equipe";
 
 const mockedList = vi.mocked(listMemberships);
 const mockedUpdate = vi.mocked(updateMembership);
+const mockedListInvitations = vi.mocked(listInvitations);
+const mockedCreateInvitation = vi.mocked(createInvitation);
+const mockedRevokeInvitation = vi.mocked(revokeInvitation);
 const mockedCan = vi.mocked(can);
 
 const OTHER_MEMBERSHIP_ID = "22222222-2222-2222-2222-222222222222";
@@ -110,7 +128,12 @@ async function openPanelFor(name: string) {
 beforeEach(() => {
   mockedList.mockReset();
   mockedUpdate.mockReset();
+  mockedListInvitations.mockReset();
+  mockedCreateInvitation.mockReset();
+  mockedRevokeInvitation.mockReset();
   mockedCan.mockReset();
+  // Default to empty invitations list
+  mockedListInvitations.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -230,5 +253,72 @@ describe("membership panel", () => {
 
     expect(await screen.findByText("dossier.view")).toBeInTheDocument();
     expect(screen.queryByText("cabinet.manage")).not.toBeInTheDocument();
+  });
+});
+
+describe("invitations", () => {
+  it("hides add button without team.invite permission", async () => {
+    mockedList.mockResolvedValue([]);
+    renderPage(["team.view"]);
+
+    expect(
+      screen.queryByRole("button", { name: ar["assistants.add.button"] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows add button with team.invite permission", async () => {
+    mockedList.mockResolvedValue([]);
+    renderPage(["team.view", "team.invite"]);
+
+    expect(
+      await screen.findByRole("button", { name: ar["assistants.add.button"] }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders pending invitations with revoke button", async () => {
+    mockedList.mockResolvedValue([]);
+    mockedListInvitations.mockResolvedValue([
+      {
+        id: "44444444-4444-4444-4444-444444444444",
+        email: "new@example.com",
+        rolePreset: "LAWYER",
+        status: "PENDING",
+      },
+    ]);
+    renderPage(["team.view", "team.invite"]);
+
+    expect(await screen.findByText("new@example.com")).toBeInTheDocument();
+    expect(screen.getByText(ar["team.role.LAWYER"])).toBeInTheDocument();
+    expect(screen.getByText(ar["team.status.INVITED"])).toBeInTheDocument();
+  });
+
+  it("allows creating an invitation", async () => {
+    mockedList.mockResolvedValue([]);
+    mockedCreateInvitation.mockResolvedValue({
+      id: "55555555-5555-5555-5555-555555555555",
+      email: "lawyer@example.com",
+      rolePreset: "LAWYER",
+      status: "PENDING",
+    });
+    renderPage(["team.view", "team.invite"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: ar["assistants.add.button"] }));
+    const input = await screen.findByPlaceholderText("user@example.com");
+    fireEvent.change(input, { target: { value: "lawyer@example.com" } });
+
+    const roleSelect = screen.getByRole("combobox", { name: ar["assistants.add.role"] });
+    fireEvent.click(roleSelect);
+    fireEvent.click(await screen.findByText(ar["team.role.LAWYER"]));
+
+    fireEvent.click(screen.getByRole("button", { name: ar["assistants.add.submit"] }));
+
+    await waitFor(() =>
+      expect(mockedCreateInvitation).toHaveBeenCalledWith({
+        email: "lawyer@example.com",
+        rolePreset: "LAWYER",
+        accessMode: "ASSIGNED_ONLY",
+        language: "ar",
+      }),
+    );
   });
 });

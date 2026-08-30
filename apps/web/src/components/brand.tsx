@@ -1,0 +1,47 @@
+import { useI18n } from "@/lib/i18n";
+
+/** The approved MOWAKIL logo artwork supplied by the product owner. */
+export function MowakilMark({ className = "h-9 w-9" }: { className?: string }) {
+  return (
+    <img
+      src="/brand/mowakil-logo.png"
+      alt=""
+      className={className}
+      role="presentation"
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * Horizontal lockup: symbol + Arabic wordmark, with MOWAKIL as the quiet
+ * second line. Arabic stays visually dominant (brand §2).
+ */
+export function MowakilLockup({
+  className = "",
+  markClassName = "h-10 w-10",
+  tone = "light",
+}: {
+  className?: string;
+  markClassName?: string;
+  /** `light` sits on light surfaces, `navy` on the navy sidebar/brand panel. */
+  tone?: "light" | "navy";
+}) {
+  const { t } = useI18n();
+  const primary = tone === "navy" ? "text-navy-foreground" : "text-foreground";
+  const secondary = tone === "navy" ? "text-navy-muted" : "text-muted-foreground";
+
+  return (
+    <div className={`flex items-center gap-3 ${className}`} dir="rtl">
+      <MowakilMark className={`${markClassName} shrink-0 object-contain`} />
+      <div className="min-w-0 leading-none">
+        <div className={`text-display truncate text-xl font-semibold tracking-tight ${primary}`}>
+          {t("app.brand")}
+        </div>
+        <div className={`text-wordmark-latin mt-1.5 truncate text-[10px] ${secondary}`}>
+          {t("app.brand.latin")}
+        </div>
+      </div>
+    </div>
+  );
+}

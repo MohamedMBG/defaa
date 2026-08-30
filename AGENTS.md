@@ -40,7 +40,9 @@ Never design, plan, or implement:
 
 - بوابة العميل — a client portal or any client-facing login;
 - تتبع قضية عامة — public case tracking;
-- التسجيل كموكل — public or self-service registration;
+- التسجيل العام — public account creation is allowed only for an internal cabinet
+  owner onboarding flow; it must create a cabinet and must not create a client
+  portal or any client-facing account;
 - البحث عن محام / تقييم المحامين — lawyer directory, search, or ratings;
 - طلب استشارة / سوق الخدمات القانونية — consultation requests or a legal-services marketplace.
 
@@ -727,7 +729,10 @@ Never:
 
 - fabricate legal rules, court data, user data, or test results;
 - claim a command, test, deployment, or migration succeeded without running or verifying it;
-- build a client portal, public registration, public case tracking, a lawyer directory, or any other surface for users outside the cabinet (§1.1);
+- build a client portal, public case tracking, a lawyer directory, or any other
+  surface for users outside the cabinet (§1.1). Public owner onboarding is the
+  sole registration exception and is limited to creating an internal cabinet
+  account.
 - add a user-facing French or English string outside the narrow identifier exception in §4;
 - bypass server-side authorisation for convenience;
 - rely on hidden UI as the enforcement of a functional or per-dossier permission;

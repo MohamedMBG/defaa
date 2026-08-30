@@ -1,5 +1,5 @@
 import type { AuthSessionConfig } from "@dossier-calm/config";
-import type { SessionIdentity } from "@dossier-calm/contracts";
+import { nativeLoginSchema, signupSchema, type SessionIdentity } from "@dossier-calm/contracts";
 import { Controller, Get, Inject, Post, Req, Res } from "@nestjs/common";
 
 import { createProblemDetails } from "../problem-details.js";
@@ -23,6 +23,7 @@ interface HttpResponse {
 interface HttpRequest {
   headers?: Record<string, string | string[] | undefined>;
   query?: Record<string, unknown>;
+  body?: unknown;
 }
 
 function nowSeconds(): number {
@@ -58,9 +59,56 @@ export class AuthController {
     };
   }
 
+  private setSession(
+    res: HttpResponse,
+    result: { sessionToken: string; maxAgeSeconds: number },
+  ): void {
+    res.cookie(
+      this.enabledConfig().cookie.name,
+      result.sessionToken,
+      this.cookieOptions(result.maxAgeSeconds),
+    );
+  }
+
+  @Post("register")
+  async register(@Req() req: HttpRequest, @Res() res: HttpResponse): Promise<void> {
+    const parsed = signupSchema.safeParse(req.body);
+    if (!parsed.success)
+      return void res
+        .status(422)
+        .json({ status: 422, code: "VALIDATION_FAILED", detail: "Invalid registration details." });
+    const result = await this.auth.register(parsed.data);
+    if (!result.ok)
+      return void res.status(result.reason === "EMAIL_EXISTS" ? 409 : 404).json({
+        status: result.reason === "EMAIL_EXISTS" ? 409 : 404,
+        code: result.reason,
+        detail: "Registration could not be completed.",
+      });
+    this.setSession(res, result);
+    res.status(201).json({ ok: true });
+  }
+
+  @Post("login")
+  async nativeLogin(@Req() req: HttpRequest, @Res() res: HttpResponse): Promise<void> {
+    const parsed = nativeLoginSchema.safeParse(req.body);
+    if (!parsed.success)
+      return void res
+        .status(422)
+        .json({ status: 422, code: "VALIDATION_FAILED", detail: "Invalid sign-in details." });
+    const result = await this.auth.loginNative(parsed.data);
+    if (!result.ok)
+      return void res.status(401).json({
+        status: 401,
+        code: "AUTHENTICATION_FAILED",
+        detail: "Email or password is incorrect.",
+      });
+    this.setSession(res, result);
+    res.status(204).send();
+  }
+
   @Get("login")
   async login(@Res() res: HttpResponse): Promise<void> {
-    if (!this.auth.enabled) return void res.status(404).send();
+    if (!this.auth.enabled || this.auth.oidcEnabled === false) return void res.status(404).send();
 
     const { redirectUrl, cookie } = await this.auth.beginLogin(nowSeconds());
     res.cookie(AUTH_REQUEST_COOKIE, cookie.value, this.cookieOptions(cookie.maxAgeSeconds));
@@ -69,7 +117,7 @@ export class AuthController {
 
   @Get("callback")
   async callback(@Req() req: HttpRequest, @Res() res: HttpResponse): Promise<void> {
-    if (!this.auth.enabled) return void res.status(404).send();
+    if (!this.auth.enabled || this.auth.oidcEnabled === false) return void res.status(404).send();
 
     const config = this.enabledConfig();
     const query = req.query ?? {};

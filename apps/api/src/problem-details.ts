@@ -8,7 +8,14 @@ export type ProblemCode =
   | "AUTHORIZATION_DENIED"
   | "RESOURCE_NOT_FOUND"
   | "VALIDATION_FAILED"
-  | "CONFLICT";
+  | "CONFLICT"
+  /**
+   * A dependency the endpoint needs is not configured or not reachable — for
+   * example object storage when the S3 settings are absent. Distinct from
+   * CONFLICT: nothing about the request is wrong, and retrying it after the
+   * deployment is fixed will succeed.
+   */
+  | "SERVICE_UNAVAILABLE";
 
 export interface ProblemDetailsInput {
   status: number;

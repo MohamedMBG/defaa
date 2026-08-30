@@ -15,9 +15,9 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/parties/$id")({
   head: ({ params }) => ({
     meta: [
-      { title: `الطرف ${params.id} — مكتب الفجر` },
+      { title: `الطرف ${params.id} — موكل` },
       { name: "description", content: "معلومات الطرف والملفات المرتبطة به." },
-      { property: "og:title", content: "الطرف — مكتب الفجر" },
+      { property: "og:title", content: "الطرف — موكل" },
       { property: "og:description", content: "معلومات الطرف والملفات المرتبطة به." },
     ],
   }),
@@ -88,7 +88,7 @@ export function PartyDetailPage() {
           {notFound ? (
             <Link
               to="/parties"
-              className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
+              className="mt-4 inline-block text-sm font-medium text-teal underline-offset-4 hover:underline"
             >
               {t("party.back")}
             </Link>

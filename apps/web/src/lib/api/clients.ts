@@ -5,7 +5,10 @@ import {
   dossierStatusSchema,
   partyRoleSchema,
   partyTypeSchema,
+  type ClientCreate,
+  type ClientDossierLink,
   type ClientStatus,
+  type ClientUpdate,
 } from "@dossier-calm/contracts";
 import { z } from "zod";
 
@@ -103,6 +106,142 @@ export type ClientDetail = z.infer<typeof clientDetailSchema>;
 export async function getClient(id: string, signal?: AbortSignal): Promise<ClientDetail> {
   const body = await apiClient.get<unknown>(`/clients/${id}`, signal);
   return clientDetailSchema.parse(body);
+}
+
+/**
+ * One الموكل of a dossier, as `GET /api/v1/dossiers/:dossierId/clients` returns
+ * it (`ClientService.listForDossier`).
+ *
+ * The row is a `CaseParty` flagged `isFirmClient` — the single source of truth
+ * for موكل المكتب (ADR 0009) — joined to the party's name and, when the party is
+ * also registered as a client of the cabinet, to that registration. A party
+ * flagged موكل المكتب with no registration is a real state and arrives with
+ * `clientId: null`, so the caller links to the identity instead of a client card
+ * rather than hiding the row.
+ */
+const dossierClientSchema = z.object({
+  clientId: z.string().uuid().nullable(),
+  partyId: z.string().uuid(),
+  casePartyId: z.string().uuid(),
+  displayName: z.string(),
+  partyType: partyTypeSchema,
+  role: partyRoleSchema,
+  roleLabel: z.string().nullable(),
+  reference: z.string().nullable(),
+  status: clientStatusSchema.nullable(),
+});
+
+export type DossierClient = z.infer<typeof dossierClientSchema>;
+
+/**
+ * The clients the firm represents in one dossier. Needs `client.view` AND
+ * access to the dossier; an inaccessible file is the same 404 a missing one
+ * would be, never a distinguishing 403 (AGENTS.md §2).
+ */
+export async function listDossierClients(
+  dossierId: string,
+  signal?: AbortSignal,
+): Promise<DossierClient[]> {
+  const body = await apiClient.get<unknown>(`/dossiers/${dossierId}/clients`, signal);
+  return z.array(dossierClientSchema).parse(body);
+}
+
+/**
+ * Registers a party as a client of the cabinet.
+ *
+ * A client is a representation relationship, never an identity (ADR 0013): the
+ * party must already exist, and its name, CIN, RC, ICE, phone, and address are
+ * not sent here — correcting any of those is a party update. Create the party
+ * first (`createParty`) when the person or company is new to the cabinet.
+ *
+ * Throws `ApiError` with `code: "CONFLICT"` (409) when the reference is
+ * already used by another client of the cabinet or the party is already
+ * registered, and `"VALIDATION_FAILED"` (422) with `fieldErrors` for
+ * anything the schema refuses.
+ */
+export async function createClient(input: ClientCreate): Promise<ClientSummary> {
+  const body = await apiClient.post<unknown>("/clients", serialize(input));
+  return clientSummarySchema.parse(body);
+}
+
+/**
+ * Updates the representation relationship — reference, status, since-date, and
+ * relationship notes. It cannot reach the party's identity (that is
+ * `updateParty`), the party link, or the archive fields; `clientUpdateSchema`
+ * omits them and rejects anything extra.
+ *
+ * The API answers the stored summary, so a caller refreshes from what the
+ * server actually wrote. Throws `ApiError` with `code: "CONFLICT"` (409) when
+ * the reference is already used by another client of the cabinet,
+ * `"VALIDATION_FAILED"` (422) with `fieldErrors` for anything the schema
+ * refuses, and `"RESOURCE_NOT_FOUND"` (404) for a client another cabinet holds
+ * or that does not exist.
+ */
+export async function updateClient(id: string, update: ClientUpdate): Promise<ClientSummary> {
+  const body = await apiClient.patch<unknown>(`/clients/${id}`, serialize(update));
+  return clientSummarySchema.parse(body);
+}
+
+/**
+ * Archives the client — the only removal the API offers. A firm keeps the
+ * record of who it represented, so `DELETE /clients/:id` is a soft archive: the
+ * row, the party, and every past `isFirmClient` flag survive and the client
+ * drops out of the default list. Answers 204 with no body and is idempotent.
+ *
+ * Needs `client.archive`; without it the API answers `"AUTHORIZATION_DENIED"`
+ * (403). A client that does not exist or is not visible to the caller is the
+ * same `"RESOURCE_NOT_FOUND"` (404) a missing one would be (AGENTS.md §2).
+ */
+export async function archiveClient(id: string): Promise<void> {
+  await apiClient.delete<void>(`/clients/${id}`);
+}
+
+/**
+ * Records that the firm acts for this client in one dossier.
+ *
+ * The write lands on `CaseParty.isFirmClient` — the single source of truth for
+ * موكل المكتب (ADR 0009) — which is why a legal role is required: a client is
+ * the مدعي or the مدعى عليه in the matter, never merely "attached" to it. The
+ * response is the linked dossier as the client card lists it.
+ *
+ * Guarded by `client.update` AND access to the dossier itself — holding the
+ * permission never opens a file the caller cannot reach. Throws `ApiError` with
+ * `"CONFLICT"` (409) when the client is already the firm's client in that
+ * dossier or is archived, `"VALIDATION_FAILED"` (422) with `fieldErrors`
+ * otherwise, and `"RESOURCE_NOT_FOUND"` (404) for an unknown client or an
+ * unreachable dossier — the two are deliberately indistinguishable.
+ */
+export async function attachClientDossier(
+  id: string,
+  input: ClientDossierLink,
+): Promise<ClientDossier> {
+  const body = await apiClient.post<unknown>(`/clients/${id}/dossiers`, input);
+  return clientDossierSchema.parse(body);
+}
+
+/**
+ * Removes the firm-client designation for this client in one dossier — the
+ * mirror of `attachClientDossier`. The dossier and the party survive; only the
+ * `isFirmClient` flag on the link is cleared. Answers 204 with no body.
+ *
+ * Needs `client.update` and access to the dossier. A client or dossier the
+ * caller cannot reach is `"RESOURCE_NOT_FOUND"` (404).
+ */
+export async function unlinkClientDossier(id: string, dossierId: string): Promise<void> {
+  await apiClient.delete<void>(`/clients/${id}/dossiers/${dossierId}`);
+}
+
+/**
+ * Dates cross the wire as ISO strings; `clientCreateSchema` coerces them back
+ * server-side. Making that explicit beats relying on `JSON.stringify`.
+ */
+function serialize<T extends Record<string, unknown>>(input: T): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(input).map(([key, value]) => [
+      key,
+      value instanceof Date ? value.toISOString() : value,
+    ]),
+  );
 }
 
 export { CLIENT_PAGE_SIZE_DEFAULT };

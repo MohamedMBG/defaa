@@ -69,6 +69,68 @@ export class DossierAccessResolver {
       select: { dossierId: true, effect: true, validFrom: true, validUntil: true },
     });
 
+    return this.decide(subject, dossiers, assignments, rules, now);
+  }
+
+  /**
+   * Every dossier in the caller's cabinet they may open, decided by the
+   * evaluator itself.
+   *
+   * This is what a list of records that HANG OFF a dossier needs — hearings,
+   * deadlines — where the caller's accessible set must be known BEFORE the page
+   * is fetched. Filtering the rows after the fact would leave `total` counting
+   * files the caller cannot open, and a count is a disclosure (AGENTS.md §2);
+   * resolving one dossier at a time would be an N+1. So the set is resolved
+   * once, in a fixed three queries, and the list query is filtered by it.
+   *
+   * Both short-circuits below are exactly what `canAccessDossier` would answer
+   * for every row, so the scan is skipped rather than run to produce an empty
+   * result. The scan itself is bounded by the cabinet's own dossier count and
+   * reads two columns; it is not a per-row query and never crosses a tenant,
+   * because it runs inside the caller's RLS transaction.
+   */
+  async accessibleDossierIdsForCabinet(
+    tx: Prisma.TransactionClient,
+    subject: AuthzSubject,
+    membershipId: string,
+    now: Date = new Date(),
+  ): Promise<string[]> {
+    if (subject.membershipStatus !== "ACTIVE") return [];
+    if (subject.accessMode === "NONE") return [];
+
+    const dossiers = await tx.dossier.findMany({ select: { id: true, isRestricted: true } });
+    if (dossiers.length === 0) return [];
+
+    const assignments = await tx.dossierAssignment.findMany({
+      where: { membershipId },
+      select: { dossierId: true },
+    });
+
+    const rules = await tx.dossierAccessRule.findMany({
+      where: { membershipId },
+      select: { dossierId: true, effect: true, validFrom: true, validUntil: true },
+    });
+
+    return [...this.decide(subject, dossiers, assignments, rules, now)];
+  }
+
+  /**
+   * Turns stored rows into the evaluator's answer. The single place this class
+   * decides anything, so the whole-cabinet scan and the by-id lookup can never
+   * disagree about who may open a file.
+   */
+  private decide(
+    subject: AuthzSubject,
+    dossiers: readonly { id: string; isRestricted: boolean }[],
+    assignments: readonly { dossierId: string }[],
+    rules: readonly {
+      dossierId: string;
+      effect: string;
+      validFrom: Date | null;
+      validUntil: Date | null;
+    }[],
+    now: Date,
+  ): Set<string> {
     const assigned = new Set(assignments.map((row) => row.dossierId));
 
     const allowed = new Set<string>();

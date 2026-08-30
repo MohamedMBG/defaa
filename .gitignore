@@ -40,3 +40,8 @@ dist-ssr
 ## AGENTS
 AGENTS.md
 MASTER_IMPLEMENTATION_PLAN.md
+
+
+# Local Codex configuration and runtime data
+# Contains AgentRouter API credentials
+.codex/

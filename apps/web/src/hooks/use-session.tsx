@@ -1,6 +1,6 @@
 import type { SessionIdentity } from "@dossier-calm/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { setUnauthorizedHandler } from "@/lib/api/client";
 import { fetchSession, logout as logoutRequest } from "@/lib/api/session";
@@ -29,6 +29,15 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const isBrowser = typeof window !== "undefined";
+  // Protected children must not render until the module-level affordance
+  // subject has been synchronized with the exact session response. Without
+  // this barrier, React renders children before effects run and every `can()`
+  // call observes the previous deny-all subject on the first authenticated
+  // paint. The live app then stays falsely permission-denied because mutating
+  // that subject alone does not schedule another render.
+  const [appliedIdentity, setAppliedIdentity] = useState<SessionIdentity | null | undefined>(
+    undefined,
+  );
 
   const query = useQuery({
     queryKey: SESSION_QUERY_KEY,
@@ -39,7 +48,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    setSessionIdentity(query.data ?? null);
+    const identity = query.data ?? null;
+    setSessionIdentity(identity);
+    setAppliedIdentity(identity);
   }, [query.data]);
 
   useEffect(() => {
@@ -59,9 +70,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const status: SessionStatus = useMemo(() => {
     if (!isBrowser || query.isPending) return "loading";
+    if ((query.data ?? null) !== appliedIdentity) return "loading";
     if (query.isError || !query.data) return "anonymous";
     return query.data.membership.status === "ACTIVE" ? "authenticated" : "suspended";
-  }, [isBrowser, query.isPending, query.isError, query.data]);
+  }, [isBrowser, query.isPending, query.isError, query.data, appliedIdentity]);
 
   const value = useMemo<SessionContextValue>(
     () => ({

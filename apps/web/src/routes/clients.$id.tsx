@@ -1,9 +1,22 @@
 import { isEntityPartyType } from "@dossier-calm/contracts";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, ChevronLeft, ChevronRight, ExternalLink, User } from "lucide-react";
+import {
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Pencil,
+  Plus,
+  User,
+} from "lucide-react";
+import { useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
+import { AttachDossierDialog } from "@/components/attach-dossier-dialog";
+import { ClientArchiveAction } from "@/components/client-archive-action";
+import { ClientDossierUnlinkAction } from "@/components/client-dossier-unlink-action";
+import { ClientEditDialog } from "@/components/client-edit-dialog";
 import { CasePartyRoleBadge, PartyTypeBadge } from "@/components/party-type-badge";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
@@ -18,9 +31,9 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/clients/$id")({
   head: () => ({
     meta: [
-      { title: "بطاقة الموكل — مكتب الفجر" },
+      { title: "بطاقة الموكل — موكل" },
       { name: "description", content: "بطاقة الموكل وملفاته لدى المكتب." },
-      { property: "og:title", content: "الموكل — مكتب الفجر" },
+      { property: "og:title", content: "الموكل — موكل" },
       { property: "og:description", content: "بطاقة الموكل وملفاته لدى المكتب." },
     ],
   }),
@@ -44,14 +57,24 @@ function InfoRow({ label, value, ltr }: { label: string; value?: string | null; 
   );
 }
 
-function DossierRow({ dossier, t }: { dossier: ClientDossier; t: TFn }) {
+function DossierRow({
+  dossier,
+  clientId,
+  canManage,
+  t,
+}: {
+  dossier: ClientDossier;
+  clientId: string;
+  canManage: boolean;
+  t: TFn;
+}) {
   return (
-    <li>
+    <li className="flex items-stretch">
       <Link
         to="/dossiers/$id"
         params={{ id: dossier.dossierId }}
         aria-label={t("dossiers.open", { ref: dossier.internalReference })}
-        className="group flex flex-wrap items-center gap-3 px-4 py-3.5 transition-colors hover:bg-accent/60"
+        className="group flex flex-1 flex-wrap items-center gap-3 px-4 py-3.5 transition-colors hover:bg-accent/60"
       >
         <div className="min-w-0 flex-1">
           <span className="font-mono text-xs font-semibold text-navy">
@@ -69,6 +92,11 @@ function DossierRow({ dossier, t }: { dossier: ClientDossier; t: TFn }) {
         </div>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl-flip transition-transform group-hover:translate-x-0.5" />
       </Link>
+      {canManage && (
+        <div className="flex items-center pe-2">
+          <ClientDossierUnlinkAction clientId={clientId} dossier={dossier} />
+        </div>
+      )}
     </li>
   );
 }
@@ -76,8 +104,13 @@ function DossierRow({ dossier, t }: { dossier: ClientDossier; t: TFn }) {
 export function ClientDetailPage() {
   const { t } = useI18n();
   const { id } = Route.useParams();
+  const navigate = useNavigate();
   const canView = can("client.view");
   const canViewParty = can("party.view");
+  const canUpdate = can("client.update");
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ["clients", "detail", id] as const,
@@ -121,7 +154,7 @@ export function ClientDetailPage() {
           {notFound ? (
             <Link
               to="/clients"
-              className="mt-4 inline-block text-sm font-medium text-gold underline-offset-4 hover:underline"
+              className="mt-4 inline-block text-sm font-medium text-teal underline-offset-4 hover:underline"
             >
               {t("client.back")}
             </Link>
@@ -181,15 +214,27 @@ export function ClientDetailPage() {
             {/*
              * Identity — name, CIN/RC/ICE, contact — belongs to the party and is
              * edited there (ADR 0013), so this links out instead of duplicating
-             * a second, drifting copy of it.
+             * a second, drifting copy of it. The edit here reaches only the
+             * relationship; archive is a soft delete guarded by its own permission.
              */}
-            {canViewParty && (
-              <Button variant="outline" asChild>
-                <Link to="/parties/$id" params={{ id: client.partyId }}>
-                  <ExternalLink className="me-2 h-4 w-4" /> {t("client.viewParty")}
-                </Link>
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {canUpdate && (
+                <Button variant="outline" onClick={() => setEditOpen(true)}>
+                  <Pencil className="me-2 h-4 w-4" aria-hidden /> {t("client.edit.action")}
+                </Button>
+              )}
+              {canViewParty && (
+                <Button variant="outline" asChild>
+                  <Link to="/parties/$id" params={{ id: client.partyId }}>
+                    <ExternalLink className="me-2 h-4 w-4" /> {t("client.viewParty")}
+                  </Link>
+                </Button>
+              )}
+              <ClientArchiveAction
+                client={client}
+                onArchived={() => navigate({ to: "/clients" })}
+              />
+            </div>
           </div>
         </div>
 
@@ -213,9 +258,21 @@ export function ClientDetailPage() {
         </section>
 
         <section className="mt-6 rounded-lg border border-border bg-card">
-          <h2 className="border-b border-border px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("client.section.dossiers")}
-          </h2>
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t("client.section.dossiers")}
+            </h2>
+            {canUpdate && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setAttachOpen(true)}
+                disabled={client.status === "ARCHIVED"}
+              >
+                <Plus className="me-1.5 h-4 w-4" aria-hidden /> {t("client.dossier.attach.action")}
+              </Button>
+            )}
+          </div>
           {client.dossiers.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
               {t("client.noDossiers")}
@@ -223,12 +280,21 @@ export function ClientDetailPage() {
           ) : (
             <ul className="divide-y divide-border">
               {client.dossiers.map((dossier) => (
-                <DossierRow key={dossier.casePartyId} dossier={dossier} t={t} />
+                <DossierRow
+                  key={dossier.casePartyId}
+                  dossier={dossier}
+                  clientId={client.id}
+                  canManage={canUpdate}
+                  t={t}
+                />
               ))}
             </ul>
           )}
         </section>
       </div>
+
+      <ClientEditDialog client={client} open={editOpen} onOpenChange={setEditOpen} />
+      <AttachDossierDialog clientId={client.id} open={attachOpen} onOpenChange={setAttachOpen} />
     </AppLayout>
   );
 }

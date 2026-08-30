@@ -151,6 +151,98 @@ among assistant capabilities), and it was followed rather than overridden.
 nor `client.archive`, so a secretary can register a walk-in client and cannot
 change or end an engagement — or link one to a matter.
 
+## Hearings and deadlines (implemented)
+
+الجلسة and الأجل exist as contracts, Prisma models, migration
+`20260822000000_hearing_and_deadline`, and the HTTP surface below, implemented in
+`apps/api/src/hearings/` and `apps/api/src/deadlines/`. The Arabic screens follow
+in the next slice.
+
+**No permission was added and no preset was widened.** `hearing.view`,
+`hearing.manage`, `hearing.record_result`, `deadline.view`, `deadline.manage`,
+and `deadline.verify` have been in `FUNCTIONAL_PERMISSIONS` and in the role
+presets since the authorization core landed, so the migration touches no
+`permission_grants` row.
+
+| Operation                              | Permission              | Additional gate                   |
+| -------------------------------------- | ----------------------- | --------------------------------- |
+| `GET /hearings`, `GET /hearings/:id`   | `hearing.view`          | tenant (RLS) + per-dossier access |
+| `GET /dossiers/:id/hearings`           | `hearing.view`          | access to **that** dossier        |
+| `POST /hearings`                       | `hearing.manage`        | access to the body's dossier      |
+| `PATCH /hearings/:id`                  | `hearing.manage`        | access to the hearing's dossier   |
+| `POST /hearings/:id/result`            | `hearing.record_result` | access to the hearing's dossier   |
+| `GET /deadlines`, `GET /deadlines/:id` | `deadline.view`         | tenant (RLS) + per-dossier access |
+| `GET /dossiers/:id/deadlines`          | `deadline.view`         | access to **that** dossier        |
+| `POST /deadlines`                      | `deadline.manage`       | access to the body's dossier      |
+| `PATCH /deadlines/:id`                 | `deadline.manage`       | access to the deadline's dossier  |
+| `POST /deadlines/:id/complete`         | `deadline.manage`       | access to the deadline's dossier  |
+| `POST /deadlines/:id/cancel`           | `deadline.manage`       | access to the deadline's dossier  |
+| `POST /deadlines/:id/reschedule`       | `deadline.manage`       | access to the deadline's dossier  |
+| `POST /deadlines/:id/verify`           | `deadline.verify`       | access to the deadline's dossier  |
+
+Four properties this surface has, each pinned by
+`apps/api/src/hearings/hearing.service.integration.test.ts` and
+`apps/api/src/deadlines/deadline.service.integration.test.ts`:
+
+1. **Recording a hearing result is its own permission.** `hearing.record_result`
+   is separate from `hearing.manage` because the two are different acts: putting
+   a date in the calendar is scheduling, and stating what a court decided is a
+   claim about the file's legal history. `SECRETARY` and `TRAINEE` hold
+   `hearing.view` only; `LEGAL_ASSISTANT` holds `hearing.manage` but **not**
+   `hearing.record_result`, so an assistant can keep the diary without writing
+   what the court did.
+2. **Verification is independent by construction.** `deadline.verify` is held by
+   the OWNER, ADMINISTRATOR, LAWYER, and ASSOCIATE*LAWYER presets and not by
+   `LEGAL_ASSISTANT`, and it writes `verified_at`/`verified_by` — plus the
+   ordinary `version`/`updated_by` audit columns — and nothing else.
+   `deadlineUpdateSchema` cannot reach the verification pair, so a member cannot
+   verify a critical date by editing the record — the point of verification is
+   that a second person looked. Re-verifying is refused rather than allowed to
+   overwrite who checked; requiring a \_different* member than the one who
+   recorded the deadline is not yet enforced, because a sole practitioner has no
+   second member to call on.
+3. **The settled columns are unreachable by mass assignment.** Every schema in
+   `packages/contracts/src/{hearings,deadlines}.ts` is `.strict()` and omits
+   `cabinetId`, `dossierId`, `version`, the audit columns, and every status /
+   result / completion / cancellation / verification field. `dueAt` is
+   additionally omitted from the deadline update schema: moving a legal deadline
+   is `POST /deadlines/:id/reschedule`, which requires a reason so the previous
+   value survives in the audit history (`AGENTS.md` §2).
+4. **Holding the permission is never sufficient.** Every route resolves the
+   dossier first through `DossierAccessResolver`; a file the caller cannot open
+   is a `404`, never a `403`, and a hearing or deadline on such a file must not
+   surface in a list, a count, a calendar cell, or a dashboard metric.
+
+Both tables are tenant-owned with forced RLS and a `dossier_app` grant, and both
+carry a composite `(dossier_id, cabinet_id)` foreign key so cross-cabinet
+attachment is impossible even for a superuser — RLS alone would not bind
+migrations, seeds, or admin tooling.
+
+## Tasks (implemented)
+
+Tasks reuse the existing `task.view`, `task.manage`, and `task.complete`
+capabilities; no role preset was widened. `task.view` permits reads only,
+`task.manage` permits creation, correction, cancellation, and reasoned reopening,
+and `task.complete` permits the common completion action without granting edit or
+cancellation authority.
+
+Every route additionally resolves the underlying dossier through
+`DossierAccessResolver`. The global list builds the accessible dossier-id set
+before fetching rows and counting, so an explicit DENY removes the task from
+both. By-id, update, and lifecycle routes return the same `404` for missing,
+cross-cabinet, and inaccessible records. The web hides the task tab and does not
+issue its query without `task.view`; this is an affordance only, while the API is
+the authority.
+
+The database independently forces tenant RLS on `tasks` and uses composite
+`(id, cabinet_id)` foreign keys for dossier and optional assignee. Assignees are
+also checked as ACTIVE in the service before writes. Strict request schemas and
+field-by-field Prisma payloads prevent mass assignment of cabinet, dossier,
+status, audit actors, lifecycle stamps, or version. Version-conditional writes
+prevent two concurrent transitions from both succeeding. Creation, edits,
+completion, cancellation, and reopening are audited; task title/description are
+not copied into audit metadata.
+
 ## Party visibility (implemented)
 
 A party (الطرف) is deliberately reachable across matters, which makes it a

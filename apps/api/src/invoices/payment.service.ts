@@ -1,0 +1,193 @@
+import {
+  type AuthzSubject,
+  type PaymentCreate,
+  type InvoiceSummary,
+} from "@dossier-calm/contracts";
+import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+
+import { AuditService } from "../audit/audit.service.js";
+import { PrismaService } from "../prisma.service.js";
+
+export interface PaymentContext {
+  cabinetId: string;
+  actorUserId: string;
+  actorMembershipId: string;
+  actorSubject: AuthzSubject;
+  requestId: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  amount: number;
+  method: string;
+  paidAt: Date;
+  reference?: string;
+  notes?: string;
+  createdAt: Date;
+  createdBy?: string;
+}
+
+export type RecordPaymentOutcome =
+  | { status: "OK"; invoice: InvoiceSummary }
+  | { status: "INVOICE_NOT_FOUND" }
+  | { status: "PAYMENT_EXCEEDS_BALANCE" };
+
+const INVOICE_SELECT = {
+  id: true,
+  invoiceNumber: true,
+  amount: true,
+  status: true,
+  issuedAt: true,
+  notes: true,
+  payments: {
+    select: {
+      amount: true,
+    },
+  },
+} satisfies Prisma.InvoiceSelect;
+type InvoiceWithPayments = Prisma.InvoiceGetPayload<{ select: typeof INVOICE_SELECT }>;
+
+function calculatePaidAmount(payments: Array<{ amount: Prisma.Decimal }>): number {
+  return payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+}
+
+function toInvoiceSummary(invoice: InvoiceWithPayments): InvoiceSummary {
+  const amount = Number(invoice.amount);
+  const paidAmount = calculatePaidAmount(invoice.payments);
+  const remainingBalance = amount - paidAmount;
+
+  return {
+    id: invoice.id,
+    invoiceNumber: invoice.invoiceNumber,
+    amount,
+    paidAmount,
+    remainingBalance,
+    status: invoice.status,
+    issuedAt: invoice.issuedAt ?? undefined,
+    notes: invoice.notes ?? undefined,
+  };
+}
+
+/**
+ * Determine new invoice status based on payment.
+ */
+function calculateInvoiceStatus(paidAmount: number, invoiceAmount: number): "PAID" | "PARTIAL" {
+  return paidAmount >= invoiceAmount ? "PAID" : "PARTIAL";
+}
+
+@Injectable()
+export class PaymentService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async recordPayment(
+    context: PaymentContext,
+    invoiceId: string,
+    input: PaymentCreate,
+  ): Promise<RecordPaymentOutcome> {
+    const created = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      // Get invoice and current payments to check balance
+      const invoice = await tx.invoice.findFirst({
+        where: { id: invoiceId },
+        select: {
+          id: true,
+          amount: true,
+          status: true,
+          payments: { select: { amount: true } },
+        },
+      });
+
+      if (!invoice) return { status: "INVOICE_NOT_FOUND" } as const;
+
+      const invoiceAmount = Number(invoice.amount);
+      const paidAmount = calculatePaidAmount(invoice.payments);
+      const remainingBalance = invoiceAmount - paidAmount;
+
+      if (input.amount > remainingBalance) {
+        return { status: "PAYMENT_EXCEEDS_BALANCE" } as const;
+      }
+
+      // Record payment
+      const payment = await tx.payment.create({
+        data: {
+          cabinetId: context.cabinetId,
+          invoiceId,
+          amount: new Prisma.Decimal(input.amount),
+          method: input.method,
+          paidAt: input.paidAt,
+          reference: input.reference,
+          notes: input.notes,
+          createdBy: context.actorUserId,
+          updatedBy: context.actorUserId,
+        },
+        select: { id: true },
+      });
+
+      // Update invoice status based on new total
+      const newPaidAmount = paidAmount + input.amount;
+      const newStatus = calculateInvoiceStatus(newPaidAmount, invoiceAmount);
+
+      const updatedInvoice = await tx.invoice.update({
+        where: { id: invoiceId },
+        data: {
+          status: newStatus,
+          updatedBy: context.actorUserId,
+        },
+        select: INVOICE_SELECT,
+      });
+
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: "payment.create",
+        metadata: {
+          paymentId: payment.id,
+          invoiceId,
+          amount: input.amount,
+          method: input.method,
+        },
+        requestId: context.requestId,
+      });
+
+      return {
+        status: "OK",
+        invoice: toInvoiceSummary(updatedInvoice),
+      } as const;
+    });
+
+    return created;
+  }
+
+  async getInvoicePayments(context: PaymentContext, invoiceId: string): Promise<PaymentRecord[]> {
+    const payments = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      return tx.payment.findMany({
+        where: { invoiceId },
+        select: {
+          id: true,
+          amount: true,
+          method: true,
+          paidAt: true,
+          reference: true,
+          notes: true,
+          createdAt: true,
+          createdBy: true,
+        },
+        orderBy: { paidAt: "desc" },
+      });
+    });
+
+    return payments.map((payment) => ({
+      id: payment.id,
+      amount: Number(payment.amount),
+      method: payment.method,
+      paidAt: payment.paidAt,
+      reference: payment.reference ?? undefined,
+      notes: payment.notes ?? undefined,
+      createdAt: payment.createdAt,
+      createdBy: payment.createdBy ?? undefined,
+    }));
+  }
+}

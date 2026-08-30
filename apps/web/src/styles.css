@@ -27,69 +27,146 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
+  --color-teal: var(--teal);
+  --color-teal-foreground: var(--teal-foreground);
   --color-navy: var(--navy);
+  --color-sidebar-navy: var(--sidebar-navy);
   --color-navy-foreground: var(--navy-foreground);
   --color-navy-muted: var(--navy-muted);
+  --color-slate: var(--slate);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Cormorant Garamond", "Times New Roman", serif;
+  /*
+   * Arabic-first stack: IBM Plex Sans Arabic leads so Arabic glyphs are native
+   * rather than a fallback, with Inter carrying Latin and digits.
+   */
+  --font-sans:
+    "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display:
+    "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --shadow-sm: 0 1px 2px 0 color-mix(in oklab, var(--navy) 8%, transparent);
+  --shadow-md:
+    0 4px 12px -2px color-mix(in oklab, var(--navy) 12%, transparent),
+    0 2px 4px -2px color-mix(in oklab, var(--navy) 8%, transparent);
 }
 
+/*
+ * MOWAKIL — موكل brand palette (see MOWAKIL_BRAND_IDENTITY.md §8, §9, §22).
+ * Ratio target: ~55% light neutral, 25% navy/slate, 12% teal, 5% gray, 3% gold.
+ * Gold is punctuation — never a large interface surface.
+ */
 :root {
   --radius: 0.5rem;
 
-  /* Warm off-white surface */
-  --background: oklch(0.985 0.006 85);
-  --surface: oklch(0.975 0.008 85);
-  --foreground: oklch(0.22 0.02 260);
+  --background: #f7f7f5; /* Cloud White */
+  --surface: #ffffff;
+  --foreground: #121820; /* Ink */
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.02 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.02 260);
+  --card: #ffffff;
+  --card-foreground: #121820;
+  --popover: #ffffff;
+  --popover-foreground: #121820;
 
-  /* Deep navy */
-  --navy: oklch(0.24 0.045 258);
-  --navy-foreground: oklch(0.97 0.008 85);
-  --navy-muted: oklch(0.72 0.03 258);
+  --navy: #0d1b2a; /* Midnight Navy */
+  --sidebar-navy: #173044; /* Softer navy for the primary app navigation */
+  --navy-foreground: #f5f7f8;
+  --navy-muted: #8b949e; /* Cool Gray */
+  --slate: #1a2634; /* Deep Slate */
 
-  --primary: oklch(0.24 0.045 258);
-  --primary-foreground: oklch(0.97 0.008 85);
+  --primary: #0d1b2a;
+  --primary-foreground: #f5f7f8;
 
-  --secondary: oklch(0.955 0.008 85);
-  --secondary-foreground: oklch(0.24 0.045 258);
+  --secondary: #efe9de; /* Soft Sand */
+  --secondary-foreground: #0d1b2a;
 
-  --muted: oklch(0.955 0.008 85);
-  --muted-foreground: oklch(0.52 0.015 260);
+  --muted: #f1f0ec;
+  --muted-foreground: #66717c;
 
-  --accent: oklch(0.94 0.02 85);
-  --accent-foreground: oklch(0.24 0.045 258);
+  --accent: #efe9de;
+  --accent-foreground: #0d1b2a;
 
-  /* Muted gold */
-  --gold: oklch(0.72 0.11 75);
-  --gold-foreground: oklch(0.22 0.02 260);
+  --teal: #1e5a54; /* Legal Teal — active states, links, trust */
+  --teal-foreground: #f5f7f8;
 
-  --destructive: oklch(0.55 0.19 27);
-  --destructive-foreground: oklch(0.98 0.005 85);
-  --warning: oklch(0.7 0.14 60);
-  --warning-foreground: oklch(0.22 0.02 260);
-  --success: oklch(0.55 0.12 155);
-  --success-foreground: oklch(0.98 0.005 85);
+  --gold: #d4af57; /* Warm Gold — accent only */
+  --gold-foreground: #121820;
 
-  --border: oklch(0.9 0.01 85);
-  --border-strong: oklch(0.82 0.012 85);
-  --input: oklch(0.9 0.01 85);
-  --ring: oklch(0.72 0.11 75);
+  --destructive: #b84c4c;
+  --destructive-foreground: #f7f7f5;
+  --warning: #c58a27;
+  --warning-foreground: #121820;
+  --success: #2e7d68;
+  --success-foreground: #f7f7f5;
+  --info: #356e8d;
+  --info-foreground: #f7f7f5;
+
+  --border: #dfe3e6;
+  --border-strong: #c7cfd6;
+  --input: #dfe3e6;
+  --ring: #1e5a54;
+}
+
+/*
+ * Dark mode is navy, never pure black (brand §22). Opt-in via `.dark` on <html>.
+ */
+.dark {
+  --background: #0b1520;
+  --surface: #111f2d;
+  --foreground: #f5f7f8;
+
+  --card: #111f2d;
+  --card-foreground: #f5f7f8;
+  --popover: #182735;
+  --popover-foreground: #f5f7f8;
+
+  --navy: #111f2d;
+  --navy-foreground: #f5f7f8;
+  --navy-muted: #a9b2bb;
+  --slate: #182735;
+
+  --primary: #f5f7f8;
+  --primary-foreground: #0b1520;
+
+  --secondary: #182735;
+  --secondary-foreground: #f5f7f8;
+
+  --muted: #182735;
+  --muted-foreground: #a9b2bb;
+
+  --accent: #182735;
+  --accent-foreground: #f5f7f8;
+
+  --teal: #3a8d82;
+  --teal-foreground: #0b1520;
+
+  --gold: #d4af57;
+  --gold-foreground: #0b1520;
+
+  --destructive: #d97070;
+  --destructive-foreground: #0b1520;
+  --warning: #dda94a;
+  --warning-foreground: #0b1520;
+  --success: #4fa78e;
+  --success-foreground: #0b1520;
+  --info: #5a9cbb;
+  --info-foreground: #0b1520;
+
+  --border: #263746;
+  --border-strong: #374c5e;
+  --input: #263746;
+  --ring: #3a8d82;
 }
 
 @layer base {
@@ -106,14 +183,24 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-feature-settings: "ss01", "cv11";
+    /* Arabic needs generous leading (brand §12). */
+    line-height: 1.7;
   }
 
   h1,
   h2,
   h3,
   h4 {
-    letter-spacing: -0.015em;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+
+  /* Latin runs inside Arabic copy stay on Inter for even colour. */
+  :lang(en),
+  code,
+  kbd,
+  samp {
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   }
 
   /* RTL adjustments */
@@ -122,16 +209,43 @@
   }
 
   ::selection {
-    background-color: color-mix(in oklab, var(--gold) 40%, transparent);
+    background-color: color-mix(in oklab, var(--teal) 22%, transparent);
     color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
 @layer utilities {
+  /*
+   * Brand display type. No decorative serif inside the product (brand §11) —
+   * hierarchy comes from weight and tracking instead.
+   */
   .text-display {
-    font-family: var(--font-serif);
-    font-weight: 500;
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.35;
     letter-spacing: -0.02em;
+  }
+
+  /* Latin wordmark treatment: MOWAKIL sits wide and quiet under the Arabic. */
+  .text-wordmark-latin {
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    font-weight: 500;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+  }
+
+  /* Pleat motif from the robe — a restrained divider/edge accent (brand §15). */
+  .brand-pleats {
+    background-image: repeating-linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--gold) 55%, transparent) 0 1px,
+      transparent 1px 7px
+    );
   }
 
   @media (prefers-reduced-motion: reduce) {

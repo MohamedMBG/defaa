@@ -133,14 +133,13 @@ describe("successful response", () => {
     });
   });
 
-  it("renders the flattened displayName/type/role/isFirmClient from the link itself", async () => {
-    mockedListDossierParties.mockResolvedValue([link({ isFirmClient: true })]);
+  it("renders the flattened displayName/type/role from the link itself", async () => {
+    mockedListDossierParties.mockResolvedValue([link()]);
     renderPanel();
 
     expect(await screen.findByText("شركة الأطلس")).toBeInTheDocument();
     expect(screen.getByText(ar["party.type.COMPANY"])).toBeInTheDocument();
     expect(screen.getByText(ar["party.role.PLAINTIFF"])).toBeInTheDocument();
-    expect(screen.getByText(ar["caseParties.firmClient"])).toBeInTheDocument();
   });
 
   it("links the party name to its real UUID detail route", async () => {
@@ -176,15 +175,61 @@ describe("error and retry", () => {
   });
 });
 
-describe("no fake mutation behaviour", () => {
-  it("renders the add-party control disabled with no link/edit/delete actions wired", async () => {
+describe("client and party stay distinct", () => {
+  it("never lists موكل المكتب among the parties", async () => {
+    mockedListDossierParties.mockResolvedValue([
+      link({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", isFirmClient: true }),
+    ]);
+    renderPanel();
+
+    // The firm's client belongs to DossierClientPanel, so this section is empty.
+    expect(await screen.findByText(ar["caseParties.empty"])).toBeInTheDocument();
+    expect(screen.queryByText("شركة الأطلس")).not.toBeInTheDocument();
+  });
+
+  it("lists only the opposing parties when a dossier holds both", async () => {
+    mockedListDossierParties.mockResolvedValue([
+      link({
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        partyId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        displayName: "شركة الأطلس",
+        isFirmClient: true,
+        role: "PLAINTIFF",
+      }),
+      link({ displayName: "محمد العلوي", role: "DEFENDANT", type: "PERSON" }),
+    ]);
+    renderPanel();
+
+    expect(await screen.findByText("محمد العلوي")).toBeInTheDocument();
+    expect(screen.queryByText("شركة الأطلس")).not.toBeInTheDocument();
+  });
+
+  it("labels the section الأطراف and never calls these records clients", async () => {
+    mockedListDossierParties.mockResolvedValue([link()]);
+    renderPanel();
+
+    expect(await screen.findByText(ar["caseParties.title"])).toBeInTheDocument();
+    expect(ar["caseParties.title"]).toBe("الأطراف");
+    // No موكل المكتب badge survives on a party row.
+    expect(screen.queryByText(ar["caseParties.firmClient"])).not.toBeInTheDocument();
+  });
+});
+
+describe("linking a party", () => {
+  it("offers ربط طرف بالملف to a member who may manage parties", async () => {
     mockedListDossierParties.mockResolvedValue([link()]);
     renderPanel(true, true);
 
     const addButton = await screen.findByRole("button", { name: ar["caseParties.add"] });
-    expect(addButton).toBeDisabled();
+    expect(addButton).toBeEnabled();
+    expect(ar["caseParties.add"]).toBe("ربط طرف بالملف");
+  });
 
-    // No edit/remove icon buttons exist on a read-only row.
-    expect(screen.queryByLabelText(ar["caseParties.remove"])).not.toBeInTheDocument();
+  it("hides the link control from a member without party.manage", async () => {
+    mockedListDossierParties.mockResolvedValue([link()]);
+    renderPanel(true, false);
+
+    await screen.findByText("شركة الأطلس");
+    expect(screen.queryByRole("button", { name: ar["caseParties.add"] })).not.toBeInTheDocument();
   });
 });

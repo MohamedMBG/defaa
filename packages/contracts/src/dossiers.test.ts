@@ -14,9 +14,62 @@ import {
 // الملف contracts: what the API accepts before a dossier ever reaches the
 // database. Every case here is a request a client can actually send.
 
-const minimal = { internalReference: "2026/001", title: "نزاع كراء تجاري" };
+const CLIENT_ID = "22222222-2222-4222-8222-222222222222";
+
+/**
+ * A file is opened FOR a client, so `client` is part of every minimal create.
+ * It names الموكل — the party the firm represents — and the legal role they hold
+ * in this one matter; الأطراف are linked afterwards through their own endpoint
+ * and are deliberately not part of this payload.
+ */
+const minimal = {
+  internalReference: "2026/001",
+  title: "نزاع كراء تجاري",
+  client: { clientId: CLIENT_ID, role: "PLAINTIFF" },
+};
 
 describe("dossierCreateSchema", () => {
+  it("requires the client the file is opened for", () => {
+    const { client: _client, ...withoutClient } = minimal;
+    const result = dossierCreateSchema.safeParse(withoutClient);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path[0])).toContain("client");
+    }
+  });
+
+  it("names the client by clientId — a party id is not a client", () => {
+    // الطرف ≠ الموكل: a dossier is opened for someone the firm represents, and
+    // the only way to say who is a registered client of the cabinet.
+    const result = dossierCreateSchema.safeParse({
+      ...minimal,
+      client: { partyId: CLIENT_ID, role: "PLAINTIFF" },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("requires the client's legal role in this file", () => {
+    // The firm acts for the plaintiff in one matter and the defendant in the
+    // next, so the role is per file and never inferred.
+    const result = dossierCreateSchema.safeParse({
+      ...minimal,
+      client: { clientId: CLIENT_ID },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("carries no party list: الأطراف are linked to the file separately", () => {
+    const result = dossierCreateSchema.safeParse({
+      ...minimal,
+      parties: [{ partyId: CLIENT_ID, role: "DEFENDANT" }],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it("accepts a minimal dossier and applies the documented defaults", () => {
     const parsed = dossierCreateSchema.parse(minimal);
 
@@ -114,6 +167,11 @@ describe("dossierCreateSchema", () => {
     expect(
       dossierCreateSchema.safeParse({ ...minimal, internalReference: "x".repeat(65) }).success,
     ).toBe(false);
+  });
+
+  it("allows both references to be omitted when creating a dossier", () => {
+    const withoutReferences = { ...minimal, internalReference: undefined, courtReference: undefined };
+    expect(dossierCreateSchema.safeParse(withoutReferences).success).toBe(true);
   });
 });
 

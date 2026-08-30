@@ -4,6 +4,7 @@ import {
   membershipStatusSchema,
   rolePresetSchema,
   type MembershipAdminUpdate,
+  type InvitationCreate,
 } from "@dossier-calm/contracts";
 import { z } from "zod";
 
@@ -48,6 +49,17 @@ export type MembershipSummary = z.infer<typeof membershipSummarySchema>;
 
 const membershipListSchema = z.array(membershipSummarySchema);
 
+const invitationSummarySchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  rolePreset: rolePresetSchema,
+  status: z.string(),
+});
+
+export type InvitationSummary = z.infer<typeof invitationSummarySchema>;
+
+const invitationListSchema = z.array(invitationSummarySchema);
+
 /** Every membership in the caller's cabinet. The API scopes it; there is no query. */
 export async function listMemberships(signal?: AbortSignal): Promise<MembershipSummary[]> {
   const body = await apiClient.get<unknown>("/team/memberships", signal);
@@ -68,4 +80,22 @@ export async function updateMembership(
 ): Promise<MembershipSummary> {
   const body = await apiClient.patch<unknown>(`/team/memberships/${membershipId}`, update);
   return membershipSummarySchema.parse(body);
+}
+
+/** List pending invitations in the current cabinet. */
+export async function listInvitations(signal?: AbortSignal): Promise<InvitationSummary[]> {
+  const body = await apiClient.get<unknown>("/team/invitations", signal);
+  return invitationListSchema.parse(body);
+}
+
+/** Create a new invitation. */
+export async function createInvitation(data: InvitationCreate): Promise<InvitationSummary> {
+  const body = await apiClient.post<unknown>("/team/invitations", data);
+  return invitationSummarySchema.parse(body);
+}
+
+/** Revoke a pending invitation. */
+export async function revokeInvitation(invitationId: string): Promise<InvitationSummary> {
+  const body = await apiClient.post<unknown>(`/team/invitations/${invitationId}/revoke`, {});
+  return invitationSummarySchema.parse(body);
 }

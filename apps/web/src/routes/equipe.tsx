@@ -1,12 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Info, Loader2, UserCog } from "lucide-react";
+import { AlertTriangle, Info, Loader2, Plus, Trash2, UserCog } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppLayout } from "@/components/app-layout";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
@@ -25,7 +34,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/hooks/use-session";
 import { ApiError, messageKeyFor } from "@/lib/api/errors";
-import { listMemberships, updateMembership, type MembershipSummary } from "@/lib/api/team";
+import {
+  listMemberships,
+  updateMembership,
+  listInvitations,
+  createInvitation,
+  revokeInvitation,
+  type MembershipSummary,
+  type InvitationSummary,
+} from "@/lib/api/team";
 import { useI18n } from "@/lib/i18n";
 import { can } from "@/lib/session";
 import {
@@ -40,17 +57,17 @@ import {
   type MembershipStatus,
   type RolePreset,
 } from "@/lib/team-labels";
-import type { MembershipAdminUpdate } from "@dossier-calm/contracts";
+import type { MembershipAdminUpdate, InvitationCreate } from "@dossier-calm/contracts";
 
 export const Route = createFileRoute("/equipe")({
   head: () => ({
     meta: [
-      { title: "المساعدون — مكتب الفجر" },
+      { title: "المساعدون — موكل" },
       {
         name: "description",
         content: "أعضاء المكتب وصفاتهم وصلاحياتهم ووصولهم إلى الملفات.",
       },
-      { property: "og:title", content: "المساعدون — مكتب الفجر" },
+      { property: "og:title", content: "المساعدون — موكل" },
       { property: "og:description", content: "إدارة أعضاء المكتب وصلاحياتهم." },
     ],
   }),
@@ -60,6 +77,7 @@ export const Route = createFileRoute("/equipe")({
 type TFn = ReturnType<typeof useI18n>["t"];
 
 export const TEAM_QUERY_KEY = ["team", "memberships"] as const;
+export const INVITATIONS_QUERY_KEY = ["team", "invitations"] as const;
 
 /** First letter of each of the first two words, e.g. "أحمد المرابط" -> "أم". */
 function initialsFor(displayName: string): string {
@@ -104,6 +122,156 @@ function MemberRow({
   );
 }
 
+function InvitationRow({
+  invitation,
+  onRevoke,
+  isRevoking,
+  t,
+}: {
+  invitation: InvitationSummary;
+  onRevoke: () => void;
+  isRevoking: boolean;
+  t: TFn;
+}) {
+  return (
+    <tr className="border-t border-border">
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+            ?
+          </span>
+          <span className="font-medium text-foreground">{invitation.email}</span>
+        </div>
+      </td>
+      <td className="px-4 py-3 text-muted-foreground">
+        {t(rolePresetKey(invitation.rolePreset))}
+      </td>
+      <td className="px-4 py-3">
+        <StatusChip tone="navy">{t("team.status.INVITED")}</StatusChip>
+      </td>
+      <td className="px-4 py-3 text-muted-foreground">—</td>
+      <td className="px-4 py-3 text-end">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onRevoke}
+          disabled={isRevoking}
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+function AddAssistantDialog({
+  open,
+  onOpenChange,
+  onSuccess,
+  t,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+  t: TFn;
+}) {
+  const [email, setEmail] = useState("");
+  const [rolePreset, setRolePreset] = useState<RolePreset>("ADMINISTRATOR");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: (data: InvitationCreate) => createInvitation(data),
+    onSuccess: () => {
+      toast.success(t("assistants.invited"));
+      setEmail("");
+      setRolePreset("ADMINISTRATOR");
+      onOpenChange(false);
+      onSuccess();
+    },
+    onError: (error) => {
+      const code = error instanceof ApiError ? error.code : "NETWORK";
+      if (code === "CONFLICT") {
+        toast.error(t("assistants.error.alreadyInvited"));
+      } else {
+        toast.error(t(error instanceof ApiError ? messageKeyFor(error) : "api.error.network"));
+      }
+    },
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) {
+      toast.error(t("validation.required"));
+      return;
+    }
+    mutation.mutate({
+      email: email.trim(),
+      rolePreset,
+      accessMode: "ASSIGNED_ONLY",
+      language: "ar",
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("assistants.add.title")}</DialogTitle>
+          <DialogDescription>{t("assistants.add.subtitle")}</DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <Label htmlFor="email">{t("assistants.add.email")}</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="user@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={mutation.isPending}
+              dir="ltr"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="role">{t("assistants.add.role")}</Label>
+            <Select value={rolePreset} disabled={mutation.isPending} onValueChange={(value) => setRolePreset(value as RolePreset)}>
+              <SelectTrigger id="role">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLE_PRESETS.map((preset) => (
+                  <SelectItem key={preset} value={preset}>
+                    {t(rolePresetKey(preset))}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={mutation.isPending}
+              className="flex-1"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={mutation.isPending} className="flex-1">
+              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              {t("assistants.add.submit")}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * The detail panel. Every control it offers maps to one field of
  * `membershipAdminUpdateSchema` and is sent through `PATCH`; nothing is kept in
@@ -138,7 +306,7 @@ function MemberPanel({
 
       <div className="mt-6 space-y-6">
         <div className="rounded-md border border-border bg-surface p-3 text-xs text-muted-foreground">
-          <Info className="me-1.5 inline h-3.5 w-3.5 align-[-2px] text-gold" />
+          <Info className="me-1.5 inline h-3.5 w-3.5 align-[-2px] text-teal" />
           {isSelf
             ? t("assistants.panel.self")
             : editable
@@ -261,11 +429,19 @@ export function TeamPage() {
   const queryClient = useQueryClient();
   const { identity } = useSession();
   const canView = can("team.view");
+  const canInvite = can("team.invite");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
 
   const query = useQuery({
     queryKey: TEAM_QUERY_KEY,
     queryFn: ({ signal }) => listMemberships(signal),
+    enabled: canView,
+  });
+
+  const invitationsQuery = useQuery({
+    queryKey: INVITATIONS_QUERY_KEY,
+    queryFn: ({ signal }) => listInvitations(signal),
     enabled: canView,
   });
 
@@ -285,6 +461,17 @@ export function TeamPage() {
     },
   });
 
+  const revokeMutation = useMutation({
+    mutationFn: (invitationId: string) => revokeInvitation(invitationId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: INVITATIONS_QUERY_KEY });
+      toast.success(t("assistants.invitation.revoked"));
+    },
+    onError: (error) => {
+      toast.error(t(error instanceof ApiError ? messageKeyFor(error) : "api.error.network"));
+    },
+  });
+
   if (!canView) {
     return (
       <AppLayout>
@@ -297,6 +484,7 @@ export function TeamPage() {
   }
 
   const members = query.data ?? [];
+  const invitations = invitationsQuery.data ?? [];
   const selected = members.find((member) => member.id === selectedId) ?? null;
   const isInitialLoading = query.isPending;
   const authorizationDenied =
@@ -312,9 +500,17 @@ export function TeamPage() {
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">{t("assistants.subtitle")}</p>
           </div>
-          {mutation.isPending && (
-            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
-          )}
+          <div className="flex items-center gap-2">
+            {(mutation.isPending || revokeMutation.isPending) && (
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+            )}
+            {canInvite && (
+              <Button size="sm" onClick={() => setAddDialogOpen(true)}>
+                <Plus className="h-4 w-4" />
+                {t("assistants.add.button")}
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
@@ -372,7 +568,19 @@ export function TeamPage() {
                   />
                 ))}
 
-              {!isInitialLoading && !query.isError && members.length === 0 && (
+              {!isInitialLoading &&
+                !query.isError &&
+                invitations.map((invitation) => (
+                  <InvitationRow
+                    key={invitation.id}
+                    invitation={invitation}
+                    onRevoke={() => revokeMutation.mutate(invitation.id)}
+                    isRevoking={revokeMutation.isPending}
+                    t={t}
+                  />
+                ))}
+
+              {!isInitialLoading && !query.isError && members.length === 0 && invitations.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-16 text-center">
                     <UserCog className="mx-auto h-8 w-8 text-muted-foreground" />
@@ -403,6 +611,13 @@ export function TeamPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      <AddAssistantDialog
+        open={addDialogOpen}
+        onOpenChange={setAddDialogOpen}
+        onSuccess={() => queryClient.invalidateQueries({ queryKey: INVITATIONS_QUERY_KEY })}
+        t={t}
+      />
     </AppLayout>
   );
 }

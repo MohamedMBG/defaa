@@ -29,13 +29,10 @@ describe("validateRuntimeEnv", () => {
     expect(buildAuthSessionConfig(env)).toEqual({ enabled: false });
   });
 
-  it("requires OIDC and session settings when sessions are enabled", () => {
+  it("requires only native session settings when OIDC is omitted", () => {
     const result = runtimeFailure({ AUTH_SESSIONS_ENABLED: "true" });
 
     expect(result).toContain("APP_BASE_URL");
-    expect(result).toContain("OIDC_ISSUER_URL");
-    expect(result).toContain("OIDC_CLIENT_ID");
-    expect(result).toContain("OIDC_CLIENT_SECRET");
     expect(result).toContain("SESSION_SECRET");
   });
 

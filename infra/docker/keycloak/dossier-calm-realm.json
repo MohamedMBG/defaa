@@ -1,7 +1,8 @@
 {
   "realm": "dossier-calm",
   "enabled": true,
-  "displayName": "Dossier Calm (local development)",
+  "displayName": "موكل",
+  "loginTheme": "mowakil",
   "sslRequired": "none",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
@@ -9,7 +10,7 @@
   "resetPasswordAllowed": false,
   "editUsernameAllowed": false,
   "internationalizationEnabled": true,
-  "supportedLocales": ["ar", "en", "fr"],
+  "supportedLocales": ["ar"],
   "defaultLocale": "ar",
   "clients": [
     {

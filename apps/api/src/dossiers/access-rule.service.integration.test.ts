@@ -43,6 +43,8 @@ describeDb("dossier access rules", () => {
   let assistantMembershipA = "";
   let otherMembershipA = "";
   let lawyerMembershipB = "";
+  /** Every dossier is opened for a client, so cabinet A carries one. */
+  let clientA = "";
 
   const lawyerPreset = [...ROLE_PRESET_PERMISSIONS.LAWYER] as FunctionalPermission[];
   const assistantPreset = [...ROLE_PRESET_PERMISSIONS.LEGAL_ASSISTANT] as FunctionalPermission[];
@@ -99,6 +101,7 @@ describeDb("dossier access rules", () => {
       stage: "PLEADING",
       status: "ACTIVE",
       isRestricted: false,
+      client: { clientId: clientA, role: "PLAINTIFF" },
       ...overrides,
     } as never);
     if (outcome.status !== "OK") throw new Error(`create failed: ${outcome.status}`);
@@ -169,13 +172,31 @@ describeDb("dossier access rules", () => {
     assistantMembershipA = aa.id;
     otherMembershipA = oa.id;
     lawyerMembershipB = lb.id;
+
+    const party = await prisma.party.create({
+      data: {
+        cabinetId: cabinetA,
+        type: "PERSON",
+        displayName: "موكل قواعد الوصول",
+        searchName: "موكل قواعد الوصول",
+      },
+      select: { id: true },
+    });
+    const client = await prisma.client.create({
+      data: { cabinetId: cabinetA, partyId: party.id, status: "ACTIVE" },
+      select: { id: true },
+    });
+    clientA = client.id;
   });
 
   afterAll(async () => {
     const cabinetIds = [cabinetA, cabinetB];
     await prisma.dossierAssignment.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.dossierAccessRule.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.caseParty.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.dossier.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.client.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.party.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.auditEvent.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.permissionGrant.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.membership.deleteMany({ where: { cabinetId: { in: cabinetIds } } });

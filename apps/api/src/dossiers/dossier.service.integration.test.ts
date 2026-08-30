@@ -99,6 +99,12 @@ describeDb("dossiers", () => {
     };
   }
 
+  // Every dossier is opened for a client, so cabinet A and cabinet B each carry
+  // one fictional client to open test files for.
+  let clientA = "";
+  let clientB = "";
+  let archivedClientA = "";
+
   let reference = 0;
   const nextReference = () => `T/${(reference += 1)}/${randomUUID().slice(0, 6)}`;
 
@@ -111,6 +117,7 @@ describeDb("dossiers", () => {
       stage: "PLEADING",
       status: "ACTIVE",
       isRestricted: false,
+      client: { clientId: clientA, role: "PLAINTIFF" },
       ...overrides,
     } as never);
     if (outcome.status !== "OK") throw new Error(`create failed: ${outcome.status}`);
@@ -172,11 +179,54 @@ describeDb("dossiers", () => {
     lawyerMembershipA = la.id;
     assistantMembershipA = aa.id;
     lawyerMembershipB = lb.id;
+
+    const [partyA, partyB, partyArchived] = await prisma.$transaction([
+      prisma.party.create({
+        data: { cabinetId: cabinetA, type: "PERSON", displayName: "موكل أ", searchName: "موكل أ" },
+        select: { id: true },
+      }),
+      prisma.party.create({
+        data: { cabinetId: cabinetB, type: "PERSON", displayName: "موكل ب", searchName: "موكل ب" },
+        select: { id: true },
+      }),
+      prisma.party.create({
+        data: {
+          cabinetId: cabinetA,
+          type: "PERSON",
+          displayName: "موكل سابق",
+          searchName: "موكل سابق",
+        },
+        select: { id: true },
+      }),
+    ]);
+    const [ca, cb, archived] = await prisma.$transaction([
+      prisma.client.create({
+        data: { cabinetId: cabinetA, partyId: partyA.id, status: "ACTIVE" },
+        select: { id: true },
+      }),
+      prisma.client.create({
+        data: { cabinetId: cabinetB, partyId: partyB.id, status: "ACTIVE" },
+        select: { id: true },
+      }),
+      prisma.client.create({
+        data: {
+          cabinetId: cabinetA,
+          partyId: partyArchived.id,
+          status: "ARCHIVED",
+          archivedAt: new Date(),
+        },
+        select: { id: true },
+      }),
+    ]);
+    clientA = ca.id;
+    clientB = cb.id;
+    archivedClientA = archived.id;
   });
 
   afterAll(async () => {
     const cabinetIds = [cabinetA, cabinetB];
     await prisma.caseParty.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    await prisma.client.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.party.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.dossierAssignment.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.dossierAccessRule.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
@@ -205,16 +255,78 @@ describeDb("dossiers", () => {
     expect(row.createdBy).toBe(lawyerA);
   });
 
+  it("records the named client as the file's firm client, in the same write", async () => {
+    const id = await createDossier({ client: { clientId: clientA, role: "DEFENDANT" } });
+
+    const link = await prisma.caseParty.findFirstOrThrow({
+      where: { dossierId: id },
+      select: { partyId: true, role: true, isFirmClient: true, cabinetId: true },
+    });
+    const client = await prisma.client.findUniqueOrThrow({
+      where: { id: clientA },
+      select: { partyId: true },
+    });
+    expect(link.partyId).toBe(client.partyId);
+    expect(link.role).toBe("DEFENDANT");
+    expect(link.isFirmClient).toBe(true);
+    expect(link.cabinetId).toBe(cabinetA);
+  });
+
+  it("opens no dossier at all when the named client does not exist", async () => {
+    const internalReference = nextReference();
+    const outcome = await dossiers.create(lawyerContextA(), {
+      internalReference,
+      title: "بلا موكل",
+      client: { clientId: randomUUID(), role: "PLAINTIFF" },
+    } as never);
+
+    expect(outcome.status).toBe("CLIENT_NOT_FOUND");
+    // The whole point of the invariant: no client-less file was left behind.
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+  });
+
+  it("refuses another cabinet's client and writes nothing", async () => {
+    const internalReference = nextReference();
+    const outcome = await dossiers.create(lawyerContextA(), {
+      internalReference,
+      title: "موكل من مكتب آخر",
+      client: { clientId: clientB, role: "PLAINTIFF" },
+    } as never);
+
+    expect(outcome.status).toBe("CLIENT_NOT_FOUND");
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+  });
+
+  it("refuses to open a file for an archived client", async () => {
+    const internalReference = nextReference();
+    const outcome = await dossiers.create(lawyerContextA(), {
+      internalReference,
+      title: "موكل مؤرشف",
+      client: { clientId: archivedClientA, role: "PLAINTIFF" },
+    } as never);
+
+    expect(outcome.status).toBe("CLIENT_ARCHIVED");
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+  });
+
   it("refuses a duplicate internal reference inside one cabinet", async () => {
     const internalReference = nextReference();
     await dossiers.create(lawyerContextA(), {
       internalReference,
       title: "الأول",
+      client: { clientId: clientA, role: "PLAINTIFF" },
     } as never);
 
     const second = await dossiers.create(lawyerContextA(), {
       internalReference,
       title: "الثاني",
+      client: { clientId: clientA, role: "PLAINTIFF" },
     } as never);
 
     expect(second.status).toBe("CONFLICT");
@@ -223,8 +335,16 @@ describeDb("dossiers", () => {
   it("allows another cabinet to use the same file number", async () => {
     // 2026/001 in two firms is ordinary; the reference is unique per cabinet.
     const internalReference = nextReference();
-    await dossiers.create(lawyerContextA(), { internalReference, title: "أ" } as never);
-    const inB = await dossiers.create(lawyerContextB(), { internalReference, title: "ب" } as never);
+    await dossiers.create(lawyerContextA(), {
+      internalReference,
+      title: "أ",
+      client: { clientId: clientA, role: "PLAINTIFF" },
+    } as never);
+    const inB = await dossiers.create(lawyerContextB(), {
+      internalReference,
+      title: "ب",
+      client: { clientId: clientB, role: "PLAINTIFF" },
+    } as never);
 
     expect(inB.status).toBe("OK");
   });
@@ -286,6 +406,7 @@ describeDb("dossiers", () => {
     const withoutRestrict = lawyerContextA(["dossier.view", "dossier.create", "dossier.update"]);
 
     const created = await dossiers.create(withoutRestrict, {
+      client: { clientId: clientA, role: "PLAINTIFF" },
       internalReference: nextReference(),
       title: "سري",
       isRestricted: true,
@@ -703,8 +824,19 @@ describeDb("dossiers", () => {
 
     await dossiers.archive(lawyerContextA(), dossierId);
 
-    const links = await prisma.caseParty.count({ where: { dossierId, deletedAt: null } });
-    expect(links).toBe(1);
+    // Two links survive, and they stay distinguishable: the موكل the file was
+    // opened for (written by `create`) and the الطرف it is against. Archiving a
+    // file removes neither, and never conflates the two.
+    const links = await prisma.caseParty.findMany({
+      where: { dossierId, deletedAt: null },
+      select: { partyId: true, isFirmClient: true, role: true },
+    });
+    expect(links).toHaveLength(2);
+    expect(links.filter((link) => link.isFirmClient)).toHaveLength(1);
+    expect(links.find((link) => link.partyId === created.party.id)).toMatchObject({
+      isFirmClient: false,
+      role: "DEFENDANT",
+    });
   });
 
   // --- Audit ----------------------------------------------------------------

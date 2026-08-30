@@ -2,7 +2,12 @@ import {
   PARTY_PAGE_SIZE_DEFAULT,
   partyRoleSchema,
   partyTypeSchema,
+  type CasePartyCreate,
+  type CasePartyUpdate,
+  type PartyCreate,
+  type PartyDuplicateSignal,
   type PartyType,
+  type PartyUpdate,
 } from "@dossier-calm/contracts";
 import { z } from "zod";
 
@@ -78,6 +83,29 @@ const dossierCasePartySchema = casePartySchema.extend({
 
 export type DossierCaseParty = z.infer<typeof dossierCasePartySchema>;
 
+/**
+ * The envelope `POST /parties` returns. Unlike every other write endpoint —
+ * whose controller unwraps the service outcome to a bare resource — party
+ * creation returns the new party alongside advisory duplicate hints, because a
+ * name is not unique and a matching identifier is a signal for a human to merge,
+ * never a reason to reject the record (see `PartyDuplicateSignal`).
+ */
+const partyDuplicateSignalSchema = z.object({
+  partyId: z.string().uuid(),
+  reason: z.enum(["NATIONAL_ID", "REGISTRATION_NUMBER", "ICE", "NORMALIZED_NAME"]),
+}) satisfies z.ZodType<PartyDuplicateSignal>;
+
+const createPartyResultSchema = z.object({
+  status: z.literal("OK"),
+  party: partySummarySchema,
+  duplicates: z.array(partyDuplicateSignalSchema),
+});
+
+export interface CreatePartyResult {
+  party: PartySummary;
+  duplicates: PartyDuplicateSignal[];
+}
+
 export interface PartyListParams {
   search?: string;
   type?: PartyType;
@@ -124,6 +152,50 @@ export async function listDossierParties(
 ): Promise<DossierCaseParty[]> {
   const body = await apiClient.get<unknown>(`/dossiers/${dossierId}/parties`, signal);
   return z.array(dossierCasePartySchema).parse(body);
+}
+
+/**
+ * Records a new party — an identity, not a relationship.
+ *
+ * Identifiers are validated by type server-side: a PERSON may carry a CIN and
+ * nothing else, a COMPANY/ORGANIZATION an RC, an ICE, and a legal
+ * representative. Sending the wrong one for the type is a 422 rather than
+ * silently stored noise, so the form must not offer it.
+ *
+ * Throws `ApiError` with `code: "CONFLICT"` (409) when the cabinet already
+ * has a party with the same identifier, and `"VALIDATION_FAILED"` (422) with
+ * `fieldErrors` for anything the schema refuses.
+ */
+export async function createParty(input: PartyCreate): Promise<PartySummary> {
+  const body = await apiClient.post<unknown>("/parties", input);
+  // `POST /parties` returns an envelope with advisory duplicate signals. The
+  // create-client flow only needs the newly created identity, so unwrap the
+  // response here instead of making every caller know the transport shape.
+  return createPartyResultSchema.parse(body).party;
+}
+
+/**
+ * Links an existing party to a dossier with a case-specific role — الطرف, not
+ * الموكل. The party must already exist: identity is `createParty`, involvement
+ * is this, and keeping them apart is what lets the same person be a party in one
+ * file and this cabinet's client in another without a duplicate identity row.
+ *
+ * `isFirmClient` is part of `casePartyCreateSchema` and marks موكل المكتب; the
+ * الأطراف screens send `false`, because naming the firm's client is a client
+ * operation (`POST /clients/:id/dossiers`), not a party one.
+ *
+ * The response is the bare `CaseParty` — the party's name is not on it, so
+ * callers refetch the dossier's party list rather than assuming a shape the
+ * endpoint does not return. Throws `ApiError` with `"RESOURCE_NOT_FOUND"` (404)
+ * for a dossier or party the caller cannot reach — deliberately the same answer
+ * for both — and `"VALIDATION_FAILED"` (422) with `fieldErrors` otherwise.
+ */
+export async function linkDossierParty(
+  dossierId: string,
+  input: CasePartyCreate,
+): Promise<CaseParty> {
+  const body = await apiClient.post<unknown>(`/dossiers/${dossierId}/parties`, input);
+  return casePartySchema.parse(body);
 }
 
 export { PARTY_PAGE_SIZE_DEFAULT };

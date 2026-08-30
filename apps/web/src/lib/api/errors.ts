@@ -10,6 +10,7 @@ export type ApiErrorMessageKey =
   | "api.error.notFound"
   | "api.error.conflict"
   | "api.error.validation"
+  | "api.error.serviceUnavailable"
   | "api.error.network";
 
 export type FieldError = ProblemDetails["errors"] extends Array<infer T> | undefined ? T : never;
@@ -51,11 +52,49 @@ const CODE_TO_MESSAGE_KEY: Record<string, ApiErrorMessageKey> = {
   RESOURCE_NOT_FOUND: "api.error.notFound",
   CONFLICT: "api.error.conflict",
   VALIDATION_FAILED: "api.error.validation",
+  SERVICE_UNAVAILABLE: "api.error.serviceUnavailable",
 };
 
 /** Resolves the i18n key to render for a given `ApiError`. */
 export function messageKeyFor(error: ApiError): ApiErrorMessageKey {
   return CODE_TO_MESSAGE_KEY[error.code] ?? "api.error.network";
+}
+
+/**
+ * The field-level `messageKey`s this app can render.
+ *
+ * The API answers a business refusal with a broad top-level `code` (`CONFLICT`,
+ * `VALIDATION_FAILED`) plus a stable discriminator in `errors[].code`, and
+ * names the key to show in `errors[].messageKey`. Only keys listed here are
+ * used: an unknown key would fall through `t()` and print its own English
+ * identifier on screen, which §4 forbids. A new server-side key is therefore a
+ * deliberate two-line change — this set and the Arabic catalogue.
+ */
+const KNOWN_FIELD_MESSAGE_KEYS: ReadonlySet<string> = new Set([
+  "hearing.error.alreadySettled",
+  "hearing.error.purposeLabelNotAllowed",
+  "deadline.error.alreadySettled",
+  "deadline.error.alreadyVerified",
+  "deadline.error.responsibleNotActive",
+  "task.error.alreadySettled",
+  "task.error.notCompleted",
+  "task.error.assigneeNotActive",
+  "document.error.fileRequired",
+  "document.error.fileTooLarge",
+  "document.error.fileType",
+  "document.error.internalNotPermitted",
+]);
+
+/**
+ * The field-level reason the API gave, when this app knows how to say it in
+ * Arabic — `null` otherwise, leaving the caller to show the message that fits
+ * its own screen. Never `detail`, which may leak backend internals.
+ */
+export function fieldMessageKeyFor(error: ApiError): string | null {
+  const specific = error.fieldErrors.find((issue) =>
+    KNOWN_FIELD_MESSAGE_KEYS.has(issue.messageKey),
+  );
+  return specific ? specific.messageKey : null;
 }
 
 /** Builds an `ApiError` from a fetch `Response` whose body may or may not be valid problem-details JSON. */

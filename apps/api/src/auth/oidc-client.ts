@@ -8,7 +8,11 @@ import {
   validateIdTokenClaims,
 } from "./oidc.js";
 
-type EnabledAuthConfig = Extract<AuthSessionConfig, { enabled: true }>;
+type EnabledAuthConfig = Extract<AuthSessionConfig, { enabled: true }> & {
+  issuerUrl: string;
+  clientId: string;
+  clientSecret: string;
+};
 
 export interface OidcDiscovery {
   issuer: string;
@@ -43,16 +47,15 @@ interface OidcClientDeps {
  * steps. HTTP dependencies are injectable so the flow is testable offline.
  */
 export class OidcClient {
+  private readonly config: EnabledAuthConfig;
   private discovery?: OidcDiscovery;
   private jwks?: JWTVerifyGetKey;
   private readonly fetchImpl: typeof fetch;
   private readonly injectedKey?: JWTVerifyGetKey;
   private readonly now: () => number;
 
-  constructor(
-    private readonly config: EnabledAuthConfig,
-    deps: OidcClientDeps = {},
-  ) {
+  constructor(config: AuthSessionConfig, deps: OidcClientDeps = {}) {
+    this.config = config as EnabledAuthConfig;
     this.fetchImpl = deps.fetchImpl ?? fetch;
     this.injectedKey = deps.getKey;
     this.now = deps.now ?? (() => Math.floor(Date.now() / 1000));

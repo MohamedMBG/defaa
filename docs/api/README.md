@@ -10,6 +10,20 @@ The API is a NestJS REST service. API routes are versioned under `/api/v1`.
 | GET    | `/api/v1/health/ready` | Dependency readiness     |
 | GET    | `/api/v1/version`      | Service version metadata |
 
+### Settings, notifications, and dossier activity
+
+| Method | Path                                         | Permission       | Purpose                                                                                  |
+| ------ | -------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/settings`                           | `cabinet.manage` | Read the active cabinet settings and the caller's notification preferences               |
+| PATCH  | `/api/v1/settings`                           | `cabinet.manage` | Update cabinet identity and the caller's notification preferences; writes an audit event |
+| GET    | `/api/v1/notifications`                      | `team.view`      | List notifications for the active membership, newest first                               |
+| PATCH  | `/api/v1/notifications/:id`                  | `team.view`      | Mark the caller's notification read or unread; does not alter legal records              |
+| GET    | `/api/v1/dossiers/:dossierId/activity`       | `dossier.view`   | Read the persisted dossier activity projection                                           |
+| POST   | `/api/v1/dossiers/:dossierId/activity/notes` | `dossier.update` | Append an immutable internal note to the dossier timeline                                |
+
+All settings, notifications, and notes are tenant-scoped server-side. A dossier
+the caller cannot access is returned as `404`, not a distinguishable denial.
+
 ### Authentication
 
 Public by design (no `@RequirePermission`); all four answer `404` while
@@ -296,6 +310,15 @@ Contracts and behaviour:
   immutable.
 - `POST /parties` returns `{ party, duplicates }`. The duplicates are advisory
   hints (matching CIN, RC, ICE, or folded name) — the create already succeeded.
+- **A party is not a client.** Neither `POST /parties` nor
+  `POST /dossiers/:dossierId/parties` writes a `Client` row: being involved in a
+  matter is not a representation relationship. The link body's `isFirmClient`
+  marks موكل المكتب on that one file and is explicit rather than inferred from
+  the role, because the firm acts for the plaintiff in one matter and the
+  defendant in the next; registering the party as a client of the cabinet is
+  `POST /clients`. The web الأطراف screens send `isFirmClient: false` and offer
+  no control to change it, so a party can never become a client as a side effect
+  of being linked to a file.
 - `DELETE /parties/:id` archives the party (soft delete) and leaves its case
   links intact. `DELETE /dossiers/:id/parties/:casePartyId` removes the party
   from that dossier only and never touches the party record.
@@ -378,6 +401,329 @@ Contracts and behaviour:
   _names_ are recorded on an update; the party's name, the client reference, and
   the relationship notes never reach the trail.
 
+### Hearings (الجلسات)
+
+Implemented in `apps/api/src/hearings/`. Every route is tenant-scoped through
+`PrismaService.withTenant`; the cabinet comes from the session and is never read
+from a request body or query.
+
+| Method | Path                                   | Permission              |
+| ------ | -------------------------------------- | ----------------------- |
+| GET    | `/api/v1/hearings`                     | `hearing.view`          |
+| GET    | `/api/v1/hearings/:id`                 | `hearing.view`          |
+| POST   | `/api/v1/hearings`                     | `hearing.manage`        |
+| PATCH  | `/api/v1/hearings/:id`                 | `hearing.manage`        |
+| POST   | `/api/v1/hearings/:id/result`          | `hearing.record_result` |
+| GET    | `/api/v1/dossiers/:dossierId/hearings` | `hearing.view`          |
+
+**Response shape.** Every route answers `HearingSummary`, an explicit field list
+rather than a row projection:
+
+```json
+{
+  "id": "uuid",
+  "dossierId": "uuid",
+  "scheduledAt": "2026-09-01T09:00:00.000Z",
+  "purpose": "PLEADING",
+  "purposeLabel": null,
+  "status": "SCHEDULED",
+  "court": "محكمة الاستئناف",
+  "chamber": null,
+  "courtroom": null,
+  "judgePanel": null,
+  "notes": null,
+  "result": null,
+  "resultRecordedAt": null,
+  "nextHearingId": null,
+  "cancelledAt": null,
+  "cancelReason": null
+}
+```
+
+The actor columns (`createdBy`, `updatedBy`, `resultRecordedBy`, `cancelledBy`),
+`cabinetId`, and `version` are **not** exposed, matching `DossierSummary`. The
+two list routes answer `{ items, total, page, pageSize }`.
+
+Contracts and behaviour:
+
+- Bodies are parsed with `hearingCreateSchema`, `hearingUpdateSchema`, and
+  `hearingResultSchema` before reaching a service; unknown fields are rejected
+  rather than mass-assigned. `hearingListQuerySchema` caps `pageSize` at 100.
+- Query parameters on both list routes: `from` (inclusive lower bound on
+  `scheduledAt`), `to` (**exclusive** upper bound), `dossierId`, `status`,
+  `page`, `pageSize`. `from`/`to` is the calendar window — جلسات اليوم and
+  الجلسات القادمة are the same query with different bounds. Rows are ordered by
+  `scheduledAt` ascending, then by id. On `GET /dossiers/:dossierId/hearings`
+  the path wins over any `dossierId` in the query.
+- `POST /hearings` takes `dossierId` in the body alongside the create fields.
+  `hearingCreateSchema` is `.strict()` and declares no dossier of its own, so the
+  controller splits `dossierId` off, validates it as a UUID, and parses the rest
+  with the contract — the body still cannot reach a cabinet, a status, or a
+  result.
+- A new hearing is always `SCHEDULED`. Entering a sitting that already took place
+  is two audited calls — schedule it, then record its result — never one write
+  that could claim an outcome nobody recorded.
+- **`PATCH` cannot reach the outcome.** `status`, `result`, `resultRecordedAt`,
+  `nextHearingId`, `cancelledAt`, `cancelReason`, `cabinetId`, `dossierId`, and
+  `version` are absent from the update schema, and the service builds its Prisma
+  payload field by field rather than spreading the body. `PATCH` on a hearing
+  that already carries an outcome is `409 CONFLICT`.
+- A free-text `purposeLabel` is only valid with `purpose: "OTHER"`. The contract
+  checks the pair within one payload; the service additionally checks the value
+  merged with the stored row, so a partial update cannot produce a state the
+  database CHECK constraint refuses. Supplying a label beside a named purpose is
+  `422`; moving an existing `OTHER` hearing to a named purpose clears the label,
+  because the update schema has no way to clear it otherwise.
+- **`POST /hearings/:id/result` is the whole post-hearing workflow, atomically**
+  (AGENTS.md §4). In one transaction it settles the hearing
+  (`status`/`result`/`resultRecordedAt`/`resultRecordedBy`), creates the
+  follow-up sitting when `nextHearingAt` is supplied and links it through
+  `nextHearingId`, and updates the dossier's `nextActionText`/`nextActionAt` when
+  supplied. All of it lands or none of it does. The response is
+  `{ hearing, followUpHearing }`, where `followUpHearing` is `null` when the
+  outcome scheduled none.
+  - The follow-up inherits the original's `court` and `chamber` — the matter is
+    still before the same court — and its purpose is `JUDGMENT` after
+    `ADJOURNED_FOR_DELIBERATION` and the original purpose after a تأجيل. The
+    room, the bench, the notes, and the result are never copied forward.
+  - `CANCELLED` requires `cancelReason` and refuses `nextHearingAt`; the service
+    stamps `cancelledAt`/`cancelledBy` in the same write, because a CHECK
+    constraint refuses to let the status and those columns disagree.
+- **A settled hearing is terminal.** Recording a second outcome is `409 CONFLICT`
+  carrying `errors[0].code = "HEARING_ALREADY_SETTLED"`, never a silent
+  overwrite. The top-level `code` stays `CONFLICT`, the vocabulary clients
+  already map; the field-level code is the stable discriminator.
+- The functional permission does **not** grant access to a particular file. Every
+  route resolves per-dossier access through `DossierAccessResolver`, and the list
+  routes resolve the accessible dossier set **before** the page is fetched, so
+  both the rows and `total` are computed over exactly the files the caller may
+  open. A count that includes an unreachable file is itself a disclosure.
+- Every denial is `404 RESOURCE_NOT_FOUND`: an inaccessible dossier, a hearing in
+  another cabinet, and a nonexistent id are indistinguishable. A `403` would
+  confirm the record exists.
+- Hearing writes are audited (`hearing.created`, `hearing.updated`,
+  `hearing.result_recorded`, `hearing.cancelled`) with ids and closed vocabulary
+  only — never the result narrative, the cancellation reason, the bench, the
+  courtroom, or the notes. A cancellation is recorded at `WARNING` severity, and
+  a follow-up sitting gets its own `hearing.created` event carrying
+  `previousHearingId`.
+
+### Deadlines (الآجال)
+
+Implemented in `apps/api/src/deadlines/`. Every route is tenant-scoped through
+`PrismaService.withTenant`; the cabinet comes from the session and is never read
+from a request body or query.
+
+| Method | Path                                    | Permission        |
+| ------ | --------------------------------------- | ----------------- |
+| GET    | `/api/v1/deadlines`                     | `deadline.view`   |
+| GET    | `/api/v1/deadlines/:id`                 | `deadline.view`   |
+| POST   | `/api/v1/deadlines`                     | `deadline.manage` |
+| PATCH  | `/api/v1/deadlines/:id`                 | `deadline.manage` |
+| POST   | `/api/v1/deadlines/:id/complete`        | `deadline.manage` |
+| POST   | `/api/v1/deadlines/:id/cancel`          | `deadline.manage` |
+| POST   | `/api/v1/deadlines/:id/reschedule`      | `deadline.manage` |
+| POST   | `/api/v1/deadlines/:id/verify`          | `deadline.verify` |
+| GET    | `/api/v1/dossiers/:dossierId/deadlines` | `deadline.view`   |
+
+There is deliberately no `deadline.complete` permission: completing, cancelling,
+and rescheduling are all `deadline.manage`. Verification is the separately held
+`deadline.verify`, because the point of verifying a critical date is that a
+**second** member looked at it.
+
+**Response shape.** Every route answers `DeadlineSummary`:
+
+```json
+{
+  "id": "uuid",
+  "dossierId": "uuid",
+  "title": "أجل الاستئناف",
+  "kind": "APPEAL",
+  "dueAt": "2026-10-01T00:00:00.000Z",
+  "isCritical": true,
+  "status": "PENDING",
+  "completedAt": null,
+  "cancelledAt": null,
+  "cancelReason": null,
+  "verifiedAt": null,
+  "responsibleMembershipId": null,
+  "notes": null
+}
+```
+
+The actor columns (`createdBy`, `updatedBy`, `completedBy`, `cancelledBy`,
+`verifiedBy`), `cabinetId`, and `version` are **not** exposed. `status` and
+`dueAt` are both present so the client derives urgency with `isOverdue` /
+`deadlineUrgency` from `@dossier-calm/contracts` against its own instant and the
+cabinet timezone — **overdue is never a stored field**. The two list routes
+answer `{ items, total, page, pageSize }`.
+
+Contracts and behaviour:
+
+- Bodies are parsed with `deadlineCreateSchema`, `deadlineUpdateSchema`,
+  `deadlineCompleteSchema`, `deadlineCancelSchema`, and
+  `deadlineRescheduleSchema`; unknown fields are rejected rather than
+  mass-assigned. `deadlineListQuerySchema` caps `pageSize` at 100.
+  `POST /deadlines/:id/verify` takes no body.
+- Query parameters on both list routes: `from` (inclusive lower bound on
+  `dueAt`), `to` (**exclusive** upper bound), `dossierId`, `status`, `kind`,
+  `onlyOverdue`, `responsibleMembershipId`, `page`, `pageSize`. Rows are ordered
+  by `dueAt` ascending, then by id. On `GET /dossiers/:dossierId/deadlines` the
+  path wins over any `dossierId` in the query.
+- `onlyOverdue=true` is the dashboard's question (الآجال المتأخرة). It is derived
+  in SQL from `status = PENDING` and `dueAt` strictly before the request instant
+  — the same rule as `isOverdue` — so a settled deadline is never reported as
+  overdue however far behind its date sits, and a reminder job that fails to run
+  cannot make a missed period look met. Combining it with a non-`PENDING`
+  `status` is refused by the schema rather than answered with a misleading empty
+  list.
+- `POST /deadlines` takes `dossierId` in the body alongside the create fields,
+  for the same reason as hearings. A new deadline is always `PENDING`.
+- `responsibleMembershipId` must name an **ACTIVE membership of the caller's own
+  cabinet**, checked before the write on both create and update. Anything else is
+  `422` with `errors[0].code = "MEMBERSHIP_NOT_ACTIVE"`. This is not a
+  disclosure: the caller supplied the id and the answer is scoped to their own
+  roster.
+- **`PATCH` cannot reach the date or the state.** `dueAt`, `status`,
+  `completedAt`, `cancelledAt`, `cancelReason`, `verifiedAt`, `cabinetId`,
+  `dossierId`, and `version` are absent from the update schema, and the service
+  builds its Prisma payload field by field. An explicit
+  `"responsibleMembershipId": null` hands the deadline back to the file's team;
+  omitting the field leaves the current owner alone.
+- **Rescheduling preserves history** (AGENTS.md §2). `POST
+/deadlines/:id/reschedule` requires `{ dueAt, reason }` and writes a
+  `deadline.rescheduled` audit event at `WARNING` severity carrying
+  `previousDueAt`, the new `dueAt`, and the `reason`. There is no column for a
+  previous date, so that event **is** the preservation the product rule demands.
+  Rescheduling leaves the deadline `PENDING` — it is not a way to settle one.
+- **Cancellation is the only removal.** There is no hard delete and no
+  `deletedAt`; the row keeps its reason and its history. The reason is required,
+  stored on the row, and repeated in the `deadline.cancelled` audit event
+  (`WARNING`), because a legal deadline that vanished with no explanation is the
+  silent removal AGENTS.md §10 forbids.
+- Completing accepts an optional `note` describing **how** the deadline was met —
+  a filing receipt number, the counter that accepted it. There is no column for
+  it, so it is preserved in the `deadline.completed` audit event, the only place
+  it can survive. The deadline's own `title` and `notes` never reach the trail.
+- **Verification writes only its own pair.** `verifiedAt`/`verifiedBy` are
+  stamped from the session and the clock. A second verification is `409` with
+  `errors[0].code = "DEADLINE_ALREADY_VERIFIED"` rather than an overwrite of who
+  actually checked the date. Verification is currently permitted for any member
+  holding `deadline.verify`, including the member who recorded the deadline;
+  enforcing a different verifier is a product decision that is not yet taken.
+- **A settled deadline is terminal.** Completing, cancelling, rescheduling,
+  verifying, or editing a `COMPLETED` or `CANCELLED` deadline is `409 CONFLICT`
+  carrying `errors[0].code = "DEADLINE_ALREADY_SETTLED"`.
+- The functional permission does **not** grant access to a particular file. Every
+  route resolves per-dossier access through `DossierAccessResolver`, and the list
+  routes resolve the accessible dossier set **before** the page is fetched, so
+  both the rows and `total` — including the overdue count a dashboard renders —
+  are computed over exactly the files the caller may open.
+- Every denial is `404 RESOURCE_NOT_FOUND`: an inaccessible dossier, a deadline
+  in another cabinet, and a nonexistent id are indistinguishable.
+- Deadline writes are audited (`deadline.created`, `deadline.updated`,
+  `deadline.completed`, `deadline.cancelled`, `deadline.rescheduled`,
+  `deadline.verified`) with ids, closed vocabulary, and the dates the record's
+  history depends on. Creating a **critical** deadline, cancelling one, and
+  rescheduling one are recorded at `WARNING` severity.
+
+### Tasks (المهام)
+
+Implemented in `apps/api/src/tasks/`. Tasks are tenant-owned and always belong
+to one dossier; functional permission and per-dossier access are checked on
+every request.
+
+| Method | Path                                | Permission      |
+| ------ | ----------------------------------- | --------------- |
+| GET    | `/api/v1/tasks`                     | `task.view`     |
+| GET    | `/api/v1/tasks/:id`                 | `task.view`     |
+| GET    | `/api/v1/dossiers/:dossierId/tasks` | `task.view`     |
+| POST   | `/api/v1/tasks`                     | `task.manage`   |
+| PATCH  | `/api/v1/tasks/:id`                 | `task.manage`   |
+| POST   | `/api/v1/tasks/:id/complete`        | `task.complete` |
+| POST   | `/api/v1/tasks/:id/cancel`          | `task.manage`   |
+| POST   | `/api/v1/tasks/:id/reopen`          | `task.manage`   |
+
+Lists return `{ items, total, page, pageSize }`; each item exposes `id`,
+`dossierId`, `title`, `description`, `priority`, `dueAt`, `status`, optional
+assignee, lifecycle timestamps/reason, and creation/update timestamps. Cabinet,
+actor, and version columns are private. Queries support inclusive `from`,
+exclusive `to`, dossier, status, priority, assignee, `onlyOverdue`, and bounded
+pagination (maximum 100), ordered by due date then id. Rows and `total` are
+computed only over dossiers the caller may open.
+
+Create accepts `dossierId`, title, optional description, priority, due date, and
+optional assignee. The assignee must be an ACTIVE membership in the same
+cabinet. Ordinary update can change descriptive fields, priority, due date, and
+assignee only while the task is pending. It cannot reach cabinet, dossier,
+status, completion/cancellation stamps, actor columns, or version. Every due-date
+change audits the previous and new values.
+
+Completion and cancellation use dedicated transitions; cancellation requires a
+reason and is terminal. Reopening is available only for a completed task and
+requires a reason. Writes use the row version in the update predicate, so two
+simultaneous lifecycle actions cannot both succeed. The loser receives `409`
+with `TASK_ALREADY_SETTLED` or `TASK_NOT_COMPLETED`. Task titles and descriptions
+are excluded from audit metadata; lifecycle reasons live in the append-only
+audit trail. No delete endpoint exists.
+
+An inaccessible dossier/task and a nonexistent one are the same `404`, and an
+explicitly denied dossier contributes neither rows nor counts. The migration
+also enforces this relationship with forced RLS and composite cabinet foreign
+keys (`docs/runbooks/migrations.md`).
+
+### Documents (الوثائق)
+
+Implemented in `apps/api/src/documents/`. A document always belongs to one
+dossier; functional permission and per-dossier access are checked on every
+request.
+
+| Method | Path                                    | Permission          |
+| ------ | --------------------------------------- | ------------------- |
+| GET    | `/api/v1/documents`                     | `document.view`     |
+| GET    | `/api/v1/documents/:id`                 | `document.view`     |
+| GET    | `/api/v1/documents/:id/content`         | `document.download` |
+| GET    | `/api/v1/dossiers/:dossierId/documents` | `document.view`     |
+| POST   | `/api/v1/dossiers/:dossierId/documents` | `document.upload`   |
+| PATCH  | `/api/v1/documents/:id`                 | `document.upload`   |
+| DELETE | `/api/v1/documents/:id`                 | `document.upload`   |
+
+The bytes live in S3-compatible object storage, never in the database. The row
+holds a `storage_key` the server assigns from the cabinet and dossier ids plus a
+fresh UUID, so an uploader can neither choose where its file lands nor address
+another tenant's prefix by crafting a filename. The key is not part of any
+response: the browser addresses a document only by id.
+
+Upload is `multipart/form-data` with one `file` part plus optional `name`,
+`source`, and `isInternal` fields. The content type is determined from the
+bytes' own signature (`content-type.ts`), not from the declared part type or the
+filename, because both are attacker-controlled and documents here arrive from
+opposing parties. Accepted: PDF, Word (`.doc`/`.docx`), JPEG, PNG, at most
+20 MB. Anything else is `422` with a field-level code. Uploads are buffered in
+memory rather than to a temp file, so no second copy of client material exists
+outside the storage the retention policy covers.
+
+`isInternal` marks cabinet-internal working material. Setting it needs
+`document.view_internal`, refused as `403` rather than silently downgraded, and
+without that permission such a document contributes neither rows nor `total` to
+any listing and its id answers `404` — indistinguishable from absent, like a
+restricted dossier.
+
+Downloads answer with `Content-Disposition: attachment` and
+`X-Content-Type-Options: nosniff`, so a file supplied by an opposing party can
+never be rendered inline in the application's origin. Access is re-evaluated on
+the download, not inherited from the listing that surfaced the id.
+
+`DELETE` is a soft removal, like archiving a dossier: the row is hidden and the
+stored object is left in place, because a firm may still have to produce the
+filing. Removing an already-removed document answers `404`, since it is no
+longer visible to the caller.
+
+Object storage is optional configuration. With `S3_ENDPOINT`, `S3_BUCKET`,
+`S3_ACCESS_KEY_ID`, or `S3_SECRET_ACCESS_KEY` absent, the upload and download
+routes answer `503 SERVICE_UNAVAILABLE` rather than failing inside the S3
+client; listing still works, because the rows are in the database.
+
 ## Error Shape
 
 Feature endpoints must use the standard problem-details shape implemented in
@@ -426,3 +772,8 @@ routes that need the decision mapped straight onto a response. It maps:
   `403 AUTHORIZATION_DENIED`;
 - dossier access denial to `404 RESOURCE_NOT_FOUND` without exposing whether
   the dossier exists.
+  Invoice exports: `GET /api/v1/invoices/:id/pdf` requires `invoice.view`, returns
+  an attachment named with the generated cabinet invoice number, and records an
+  `invoice.download` audit event. Invoice creation generates the number; callers
+  must not provide one. Partial payments are recorded independently and there is
+  no invoice due-date field.

@@ -468,6 +468,63 @@ describeDb("clients", () => {
     expect(forDossier.clients.map((c) => c.partyId)).not.toContain(partyId);
   });
 
+  it("linking a party to a file never registers them as a client of the cabinet", async () => {
+    // الطرف ≠ الموكل. Being involved in a matter is not a representation
+    // relationship, so no Client row may appear as a side effect of the link.
+    const partyId = await newParty(lawyerContextA(), "شركة بيتا");
+    const link = await caseParties.linkToDossier(partyContext(lawyerContextA()), dossierOpen, {
+      partyId,
+      role: "DEFENDANT",
+      isFirmClient: false,
+    });
+    expect(link.status).toBe("OK");
+
+    expect(await prisma.client.count({ where: { partyId } })).toBe(0);
+
+    const page = await clients.list(lawyerContextA(), {
+      page: 1,
+      pageSize: 100,
+      includeArchived: true,
+    });
+    expect(page.items.map((c) => c.partyId)).not.toContain(partyId);
+  });
+
+  it("reports one dossier's client and its opposing parties as two separate answers", async () => {
+    const clientPartyId = await newParty(lawyerContextA(), "شركة أطلس");
+    const opponentPartyId = await newParty(lawyerContextA(), "شركة بيتا للتجارة");
+
+    const registered = await clients.create(lawyerContextA(), {
+      partyId: clientPartyId,
+      status: "ACTIVE",
+    });
+    if (registered.status !== "OK") throw new Error("create failed");
+    await clients.linkDossier(lawyerContextA(), registered.client.id, {
+      dossierId: dossierOpen,
+      role: "PLAINTIFF",
+    });
+    await caseParties.linkToDossier(partyContext(lawyerContextA()), dossierOpen, {
+      partyId: opponentPartyId,
+      role: "DEFENDANT",
+      isFirmClient: false,
+    });
+
+    // الموكل — only the party the firm represents.
+    const asClients = await clients.listForDossier(lawyerContextA(), dossierOpen);
+    if (asClients.status !== "OK") throw new Error("list failed");
+    const clientRow = asClients.clients.find((c) => c.partyId === clientPartyId);
+    expect(clientRow?.clientId).toBe(registered.client.id);
+    expect(asClients.clients.map((c) => c.partyId)).not.toContain(opponentPartyId);
+
+    // الأطراف — the involvement rows, with the firm-client flag telling the two
+    // apart so the UI can show them in separate sections.
+    const asParties = await caseParties.listForDossier(partyContext(lawyerContextA()), dossierOpen);
+    if (asParties.status !== "OK") throw new Error("list failed");
+    const opponent = asParties.caseParties.find((p) => p.partyId === opponentPartyId);
+    expect(opponent?.isFirmClient).toBe(false);
+    expect(opponent?.role).toBe("DEFENDANT");
+    expect(asParties.caseParties.find((p) => p.partyId === clientPartyId)?.isFirmClient).toBe(true);
+  });
+
   // --- Authorization --------------------------------------------------------
 
   it("hides a dossier the caller cannot open from a client's dossier list", async () => {

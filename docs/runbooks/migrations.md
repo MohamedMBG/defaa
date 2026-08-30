@@ -43,6 +43,50 @@ permission_grants, dossier_access_rules).
 - A migration must never delete rows to satisfy a new constraint. Abort with an
   actionable message instead and document the remediation here.
 
+## Hearing and deadline (`20260822000000_hearing_and_deadline`)
+
+Purely additive, with **nothing to backfill and no data decision to make**. It
+creates the `HearingStatus`, `HearingPurpose`, `DeadlineKind`, and
+`DeadlineStatus` enums, the `hearings` and `deadlines` tables with their indexes,
+CHECK constraints, foreign keys, and RLS policies, plus two supporting unique
+keys — `dossiers(id, cabinet_id)` and `memberships(id, cabinet_id)` — so the
+dossier and responsible-member foreign keys can be composite. Both supporting
+keys sit on columns that are already unique (each table's primary key is part of
+them), so neither can fail on existing data.
+
+Hearings and deadlines have never been stored anywhere in this system: no column,
+no JSON blob, and no free-text field holds a sitting date or a legal period that
+this migration could adopt. `dossiers.next_action_text`/`next_action_at` is the
+closest existing data and is deliberately left untouched — it is the file's one
+explicit next action, not a list of deadlines. Reading it into `deadlines` rows
+would invent legal periods nobody recorded.
+
+No permission is added and no preset widened: the six `hearing.*`/`deadline.*`
+permissions already existed, so `permission_grants` is untouched.
+
+The migration cannot abort and has no remediation path to document.
+
+## Task (`20260826000000_task`)
+
+Purely additive. It creates `TaskPriority`, `TaskStatus`, and the tenant-owned
+`tasks` table with bounded-query indexes, lifecycle CHECK constraints, forced
+RLS, and composite foreign keys to both the dossier and optional assignee. The
+composite keys make a cross-cabinet dossier or assignee impossible even in
+maintenance code that bypasses RLS. Dossier and membership deletion are
+`RESTRICT`; tasks leave service through completion or reasoned cancellation,
+not hard deletion.
+
+There is no backfill. Before this migration, task rows existed only as fictional
+browser data and no database column or JSON record could be safely interpreted
+as a task. Existing dossiers, memberships, hearings, deadlines, permission
+grants, and audit events are untouched. The existing `task.view`, `task.manage`,
+and `task.complete` permissions are reused, so no role preset is widened.
+
+Rollback before application traffic may drop the table and its two enums. After
+any task has been recorded, rollback must preserve/export the rows first; do not
+drop legal-office work merely to reverse a deployment. The normal recovery is a
+forward migration.
+
 ## Client (`20260814000000_client`)
 
 Purely additive, with **nothing to backfill and no data decision to make**. It
@@ -117,3 +161,15 @@ VALUES ('<dossier_id>', '<cabinet_id>', 'RECOVERED/001', 'ملف مُستعاد'
 certain are throwaway fixtures, delete the orphaned rows yourself and re-run the
 migration. Take a dump first. On a development machine the simplest form of B is
 to drop and recreate the database, then `pnpm db:migrate && pnpm db:seed`.
+
+## Settings, notifications, and dossier notes (`20260829000000_settings_notifications_notes`)
+
+Purely additive. Adds cabinet identity fields, per-membership notification
+preferences, tenant-owned in-app notifications, and immutable dossier notes.
+Both new tables receive the `dossier_app` grant, forced RLS policy, indexes, and
+restrictive foreign keys in the same migration. Existing settings have no
+backfill because the previous values lived only in each browser's localStorage.
+
+The normal recovery path is a forward migration. Before application traffic, a
+rollback may drop the two new tables and columns; after settings or notes are
+used, preserve/export them first rather than deleting legal-office history.

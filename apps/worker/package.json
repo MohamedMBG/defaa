@@ -12,11 +12,15 @@
   },
   "dependencies": {
     "@dossier-calm/config": "workspace:*",
+    "@dossier-calm/database": "workspace:*",
     "@dossier-calm/observability": "workspace:*",
-    "bullmq": "^5.65.1"
+    "@prisma/client": "^6.19.3",
+    "bullmq": "^5.65.1",
+    "nodemailer": "^9.0.6"
   },
   "devDependencies": {
     "@types/node": "^22.16.5",
+    "@types/nodemailer": "^8.0.1",
     "tsx": "^4.20.6",
     "typescript": "5.8.3",
     "vitest": "^4.1.10"

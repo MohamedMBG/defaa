@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { checkPartyRoleLabel, partyRoleSchema } from "./parties.js";
+
 /**
  * الملف — dossiers and their assignments (AGENTS.md §2, ADR 0010).
  *
@@ -43,6 +45,17 @@ export const DOSSIER_CATEGORIES = [
   "ADMINISTRATIVE",
   "LABOR",
   "REAL_ESTATE",
+  "PRESIDENT_URGENT",
+  "PRESIDENT_PAYMENT_ORDER",
+  "PRESIDENT_REQUEST_ORDER",
+  "PRESIDENT_PRECAUTIONARY_ATTACHMENT",
+  "PRESIDENT_THIRD_PARTY_ATTACHMENT",
+  "PRESIDENT_PRELIMINARY_REGISTRATION",
+  "PRESIDENT_REAL_ESTATE_WARNING",
+  "PRESIDENT_RENT_WARNING",
+  "PRESIDENT_REFERRAL",
+  "PRESIDENT_COUNSEL_CHAMBER",
+  "PRESIDENT_OTHER",
   "OTHER",
 ] as const;
 
@@ -82,8 +95,8 @@ const optionalText = (max: number) => z.string().trim().min(1).max(max).optional
 
 const dossierFields = {
   /** The cabinet's own file number. Unique per cabinet, never globally. */
-  internalReference: z.string().trim().min(1).max(64),
-  /** The tribunal's reference — assigned later, often absent, never unique. */
+  internalReference: z.string().trim().min(1).max(64).optional(),
+  /** The tribunal's reference — assigned later and often absent. */
   courtReference: optionalText(120),
   title: z.string().trim().min(1).max(300),
   category: dossierCategorySchema.default("OTHER"),
@@ -110,12 +123,16 @@ const dossierFields = {
  * deadline the system cannot explain is worse than none (AGENTS.md §2). Both
  * fields therefore travel together in one payload; the UI submits them from one
  * form, so this costs a caller nothing.
+ *
+ * Exported because the post-hearing workflow writes the same two dossier columns
+ * (`hearingResultSchema`) and must enforce the identical rule — one invariant,
+ * one implementation.
  */
-function checkNextAction(
-  value: { nextActionText?: string; nextActionAt?: Date },
+export function checkNextAction(
+  value: { nextActionText?: string | null; nextActionAt?: Date | null },
   ctx: z.RefinementCtx,
 ): void {
-  if (value.nextActionAt !== undefined && value.nextActionText === undefined) {
+  if (value.nextActionAt != null && value.nextActionText == null) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["nextActionText"],
@@ -124,8 +141,39 @@ function checkNextAction(
   }
 }
 
+/**
+ * The firm's own client in the matter being opened.
+ *
+ * A dossier exists because a client asked the firm to act, so a file with no
+ * client is not an incomplete record — it is a record of nothing. The link is
+ * therefore part of `dossierCreateSchema` and cannot be omitted: the dossier
+ * and the `CaseParty` naming its client are written together or not at all.
+ *
+ * The write lands on `CaseParty.isFirmClient`, the single source of truth for
+ * موكل المكتب (ADR 0009), which is why a legal role is required here for the
+ * same reason `clientDossierLinkSchema` requires one: the client is the مدعي or
+ * the مدعى عليه in the matter, and the file's party list has to say which.
+ *
+ * Adding further clients, or the opposing parties, stays a separate operation on
+ * the dossier's party list — this names the one client the file is opened for.
+ */
+export const dossierClientSchema = z
+  .object({
+    /** An existing, non-archived client of the cabinet. */
+    clientId: z.string().uuid(),
+    role: partyRoleSchema,
+    /** Free-text role, allowed only with role OTHER. */
+    roleLabel: optionalText(120),
+    /** Case-specific notes stored on the party link, not on the client. */
+    notes: optionalText(2000),
+  })
+  .strict()
+  .superRefine(checkPartyRoleLabel);
+
+export type DossierClient = z.infer<typeof dossierClientSchema>;
+
 export const dossierCreateSchema = z
-  .object(dossierFields)
+  .object({ ...dossierFields, client: dossierClientSchema })
   .strict()
   .superRefine(checkNextAction)
   .superRefine((value, ctx) => {
@@ -161,8 +209,8 @@ export const dossierUpdateSchema = z
     city: dossierFields.city,
     chamber: dossierFields.chamber,
     openedAt: dossierFields.openedAt,
-    nextActionText: dossierFields.nextActionText,
-    nextActionAt: dossierFields.nextActionAt,
+    nextActionText: dossierFields.nextActionText.nullable(),
+    nextActionAt: dossierFields.nextActionAt.nullable(),
     isRestricted: z.boolean().optional(),
     notes: dossierFields.notes,
   })

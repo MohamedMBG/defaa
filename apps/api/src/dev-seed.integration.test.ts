@@ -16,10 +16,26 @@ describeDb("development seed", () => {
   const inviteEmail = "seed-test-owner@example.invalid";
 
   async function cleanup(): Promise<void> {
+    // Hearings, deadlines, and tasks RESTRICT their dossier, so they go first. The
+    // postponement self-link is cleared before the delete rather than relying on
+    // statement ordering.
+    await prisma.hearing.updateMany({
+      where: { cabinetId: DEV_CABINET_ID },
+      data: { nextHearingId: null },
+    });
+    await prisma.hearing.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    await prisma.deadline.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    await prisma.task.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
     await prisma.dossierAssignment.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
     await prisma.dossierAccessRule.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.dossier.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    // `case_parties.dossier_id` is RESTRICT too, so a party link must go before
+    // the dossier it names — the sample work writes one per file, naming موكل
+    // المكتب.
     await prisma.caseParty.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    await prisma.dossier.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    // `clients` RESTRICTs its party for the same reason, and the relationship is
+    // the thing being cleared here — not the identity behind it.
+    await prisma.client.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
     await prisma.party.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
     await prisma.invitation.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
     await prisma.permissionGrant.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
@@ -93,6 +109,102 @@ describeDb("development seed", () => {
     expect(
       await prisma.permissionGrant.count({ where: { membershipId: first.membershipId } }),
     ).toBe(ROLE_PRESET_PERMISSIONS.OWNER.length);
+  });
+
+  it("writes fictional sample work the dashboard and calendar can render", async () => {
+    const result = await seedDevelopment(prisma, { inviteEmail, sampleWork: true });
+    const now = new Date();
+
+    expect(result.dossierCount).toBeGreaterThan(0);
+    expect(await prisma.dossier.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(
+      result.dossierCount,
+    );
+    expect(await prisma.hearing.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(
+      result.hearingCount,
+    );
+    expect(await prisma.deadline.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(
+      result.deadlineCount,
+    );
+    expect(await prisma.task.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(
+      result.taskCount,
+    );
+
+    // The states the screens exist to show: something overdue, something due
+    // today, something critical, and a postponement that links to its follow-up.
+    expect(
+      await prisma.deadline.count({
+        where: { cabinetId: DEV_CABINET_ID, status: "PENDING", dueAt: { lt: now } },
+      }),
+    ).toBeGreaterThan(0);
+    expect(
+      await prisma.task.count({
+        where: { cabinetId: DEV_CABINET_ID, status: "PENDING", dueAt: { lt: now } },
+      }),
+    ).toBeGreaterThan(0);
+    expect(
+      await prisma.deadline.count({
+        where: { cabinetId: DEV_CABINET_ID, status: "PENDING", isCritical: true },
+      }),
+    ).toBeGreaterThan(0);
+
+    const postponed = await prisma.hearing.findFirst({
+      where: { cabinetId: DEV_CABINET_ID, status: "POSTPONED" },
+      select: { nextHearingId: true, result: true },
+    });
+    expect(postponed?.nextHearingId).not.toBeNull();
+    expect(postponed?.result).toBeTruthy();
+  });
+
+  it("gives every sample dossier a registered client, as the create path requires", async () => {
+    const result = await seedDevelopment(prisma, { inviteEmail, sampleWork: true });
+
+    expect(result.clientCount).toBe(result.dossierCount);
+    expect(await prisma.client.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(
+      result.clientCount,
+    );
+
+    // No file without موكل المكتب: every dossier carries a live `isFirmClient`
+    // link, and the party it names is registered as a client of the cabinet.
+    const dossiers = await prisma.dossier.findMany({
+      where: { cabinetId: DEV_CABINET_ID },
+      select: {
+        id: true,
+        caseParties: {
+          where: { isFirmClient: true, deletedAt: null },
+          select: { partyId: true },
+        },
+      },
+    });
+
+    expect(dossiers).toHaveLength(result.dossierCount);
+    for (const dossier of dossiers) {
+      expect(dossier.caseParties).toHaveLength(1);
+      expect(
+        await prisma.client.count({
+          where: { cabinetId: DEV_CABINET_ID, partyId: dossier.caseParties[0]!.partyId },
+        }),
+      ).toBe(1);
+    }
+  });
+
+  it("writes no sample work by default, and removes what an earlier run wrote", async () => {
+    await seedDevelopment(prisma, { inviteEmail, sampleWork: true });
+
+    const result = await seedDevelopment(prisma, { inviteEmail });
+
+    expect(result.dossierCount).toBe(0);
+    expect(result.clientCount).toBe(0);
+    expect(await prisma.dossier.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(0);
+    expect(await prisma.caseParty.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(0);
+    expect(await prisma.client.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(0);
+    expect(await prisma.party.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(0);
+    expect(await prisma.hearing.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(0);
+    expect(await prisma.deadline.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(0);
+    expect(await prisma.task.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(0);
+
+    // The cabinet, owner, grants, and invitation the login path needs survive.
+    expect(await prisma.membership.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(1);
+    expect(await prisma.invitation.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(1);
   });
 
   it("binds the owner directly when an IdP subject is known, and skips the invitation", async () => {

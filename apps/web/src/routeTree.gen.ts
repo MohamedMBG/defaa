@@ -13,7 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as EquipeRouteImport } from './routes/equipe'
+import { Route as FinancesRouteImport } from './routes/finances'
+import { Route as LegalAssistantRouteImport } from './routes/legal-assistant'
 import { Route as ParametresRouteImport } from './routes/parametres'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TachesRouteImport } from './routes/taches'
 import { Route as ClientsIndexRouteImport } from './routes/clients.index'
 import { Route as ClientsIdRouteImport } from './routes/clients.$id'
@@ -42,9 +45,24 @@ const EquipeRoute = EquipeRouteImport.update({
   path: '/equipe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FinancesRoute = FinancesRouteImport.update({
+  id: '/finances',
+  path: '/finances',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegalAssistantRoute = LegalAssistantRouteImport.update({
+  id: '/legal-assistant',
+  path: '/legal-assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ParametresRoute = ParametresRouteImport.update({
   id: '/parametres',
   path: '/parametres',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TachesRoute = TachesRouteImport.update({
@@ -88,7 +106,10 @@ export interface FileRoutesByFullPath {
   '/calendrier': typeof CalendrierRoute
   '/documents': typeof DocumentsRoute
   '/equipe': typeof EquipeRoute
+  '/finances': typeof FinancesRoute
+  '/legal-assistant': typeof LegalAssistantRoute
   '/parametres': typeof ParametresRoute
+  '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
   '/clients/$id': typeof ClientsIdRoute
   '/dossiers/$id': typeof DossiersIdRoute
@@ -102,7 +123,10 @@ export interface FileRoutesByTo {
   '/calendrier': typeof CalendrierRoute
   '/documents': typeof DocumentsRoute
   '/equipe': typeof EquipeRoute
+  '/finances': typeof FinancesRoute
+  '/legal-assistant': typeof LegalAssistantRoute
   '/parametres': typeof ParametresRoute
+  '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
   '/clients/$id': typeof ClientsIdRoute
   '/dossiers/$id': typeof DossiersIdRoute
@@ -117,7 +141,10 @@ export interface FileRoutesById {
   '/calendrier': typeof CalendrierRoute
   '/documents': typeof DocumentsRoute
   '/equipe': typeof EquipeRoute
+  '/finances': typeof FinancesRoute
+  '/legal-assistant': typeof LegalAssistantRoute
   '/parametres': typeof ParametresRoute
+  '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
   '/clients/$id': typeof ClientsIdRoute
   '/dossiers/$id': typeof DossiersIdRoute
@@ -133,7 +160,10 @@ export interface FileRouteTypes {
     | '/calendrier'
     | '/documents'
     | '/equipe'
+    | '/finances'
+    | '/legal-assistant'
     | '/parametres'
+    | '/signup'
     | '/taches'
     | '/clients/$id'
     | '/dossiers/$id'
@@ -147,7 +177,10 @@ export interface FileRouteTypes {
     | '/calendrier'
     | '/documents'
     | '/equipe'
+    | '/finances'
+    | '/legal-assistant'
     | '/parametres'
+    | '/signup'
     | '/taches'
     | '/clients/$id'
     | '/dossiers/$id'
@@ -161,7 +194,10 @@ export interface FileRouteTypes {
     | '/calendrier'
     | '/documents'
     | '/equipe'
+    | '/finances'
+    | '/legal-assistant'
     | '/parametres'
+    | '/signup'
     | '/taches'
     | '/clients/$id'
     | '/dossiers/$id'
@@ -176,7 +212,10 @@ export interface RootRouteChildren {
   CalendrierRoute: typeof CalendrierRoute
   DocumentsRoute: typeof DocumentsRoute
   EquipeRoute: typeof EquipeRoute
+  FinancesRoute: typeof FinancesRoute
+  LegalAssistantRoute: typeof LegalAssistantRoute
   ParametresRoute: typeof ParametresRoute
+  SignupRoute: typeof SignupRoute
   TachesRoute: typeof TachesRoute
   ClientsIdRoute: typeof ClientsIdRoute
   DossiersIdRoute: typeof DossiersIdRoute
@@ -216,11 +255,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EquipeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/finances': {
+      id: '/finances'
+      path: '/finances'
+      fullPath: '/finances'
+      preLoaderRoute: typeof FinancesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legal-assistant': {
+      id: '/legal-assistant'
+      path: '/legal-assistant'
+      fullPath: '/legal-assistant'
+      preLoaderRoute: typeof LegalAssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/parametres': {
       id: '/parametres'
       path: '/parametres'
       fullPath: '/parametres'
       preLoaderRoute: typeof ParametresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/taches': {
@@ -280,7 +340,10 @@ const rootRouteChildren: RootRouteChildren = {
   CalendrierRoute: CalendrierRoute,
   DocumentsRoute: DocumentsRoute,
   EquipeRoute: EquipeRoute,
+  FinancesRoute: FinancesRoute,
+  LegalAssistantRoute: LegalAssistantRoute,
   ParametresRoute: ParametresRoute,
+  SignupRoute: SignupRoute,
   TachesRoute: TachesRoute,
   ClientsIdRoute: ClientsIdRoute,
   DossiersIdRoute: DossiersIdRoute,

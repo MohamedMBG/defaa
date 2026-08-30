@@ -1,10 +1,20 @@
 import { isEntityPartyType } from "@dossier-calm/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Building2, ChevronRight, Loader2, Search, User, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  ChevronRight,
+  Loader2,
+  Search,
+  User,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
+import { NewClientDialog } from "@/components/new-client-dialog";
 import { PartyTypeBadge } from "@/components/party-type-badge";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
@@ -25,12 +35,12 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/clients/")({
   head: () => ({
     meta: [
-      { title: "الموكلون — مكتب الفجر" },
+      { title: "الموكلون — موكل" },
       {
         name: "description",
         content: "إدارة موكلي المكتب وبياناتهم، أشخاصاً ذاتيين واعتباريين.",
       },
-      { property: "og:title", content: "الموكلون — مكتب الفجر" },
+      { property: "og:title", content: "الموكلون — موكل" },
       { property: "og:description", content: "إدارة موكلي المكتب وبياناتهم." },
     ],
   }),
@@ -89,6 +99,8 @@ function ClientRow({ client, t }: { client: ClientSummary; t: TFn }) {
 export function ClientsPage() {
   const { t } = useI18n();
   const canView = can("client.view");
+  const canCreate = can("client.create");
+  const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ClientStatus | null>(null);
   const [page, setPage] = useState(1);
@@ -147,6 +159,14 @@ export function ClientsPage() {
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">{t("clients.subtitle")}</p>
           </div>
+          {canCreate && (
+            <Button
+              className="bg-teal text-teal-foreground hover:bg-teal/90"
+              onClick={() => setCreateOpen(true)}
+            >
+              <UserPlus className="me-2 h-4 w-4" aria-hidden /> {t("new.client")}
+            </Button>
+          )}
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -281,6 +301,7 @@ export function ClientsPage() {
           </div>
         )}
       </div>
+      {canCreate && <NewClientDialog open={createOpen} onOpenChange={setCreateOpen} />}
     </AppLayout>
   );
 }

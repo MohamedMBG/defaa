@@ -75,6 +75,10 @@ of it is enforced server-side (`docs/security/permissions.md`).
   `client_since`, relationship notes, and `archived_at`. Carries no identity
   fields at all. Unique per `(cabinet_id, party_id)` and per
   `(cabinet_id, reference)`.
+- `Hearing` (الجلسة): one sitting of a court on one dossier — when, why, where,
+  before whom, and what it produced. See below.
+- `Deadline` (الأجل): one legal period running on one dossier, with its own
+  lifecycle, criticality flag, and independent verification. See below.
 
 `Role` as a reusable cabinet-level custom role is not yet a table — memberships
 carry a `role_preset` seed plus per-membership grants.
@@ -124,9 +128,34 @@ than overwriting someone else's decision about them.
 
 ### الطرف vs الموكل
 
-A **party** is anyone involved in a matter. A **client** (موكل) is a party the
-firm represents. Every client is a party in the files they are involved in; most
-parties are not clients.
+```text
+الموكل (Client):
+الشخص أو الجهة التي يمثلها مكتب المحاماة.
+
+الطرف (Party):
+شخص أو جهة مرتبطة بنزاع أو ملف يخص الموكل، ولا تعتبر موكلاً للمكتب تلقائياً.
+```
+
+A **party** is anyone involved in a matter — in practice, the side the client's
+dispute is against or with. A **client** (موكل) is a party the firm represents.
+Every client is a party in the files they are involved in; most parties are not
+clients, and **a party never becomes a client by being linked to a file**. The
+only write that makes someone a client is an explicit one: `POST /clients`, or
+`POST /clients/:id/dossiers` for a file they already have.
+
+A file therefore reads:
+
+```text
+Dossier / ملف
+│
+├── Client / الموكل        ← the person or company the firm represents
+└── Parties / الأطراف      ← the people or companies the matter is with
+```
+
+The two are never merged into one model even though they share name, CIN, ICE,
+phone, and address: `Client` holds none of those fields and reaches them through
+the `Party` it references, so the shared shape is a join, not a reason to
+collapse two business concepts into one (ADR 0013).
 
 ```text
 Dossier ──< CaseParty >── Party ──< Client
@@ -199,11 +228,120 @@ history intact. Party identifiers are indexed but never unique — names are not
 unique and a CIN/RC/ICE is often missing or mistyped — so duplicate detection is
 advisory and reported for a human to merge.
 
+### الجلسة — the hearing model
+
+A `Hearing` is one sitting of a court on **one** dossier. It belongs to no client
+and no party: who is involved stays in `Party`/`CaseParty` (ADR 0009), and the
+matter itself stays in `Dossier` (ADR 0010).
+
+| Field                                                | Meaning                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------- |
+| `scheduled_at`                                       | when the court sits (UTC; rendered in the cabinet timezone) |
+| `purpose` + `purpose_label`                          | why it sits; free text only with `OTHER`                    |
+| `status`                                             | lifecycle, below                                            |
+| `court`, `chamber`, `courtroom`, `judge_panel`       | where and before whom                                       |
+| `result`, `result_recorded_at`, `result_recorded_by` | what the court did, and who recorded it                     |
+| `next_hearing_id`                                    | the sitting this one was postponed to                       |
+| `cancelled_at`, `cancelled_by`, `cancel_reason`      | the only removal a hearing has                              |
+
+Court and chamber are repeated on the hearing rather than read from the dossier
+on purpose: a file moves from first instance to appeal, and each past sitting
+must keep saying where it actually sat.
+
+| Vocabulary       | Values                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| `HearingStatus`  | `SCHEDULED`, `HELD`, `POSTPONED`, `ADJOURNED_FOR_DELIBERATION`, `CANCELLED`                                  |
+| `HearingPurpose` | `FIRST_HEARING`, `PLEADING`, `EVIDENCE`, `EXPERT_REPORT`, `DELIBERATION`, `JUDGMENT`, `ENFORCEMENT`, `OTHER` |
+
+Two rules hold the model together:
+
+1. **A hearing is never deleted.** Its procedural history is evidence. Removal is
+   `status = CANCELLED` with `cancelled_at` and a **required** `cancel_reason`;
+   there is no `deleted_at`, and CHECK constraints refuse to let the status and
+   those columns disagree.
+2. **The outcome has one writer.** `status`, `result`, `result_recorded_at`,
+   `result_recorded_by`, and `next_hearing_id` are written only by the
+   record-result operation (`hearing.record_result`). The ordinary update schema
+   cannot reach any of them, so a hearing marked `HELD` with no result — or one
+   still `SCHEDULED` while carrying a result — is not a state the API can
+   produce, and a CHECK constraint says the same under concurrency.
+
+`SCHEDULED` is the only state a hearing is created in. Entering a sitting that
+already took place is two audited calls, not one write.
+
+تأجيل — a postponement — records the result on the old sitting and links it to
+the new one through `next_hearing_id`, which is unique: a hearing is postponed to
+at most one follow-up, and a follow-up belongs to at most one postponement, so a
+file reads as a chain rather than a fork.
+
+### الأجل — the deadline model
+
+A `Deadline` is a **safety-critical** record, not a notification
+(`AGENTS.md` §2). Missing an appeal or cassation period ends a client's case.
+
+| Field                                           | Meaning                                                 |
+| ----------------------------------------------- | ------------------------------------------------------- |
+| `title`, `kind`                                 | what must be done, and which period is running          |
+| `due_at`                                        | when it expires (UTC)                                   |
+| `is_critical`                                   | loss is irreversible; supports independent verification |
+| `verified_at`, `verified_by`                    | a second member checked the date against its source     |
+| `status`                                        | `PENDING`, `COMPLETED`, `CANCELLED`                     |
+| `completed_at`, `completed_by`                  | the work was done                                       |
+| `cancelled_at`, `cancelled_by`, `cancel_reason` | it no longer applies, and why                           |
+| `responsible_membership_id`                     | the member answerable, or `NULL` for the file's team    |
+
+`DeadlineKind` is `APPEAL`, `CASSATION`, `OPPOSITION`, `FILING`,
+`EVIDENCE_SUBMISSION`, `PAYMENT`, `ENFORCEMENT`, `ADMINISTRATIVE`, `OTHER`.
+
+The product rules, and where each one is actually enforced:
+
+| Rule                                                            | How it holds                                                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Active until completed, cancelled with a reason, or rescheduled | three dedicated operations; none of them is a field update                                        |
+| Reading or dismissing a notification never completes it         | `DeadlineStatus` has **no** `DISMISSED` and no `SNOOZED` value to write                           |
+| Critical deadlines support independent verification             | `is_critical` + `verified_at`/`verified_by`, gated on `deadline.verify`                           |
+| Every date change preserves the previous value                  | `due_at` is absent from the update schema; rescheduling demands a reason and audits the old value |
+| Overdue states are visible and actionable                       | derived, never stored — `isOverdue`/`deadlineUrgency` in `@dossier-calm/contracts`                |
+| Timezone behaviour is explicit and tested                       | `deadlineUrgency(deadline, now, timeZone)` takes both the instant and the zone as arguments       |
+| Nothing is silently removed                                     | no `deleted_at`; cancellation keeps the row, and a CHECK requires the reason                      |
+
+`deadlineUrgency` returns `OVERDUE`, `DUE_TODAY`, `UPCOMING`, or `SETTLED`, in
+that order of precedence: a settled deadline is never urgent, and a period that
+lapsed at 10:00 is **overdue** at 14:00 on the same day rather than merely "due
+today". "Today" is the calendar day in the cabinet's timezone
+(`Africa/Casablanca` by default), never the runtime's.
+
+### المهمة — the task model
+
+A `Task` is actionable work on exactly one dossier. It carries a title, optional
+description, priority (`LOW`, `MEDIUM`, `HIGH`), UTC due instant, optional active
+cabinet assignee, and one of three states: `PENDING`, `COMPLETED`, or
+`CANCELLED`. It is not a disposable notification and it is never hard-deleted.
+
+Completion and cancellation are dedicated transitions. Cancellation requires a
+stored reason and is terminal. A completed task may be reopened with a required
+reason; the transition is audited and clears the completion stamp atomically.
+Ordinary edits cannot mass-assign status or lifecycle stamps. Due-date changes
+preserve both the previous and new values in the append-only audit trail.
+`taskUrgency(task, now, timeZone)` derives `OVERDUE`, `DUE_TODAY`, `UPCOMING`, or
+`SETTLED`; no background job controls whether overdue work is visible.
+
+### Tenancy of hearings, deadlines, and tasks
+
+All three are tenant-owned via `cabinet_id`, under the same forced RLS policy as
+every other tenant table. They reference their dossier with a **composite** foreign key
+— `(dossier_id, cabinet_id) → dossiers(id, cabinet_id)` — and `ON DELETE
+RESTRICT`, so a hearing, deadline, or task attached to another cabinet's file is
+impossible in the database itself (not merely invisible under RLS), and deleting
+a dossier can never erase what happened in it. `responsible_membership_id` on
+deadlines and `assigned_membership_id` on tasks use the same composite trick
+against `memberships(id, cabinet_id)`.
+
 Authorization reads these records through pure policy functions in
 `@dossier-calm/contracts` (see `docs/security/permissions.md`): dossier access
 evaluation and team membership administration decisions.
 
-The rest of the domain records remain planned and must be implemented in
+The remaining domain records are planned and must be implemented in
 milestone order. Do not collapse clients and dossiers while building them.
 
 ## Planned dossier-linked records
@@ -224,4 +362,8 @@ working files. Full field lists are in `AGENTS.md` §2.
   attachments, status, and the member responsible for follow-up. Also produced
   from an editable template and exportable.
 
-Generated PDF and Word output is a sensitive export under `AGENTS.md` §6.
+Generated PDF and Word output is a sensitive export under `AGENTS.md` §6. Invoice
+numbers are generated sequentially per cabinet inside the database transaction.
+Invoices do not carry a due date: each invoice records its total, and one or
+more immutable payments reduce the remaining balance until it reaches zero.
+The invoice PDF download is permission-gated and audited.

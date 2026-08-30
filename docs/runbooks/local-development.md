@@ -5,12 +5,19 @@
 ```powershell
 pnpm install
 Copy-Item .env.example .env
-pnpm infra:up
 pnpm db:generate
-pnpm db:migrate
-pnpm db:seed
 pnpm dev
 ```
+
+`pnpm dev` runs `infra/scripts/dev-infra.mjs` first, which starts the Docker
+stack, applies the committed migrations (`prisma migrate deploy`), and seeds the
+development cabinet when the database has none. A database that already carries
+a cabinet is left alone, so the seed never overwrites work in progress.
+
+That bootstrap is what makes signing in possible at all: with an empty database
+the OIDC login succeeds at Keycloak, finds no membership to scope a session to,
+and the callback redirects back to the login screen with
+`?auth_error=NO_ACTIVE_MEMBERSHIP`.
 
 Use placeholder `.env.example` values for local development only. Do not put
 real credentials, client information, or case data in `.env`.
@@ -28,6 +35,7 @@ cabinet — there is no registration endpoint and there must not be one
 pnpm db:seed                                  # after pnpm db:migrate
 DEV_SEED_OWNER_EMAIL=me@example.invalid pnpm db:seed
 DEV_SEED_OIDC_SUBJECT=<your-keycloak-sub> pnpm db:seed
+DEV_SEED_SAMPLE_WORK=true pnpm db:seed        # add fictional demo clients + dossiers
 ```
 
 Properties:
@@ -40,6 +48,16 @@ Properties:
 - **Fictional data only.** The cabinet is a made-up firm and the addresses use
   `.invalid`, which can never resolve to a real mailbox.
 - **No secret is produced or printed.** It writes ids, not credentials.
+- **No sample work by default.** It writes the cabinet, owner, grants, and
+  invitation only, so every screen shows its real empty state. Set
+  `DEV_SEED_SAMPLE_WORK=true` for fictional clients, dossiers, hearings,
+  deadlines, and tasks; running without the flag deletes exactly those fixed-id
+  rows again and leaves anything created by hand alone.
+- **No file without a client.** Each sample dossier is written with the party it
+  concerns, the client relationship registering that party, and the
+  `isFirmClient` case link — the same rows `DossierService.create` writes. A
+  client-less dossier is not a state the application can reach, so the seed does
+  not create one either.
 - It changes no policy: RLS, grants, and the permission model are untouched.
 
 ### Logging in after seeding
@@ -61,7 +79,38 @@ real OIDC login, and only the identity provider knows a user's `sub`. Two paths:
 Either way, `AUTH_SESSIONS_ENABLED=true` plus the OIDC settings below are
 required before any login is possible.
 
+## Document Storage
+
+الوثائق are stored in an S3-compatible bucket, never in the database.
+`pnpm infra:up` starts MinIO on `http://localhost:9000` (console on `:9001`),
+and `.env.example` carries the matching settings:
+
+```text
+S3_ENDPOINT=http://localhost:9000
+S3_BUCKET=dossier-calm-local
+S3_ACCESS_KEY_ID=replace-me-local-only
+S3_SECRET_ACCESS_KEY=replace-me-local-only
+```
+
+Local MinIO accepts its root credentials as an access key pair, so the two
+values above match `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`. A real deployment
+must use a scoped key instead — never the root account.
+
+The bucket is created on the first upload if it does not exist, so a developer
+who has just run `pnpm infra:up` needs no manual setup step. With any of the
+four settings missing, storage is treated as unconfigured: uploads and downloads
+answer `503` and say which variables to set, rather than failing inside the S3
+client with a stack trace that reads like an application bug.
+
 ## Authentication Configuration
+
+Native email/password authentication is the default path and does not require
+Keycloak. Set `AUTH_SESSIONS_ENABLED=true`, `APP_BASE_URL`, and a random
+`SESSION_SECRET` with at least 32 characters. Open `/signup` to create the
+first internal cabinet owner. OIDC variables are optional and enable legacy SSO
+only when all four OIDC values are configured. Configure `SMTP_URL` and
+`SMTP_FROM` to send Arabic invitation emails with join links; without SMTP,
+invitation records can still be created for local testing.
 
 The Vite dev server takes `http://localhost:8080`, so local Keycloak is
 published on `http://localhost:8081` (override with `KEYCLOAK_PORT`).
@@ -89,6 +138,25 @@ That address is the seed's default `DEV_SEED_OWNER_EMAIL`, so the first sign-in
 consumes the pending `OWNER` invitation and the account becomes an owner of the
 development cabinet. The Keycloak admin console is at `http://localhost:8081`
 with `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD` from `.env`.
+
+## Sign-in page branding
+
+The hosted login page runs the `mowakil` Keycloak theme in
+`infra/docker/keycloak-themes/mowakil/login`: PatternFly keeps the layout and
+`resources/css/mowakil.css` repaints it with the MOWAKIL palette, lockup and
+Arabic copy (see `MOWAKIL_BRAND_IDENTITY.md`). The directory is mounted into
+the container and `start-dev` disables theme caching, so a CSS or message edit
+shows up on the next page load — no restart, no rebuild.
+
+`dossier-calm-realm.json` sets `loginTheme`, but that only applies to a realm
+imported from scratch. `pnpm dev` (via `infra/scripts/dev-infra.mjs`) also
+re-applies the theme through `kcadm.sh` on every start, so realms created
+before the theme existed pick it up too. To set it by hand:
+
+```sh
+docker compose --env-file .env -f infra/docker/docker-compose.yml exec keycloak \
+  /opt/keycloak/bin/kcadm.sh update realms/dossier-calm -s loginTheme=mowakil
+```
 
 The realm is imported only when it does not already exist. After editing the
 realm file, recreate the container to re-import it:

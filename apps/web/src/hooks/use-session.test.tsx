@@ -54,6 +54,10 @@ function LogoutButton() {
   return <button onClick={() => logout()}>logout-trigger</button>;
 }
 
+function PermissionProbe() {
+  return <span data-testid="dossier-permission">{can("dossier.view") ? "allowed" : "denied"}</span>;
+}
+
 function renderApp(queryClient = new QueryClient()) {
   render(
     <QueryClientProvider client={queryClient}>
@@ -62,6 +66,7 @@ function renderApp(queryClient = new QueryClient()) {
           <SessionGate>
             <div data-testid="app">
               <LogoutButton />
+              <PermissionProbe />
             </div>
           </SessionGate>
         </SessionProvider>
@@ -114,6 +119,7 @@ describe("session status", () => {
     renderApp();
 
     expect(await screen.findByTestId("app")).toBeInTheDocument();
+    expect(screen.getByTestId("dossier-permission")).toHaveTextContent("allowed");
     expect(can("dossier.view")).toBe(true);
     expect(can("finance.manage")).toBe(false);
   });

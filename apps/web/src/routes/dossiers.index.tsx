@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, ChevronRight, FolderOpen, Loader2, Lock, Plus, Search } from "lucide-react";
 
 import { AppLayout } from "@/components/app-layout";
+import { DossierArchiveAction } from "@/components/dossier-archive-action";
 import { NewDossierDialog } from "@/components/new-dossier-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -26,12 +27,12 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/dossiers/")({
   head: () => ({
     meta: [
-      { title: "الملفات — مكتب الفجر" },
+      { title: "الملفات — موكل" },
       {
         name: "description",
         content: "إدارة ومتابعة ملفات المكتب: مدنية، تجارية، جنائية وقضايا الأسرة.",
       },
-      { property: "og:title", content: "الملفات — مكتب الفجر" },
+      { property: "og:title", content: "الملفات — موكل" },
       { property: "og:description", content: "ابحث عن ملف واعرضه في نقرة واحدة." },
     ],
   }),
@@ -97,7 +98,10 @@ function DossierRow({ dossier, t }: { dossier: DossierSummary; t: TFn }) {
         )}
       </td>
       <td className="px-4 py-3 text-muted-foreground">
-        <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+        <div className="flex items-center justify-end gap-1">
+          <DossierArchiveAction dossier={dossier} />
+          <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+        </div>
       </td>
     </tr>
   );
@@ -167,7 +171,7 @@ export function DossiersPage() {
           </div>
           {canCreate && (
             <Button
-              className="bg-gold text-gold-foreground hover:bg-gold/90"
+              className="bg-teal text-teal-foreground hover:bg-teal/90"
               onClick={() => setCreateOpen(true)}
             >
               <Plus className="me-2 h-4 w-4" /> {t("dossier.new.action")}

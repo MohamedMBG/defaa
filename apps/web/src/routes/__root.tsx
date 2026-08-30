@@ -79,29 +79,32 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "مكتب الفجر — نظام إدارة مكتب المحاماة" },
+      { title: "موكل — منصة متكاملة لإدارة مكتب المحاماة" },
       {
         name: "description",
         content:
           "منصة متكاملة لإدارة مكتب المحاماة بالمغرب: الموكلون، الملفات، الجلسات، الآجال والوثائق في مكان واحد واضح.",
       },
-      { name: "author", content: "مكتب الفجر" },
-      { property: "og:title", content: "مكتب الفجر — نظام إدارة مكتب المحاماة" },
+      { name: "author", content: "موكل" },
+      { property: "og:title", content: "موكل — منصة متكاملة لإدارة مكتب المحاماة" },
       {
         property: "og:description",
         content: "افتح النظام لتعرف ما يستدعي الانتباه. افتح الملف لتفهمه في دقيقة واحدة.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#0D1B2A" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+      { rel: "apple-touch-icon", href: "/brand/mowakil-logo.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap",
       },
     ],
   }),

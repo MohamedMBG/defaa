@@ -9,7 +9,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/errors";
@@ -17,7 +17,25 @@ import { ar, I18nProvider } from "@/lib/i18n";
 
 vi.mock("@/lib/api/clients", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/clients")>("@/lib/api/clients");
-  return { ...actual, getClient: vi.fn() };
+  return {
+    ...actual,
+    getClient: vi.fn(),
+    updateClient: vi.fn(),
+    archiveClient: vi.fn(),
+    attachClientDossier: vi.fn(),
+    unlinkClientDossier: vi.fn(),
+  };
+});
+
+// The attach-dossier picker lists files through `listDossiers`; the page never
+// opens it in these tests (Radix Select cannot open in jsdom), so an empty page
+// is enough and keeps the query from touching the network.
+vi.mock("@/lib/api/dossiers", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api/dossiers")>("@/lib/api/dossiers");
+  return {
+    ...actual,
+    listDossiers: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 25 }),
+  };
 });
 
 // `AppLayout` reads `useSession()` for the top bar only; stubbing it keeps these
@@ -36,11 +54,23 @@ vi.mock("@/lib/session", async () => {
   return { ...actual, can: vi.fn() };
 });
 
-import { getClient, type ClientDetail, type ClientDossier } from "@/lib/api/clients";
+import {
+  getClient,
+  updateClient,
+  archiveClient,
+  attachClientDossier,
+  unlinkClientDossier,
+  type ClientDetail,
+  type ClientDossier,
+} from "@/lib/api/clients";
 import { can } from "@/lib/session";
 import { ClientDetailPage } from "./clients.$id";
 
 const mockedGetClient = vi.mocked(getClient);
+const mockedUpdateClient = vi.mocked(updateClient);
+const mockedArchiveClient = vi.mocked(archiveClient);
+const mockedAttachClientDossier = vi.mocked(attachClientDossier);
+const mockedUnlinkClientDossier = vi.mocked(unlinkClientDossier);
 const mockedCan = vi.mocked(can);
 
 const CLIENT_ID = "44444444-4444-4444-4444-444444444444";
@@ -129,6 +159,15 @@ function renderPage(permissions: string[] = ["client.view", "party.view"]) {
 beforeEach(() => {
   mockedGetClient.mockReset();
   mockedCan.mockReset();
+  mockedUpdateClient.mockReset();
+  mockedArchiveClient.mockReset();
+  mockedAttachClientDossier.mockReset();
+  mockedUnlinkClientDossier.mockReset();
+  // Writers resolve by default; a test that asserts an error overrides its own.
+  mockedUpdateClient.mockResolvedValue({ displayName: "فاطمة الزهراء العمراني" } as never);
+  mockedArchiveClient.mockResolvedValue(undefined);
+  mockedAttachClientDossier.mockResolvedValue({ internalReference: "CIV-2026-0135" } as never);
+  mockedUnlinkClientDossier.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -253,5 +292,147 @@ describe("error states", () => {
     mockedGetClient.mockResolvedValue(client());
     fireEvent.click(screen.getByRole("button", { name: ar["clients.retry"] }));
     expect(await screen.findByText("فاطمة الزهراء العمراني")).toBeInTheDocument();
+  });
+});
+
+describe("editing the relationship", () => {
+  it("hides the edit action without client.update", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    renderPage(["client.view"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+    expect(
+      screen.queryByRole("button", { name: ar["client.edit.action"] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("patches only the relationship fields and reports success", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    renderPage(["client.view", "client.update"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+
+    fireEvent.click(screen.getByRole("button", { name: ar["client.edit.action"] }));
+    const dialog = await screen.findByRole("dialog");
+
+    // Change the cabinet's own reference — an identity field like the name is
+    // deliberately absent from this form (ADR 0013).
+    const reference = within(dialog).getByLabelText(ar["client.field.reference"]);
+    fireEvent.change(reference, { target: { value: "M/2026/002" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: ar["common.save"] }));
+
+    await waitFor(() => expect(mockedUpdateClient).toHaveBeenCalledTimes(1));
+    const [id, update] = mockedUpdateClient.mock.calls[0];
+    expect(id).toBe(CLIENT_ID);
+    expect(update).toMatchObject({ reference: "M/2026/002", status: "ACTIVE" });
+    // The identity never leaks into a client update.
+    expect(update).not.toHaveProperty("displayName");
+    expect(update).not.toHaveProperty("partyId");
+  });
+
+  it("surfaces a taken reference on the field, not as a toast", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    mockedUpdateClient.mockRejectedValue(
+      new ApiError({ status: 409, code: "CONFLICT", detail: "dup" }),
+    );
+    renderPage(["client.view", "client.update"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+
+    fireEvent.click(screen.getByRole("button", { name: ar["client.edit.action"] }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: ar["common.save"] }));
+
+    expect(await within(dialog).findByText(ar["client.error.referenceTaken"])).toBeInTheDocument();
+  });
+});
+
+describe("archiving the client", () => {
+  it("hides the archive action without client.archive", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    renderPage(["client.view", "client.update"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+    expect(
+      screen.queryByRole("button", { name: ar["client.archive.action"] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides the archive action for an already-archived client", async () => {
+    mockedGetClient.mockResolvedValue(client({ status: "ARCHIVED", archivedAt: new Date() }));
+    renderPage(["client.view", "client.archive"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+    expect(
+      screen.queryByRole("button", { name: ar["client.archive.action"] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("soft-archives then returns to the list", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    renderPage(["client.view", "client.archive"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+
+    fireEvent.click(screen.getByRole("button", { name: ar["client.archive.action"] }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: ar["client.archive.confirm"] }));
+
+    await waitFor(() => expect(mockedArchiveClient).toHaveBeenCalledWith(CLIENT_ID));
+    expect(await screen.findByTestId("clients-list")).toBeInTheDocument();
+  });
+});
+
+describe("dossier links", () => {
+  it("hides attach and unlink controls without client.update", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    renderPage(["client.view"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+    expect(
+      screen.queryByRole("button", { name: ar["client.dossier.attach.action"] }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: ar["client.dossier.unlink.action"].replace("{ref}", "CIV-2026-0135"),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("disables attach while the client is archived", async () => {
+    mockedGetClient.mockResolvedValue(client({ status: "ARCHIVED", archivedAt: new Date() }));
+    renderPage(["client.view", "client.update"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+    expect(screen.getByRole("button", { name: ar["client.dossier.attach.action"] })).toBeDisabled();
+  });
+
+  it("validates that a dossier is chosen before attaching", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    renderPage(["client.view", "client.update"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+
+    fireEvent.click(screen.getByRole("button", { name: ar["client.dossier.attach.action"] }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: ar["client.dossier.attach.submit"] }),
+    );
+
+    // No dossier picked (Radix Select cannot open in jsdom); the form refuses
+    // rather than sending an empty link, and never calls the API.
+    expect(await within(dialog).findByText(ar["api.error.validation"])).toBeInTheDocument();
+    expect(mockedAttachClientDossier).not.toHaveBeenCalled();
+  });
+
+  it("unlinks a dossier from its row control", async () => {
+    mockedGetClient.mockResolvedValue(client());
+    renderPage(["client.view", "client.update"]);
+    await screen.findByText("فاطمة الزهراء العمراني");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: ar["client.dossier.unlink.action"].replace("{ref}", "CIV-2026-0135"),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: ar["client.dossier.unlink.confirm"] }),
+    );
+
+    await waitFor(() =>
+      expect(mockedUnlinkClientDossier).toHaveBeenCalledWith(CLIENT_ID, DOSSIER_ID),
+    );
   });
 });

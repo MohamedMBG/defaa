@@ -2,15 +2,171 @@
 
 All notable user-visible changes to this project are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
-The web app in `apps/web` is still a prototype: every screen operates on local
-fictional mock data and is not wired to the API. The backend in `apps/api` is
-real — PostgreSQL, tenant RLS, OIDC sessions, and the team, party, dossier, and
-client surfaces — and is exercised only through its own tests and by hand.
+The application is under active development and is not yet a production release.
+Authentication, team, party, client, dossier, hearing, deadline, task, calendar,
+and dashboard workflows are API-backed; document and several office-operation
+surfaces remain explicitly fictional or incomplete.
 
 ## [Unreleased]
 
 ### Added
 
+- المصاريف والأتعاب: أرقام الفواتير تُولّد تلقائياً بتسلسل خاص بكل مكتب، مع
+  إمكانية تحميل نسخة PDF. أزيل تاريخ الاستحقاق من الفاتورة؛ ويمكن تسجيل دفعات
+  جزئية متعددة إلى حين تسوية الرصيد.
+
+- المساعد القانوني: أضيف مسار استرجاع عربي واعٍ بالمجال والمفاهيم، مع بوابة
+  صلة وفحص للاختصاص والنفاذ وسلامة الإسناد. أسئلة صحة العقد والدين وآجال
+  الاستئناف لا تستبدل بفصول غير مرتبطة، وتحصل على فجوة معرفية أو أسئلة متابعة
+  دقيقة عندما لا يكفي الفهرس الحالي.
+
+- الملفات: أضيفت تصنيفات **مؤسسة الرئيس** إلى نوع الملف، ومنها الاستعجالي،
+  الأمر بالأداء، الأوامر المبنية على طلب، الحجوزات، الإنذارات، الإحالة، وغرفة
+  المشورة.
+
+- الموكل: التعديل والأرشفة والربط بالملفات — the client card now edits the
+  representation (reference, status, client-since, notes) without touching the
+  party's identity, which stays on the party card it links out to. **أرشفة
+  الموكل** is the soft delete: it keeps the record, the party, and every past
+  designation, and only removes the client from the default list — offered just
+  to `client.archive` and hidden once the client is already archived, with
+  restoring done by setting the client back to `ACTIVE`. **ربط بملف** records
+  that the firm acts for the client in a chosen file, asking the legal role the
+  file's party list needs, and each file row carries **إزالة من الملف** that ends
+  the representation while leaving the party in the file.
+
+- الإعدادات والإشعارات وسجل النشاط — cabinet settings now persist through a
+  tenant-scoped API, the notification bell reads and marks persisted member
+  notifications, and dossier activity loads durable dossier records and
+  append-only internal notes instead of browser-only state.
+
+- الموكل والأطراف — the file workspace now answers "من هو موكلي؟" and "من هم
+  الأطراف؟" as two separate questions. The dossier's **الموكل** gets its own
+  section naming the person or company the firm represents, with a link into
+  their client card and the cabinet's client number, and it also sits in the
+  sidebar of نظرة عامة so the answer is on the first screen of the file. The
+  **الأطراف** section beside it lists only the people and organizations the
+  client's matter is against or with — the firm's own client no longer appears
+  there behind a badge. **ربط طرف بالملف** links an existing party or records a
+  new one and links it, and it can never register that party as a client: naming
+  موكل المكتب stays a decision made on the client screens.
+
+- إضافة ملف now starts with **الموكل**. Opening a file asks first who the firm
+  represents and in what legal capacity in that specific matter, then the file's
+  own details, and it links the two in one write the way the API does. The form
+  previously omitted the client entirely and was rejected by its own validation,
+  so no dossier could be created from the Arabic application at all.
+
+- المهمة — the task lifecycle the API already exposed is now reachable. Every
+  row on المهام and on the file's task tab offers تعديل, إلغاء المهمة, and
+  إعادة فتح according to the task's own state, and the two that change state
+  demand a reason that is stored and audited. Creating and correcting a task now
+  share one dialog, and both can assign it to an active member or leave it with
+  the file's team.
+
+- الأجل — the Arabic application now records and settles deadlines. A new
+  الآجال tab on the file lists that dossier's deadlines with urgency computed in
+  the cabinet timezone, and the calendar gains **أجل جديد** beside the hearing
+  action. Every state change goes through the endpoint that owns it rather than
+  a field edit: rescheduling takes the new date and a required reason so the
+  previous one survives in the audit history, cancellation takes a required
+  reason because it is the only removal there is, completion accepts an optional
+  note describing how the period was met, and verification of a critical date is
+  a separate `deadline.verify` action that the API refuses to repeat. The edit
+  form omits the due date entirely and points at تأجيل, so no silent PATCH can
+  move an appeal period.
+
+- الجلسة — the Arabic application now writes hearings instead of only reading
+  them. A sitting is scheduled from the file's quick actions or from the calendar
+  through one dialog that validates with `hearingCreateSchema`, the schema the
+  API parses with; the same dialog corrects an unsettled sitting through
+  `PATCH /hearings/:id`, sending only the fields that carry a value so a blank
+  optional field never erases a stored court or bench. The file's الجلسات tab
+  lists that dossier's real sittings with their status, purpose, court, recorded
+  result, and cancellation reason, and الجلسة القادمة in the header is now the
+  file's own earliest scheduled sitting. The post-hearing dialog is wired to
+  `POST /hearings/:id/result`: the outcome, its follow-up sitting, and the
+  file's next legal action are collected once and applied in a single atomic
+  call, and the confirmation step lists exactly those records — the timeline
+  event and the reminder it used to promise have no backend and are no longer
+  claimed. Every control is gated on the permission the API enforces
+  (`hearing.manage` to schedule or correct, `hearing.record_result` to settle),
+  a second outcome is refused with the API's own `HEARING_ALREADY_SETTLED`
+  message rather than overwritten, and the prototype's local-state outcome
+  assistant is removed.
+
+- المهمة — persistent dossier tasks across contracts, Prisma/PostgreSQL, NestJS,
+  and the Arabic web application (`20260826000000_task`). Tasks are always owned
+  by one cabinet and one dossier, may be assigned only to an active member of
+  that cabinet, and use `PENDING`, `COMPLETED`, or `CANCELLED` rather than hard
+  deletion. Completion, reasoned cancellation, and reasoned reopening are
+  dedicated audited operations; ordinary updates cannot mass-assign lifecycle
+  state, and due-date changes preserve both the previous and new values in the
+  audit trail. Version-conditional writes prevent concurrent lifecycle clicks
+  from both succeeding. Forced RLS and composite tenant foreign keys protect
+  every row even outside the service layer, while inaccessible dossiers vanish
+  from both results and counts and remain indistinguishable from missing records
+  by id. The task page now loads real bounded data, groups urgency in the
+  Casablanca timezone, filters by state or the signed-in assignee, creates tasks
+  through a searchable dossier picker, and persists completion. The dashboard
+  and dossier task tab use the same source and permission boundary. The
+  development seed contains fictional overdue, due-today, upcoming, and
+  completed tasks; database and API integration suites cover tenancy, explicit
+  denial, lifecycle, audit redaction, and idempotency.
+
+- الجلسة and الأجل — the `Hearing` and `Deadline` models in
+  `packages/database` and their contracts in `packages/contracts` (migration
+  `20260822000000_hearing_and_deadline`). A hearing records one sitting of a
+  court on one file: when it sits, why, in which court, chamber, room, and
+  before which bench, and — once it has taken place — what it produced. Court
+  and chamber are stored on the hearing rather than read from the file, because
+  a matter moves from first instance to appeal and each past sitting must keep
+  saying where it actually sat. A hearing is **never deleted**: cancellation is
+  the only removal, with a stamped time and a required reason, and a
+  postponement links the old sitting to the new one so تأجيل reads as a chain.
+  The outcome has exactly one writer — the record-result operation — so a
+  hearing marked as held with no result, or one still scheduled while carrying
+  a result, is not a state the system can reach; database CHECK constraints say
+  the same under concurrency.
+  A deadline is treated as the safety-critical record it is: it stays active
+  until a person completes it, cancels it **with a stored reason**, or formally
+  reschedules it, and the status vocabulary deliberately contains no
+  "dismissed" and no "snoozed" value, so reading or clearing a future
+  notification has nothing to write and can never mark an appeal period as met.
+  Moving a date is a separate operation that demands a reason, because the
+  previous value has to survive in the audit history — the ordinary edit cannot
+  reach the date at all. Critical deadlines carry independent verification by a
+  second member, which is its own permission and writes only its own two
+  columns, so nobody can verify a date by editing the record they are checking.
+  Overdue is computed from the date, the state, and an explicit instant rather
+  than stored, so a reminder job that fails to run can never make a missed
+  deadline look met, and "due today" is decided in the cabinet's timezone rather
+  than the server's. Both records are tenant-owned under the existing row-level
+  security, both reference their file with a composite key that makes attaching
+  one to another cabinet's matter impossible even for a superuser, and deleting
+  a file can never erase what happened in it. Purely additive with nothing to
+  backfill: no existing column was read or reinterpreted, and **no permission
+  was added and no role preset widened** — the six hearing and deadline
+  permissions have existed since the authorization core landed. `pnpm db:seed`
+  now writes a few fictional dossiers with an overdue deadline, one due today, a
+  verified critical deadline, and a postponed hearing so those screens have
+  something real to render.
+  The HTTP surface for both now exists in `apps/api` — the calendar and the
+  file's الجلسات and الآجال tabs, scheduling, correcting, the post-hearing
+  workflow, and the four deadline transitions. The rules above are enforced
+  rather than merely modelled: recording a hearing result settles the sitting,
+  schedules the follow-up, links the two, and updates the file's next legal
+  action in **one transaction**, so a lawyer who loses their connection midway
+  finds the file as it was rather than half-updated; a sitting or a period that
+  has already been settled refuses a second outcome instead of quietly
+  overwriting the first; moving a deadline records the date it had, the date it
+  now has, and the reason, because nothing else keeps that history; and a member
+  answerable for a deadline must be an active colleague in the same firm.
+  Every list, every count, and every lookup by id is filtered by the caller's
+  access to the underlying file before the query runs — so a file a member may
+  not open contributes no row, no calendar entry, and no number to a dashboard,
+  and asking for one of its hearings by id is answered exactly as though it did
+  not exist. The Arabic screens follow in the next slice.
 - The الملفات list (`/dossiers`) is wired to the real `GET /api/v1/dossiers`
   (ADR 0010): server-side search, status filter, and pagination, mirroring the
   الموكلون list. `apps/web/src/lib/api/dossiers.ts` validates the response
@@ -172,6 +328,17 @@ client surfaces — and is exercised only through its own tests and by hand.
   (`AGENTS.md` §1.1). See `docs/runbooks/local-development.md`.
 
 ### Fixed
+
+- إضافة ملف could never succeed. The form built a payload without the client the
+  API requires, so its own validation rejected every submission before a request
+  was sent. It now asks for الموكل first.
+
+- The Arabic labels of the dossier intake form were missing from the catalogue
+  entirely, so the dialog rendered raw key names (`dossier.field.title`) as field
+  labels. The file list's موضوع column was headed **الموضوع / الأطراف** although
+  it shows only the subject, and the search box promised searching **بالطرف**
+  although the endpoint matches the subject and the two references. Both now say
+  what they do.
 
 - Dossier detail was unreachable: TanStack flat routing made `dossiers.tsx` the
   parent layout of `dossiers.$id.tsx`, and the list component renders no
@@ -433,6 +600,13 @@ client surfaces — and is exercised only through its own tests and by hand.
 
 ### Fixed
 
+- الملف: عند إضافة ملف جديد أصبح **مرجع المحامي** و**مرجع المحكمة** اختياريين،
+  مع توليد مرجع داخلي مؤقت تلقائياً عند ترك مرجع المحامي فارغاً.
+
+- الموكل: إصلاح حفظ موكل جديد — فكّ استجابة إنشاء الطرف المغلّفة من `POST
+  /parties` قبل إنشاء علاقة الموكل، بدلاً من عرض خطأ اتصال عام بعد نجاح إنشاء
+  الهوية.
+
 - Shared `CommandDialog` now renders an accessible (screen-reader-only)
   dialog title and description, clearing the Radix "DialogContent requires a
   DialogTitle" warning for the search and new-record palettes.
@@ -449,3 +623,14 @@ client surfaces — and is exercised only through its own tests and by hand.
 - Automated coverage is still early: database-level tenant isolation is tested,
   but application-level authorization enforcement, E2E, and accessibility checks
   are not yet in place.
+### Added
+
+- Added an internal Arabic legal assistant page backed by the supplied Moroccan-law starter corpus, with source links, publication metadata, and explicit non-advice guardrails.
+- Added retrieval support for questions about الزيادة بالسدس in judicial real-estate auctions, with الفصل 479 and the official Ministry of Justice source.
+# Unreleased
+
+- Added native email/password owner onboarding at `/signup`, signed sessions,
+  optional OIDC compatibility, and invitation join links with optional SMTP delivery.
+## Unreleased
+
+- Refined the app-shell branding so the Arabic-first MOWAKIL lockup is the primary visual anchor and the approved flat symbol is used at small sizes.

@@ -3,8 +3,10 @@ import {
   ApiError,
   apiErrorFromNetworkFailure,
   apiErrorFromResponse,
+  fieldMessageKeyFor,
   messageKeyFor,
 } from "./errors";
+import { ar } from "../i18n";
 
 function problemResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -72,5 +74,48 @@ describe("messageKeyFor", () => {
   ])("maps code %s to %s", (code, key) => {
     const error = new ApiError({ status: 500, code, detail: "x" });
     expect(messageKeyFor(error)).toBe(key);
+  });
+});
+
+describe("fieldMessageKeyFor", () => {
+  function conflict(code: string, messageKey: string) {
+    return new ApiError({
+      status: 409,
+      code: "CONFLICT",
+      detail: "x",
+      fieldErrors: [{ field: "status", code, messageKey }],
+    });
+  }
+
+  it.each([
+    ["HEARING_ALREADY_SETTLED", "hearing.error.alreadySettled"],
+    ["PURPOSE_LABEL_NOT_ALLOWED", "hearing.error.purposeLabelNotAllowed"],
+    ["DEADLINE_ALREADY_SETTLED", "deadline.error.alreadySettled"],
+    ["DEADLINE_ALREADY_VERIFIED", "deadline.error.alreadyVerified"],
+    ["MEMBERSHIP_NOT_ACTIVE", "deadline.error.responsibleNotActive"],
+  ])("resolves the field-level key the API sends for %s", (code, messageKey) => {
+    expect(fieldMessageKeyFor(conflict(code, messageKey))).toBe(messageKey);
+  });
+
+  it.each([
+    "hearing.error.alreadySettled",
+    "hearing.error.purposeLabelNotAllowed",
+    "deadline.error.alreadySettled",
+    "deadline.error.alreadyVerified",
+    "deadline.error.responsibleNotActive",
+  ])("has Arabic text in the catalogue for %s", (key) => {
+    expect(ar[key]).toBeTruthy();
+  });
+
+  it("returns null for a message key this app cannot render, so no identifier leaks on screen", () => {
+    expect(
+      fieldMessageKeyFor(conflict("SOMETHING_NEW", "hearing.error.notTranslatedYet")),
+    ).toBeNull();
+  });
+
+  it("returns null when the API sent no field-level error at all", () => {
+    expect(
+      fieldMessageKeyFor(new ApiError({ status: 500, code: "UNKNOWN", detail: "x" })),
+    ).toBeNull();
   });
 });

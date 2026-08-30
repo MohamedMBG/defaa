@@ -5,8 +5,12 @@ import {
   canInviteMembership,
   resolveInvitedPermissions,
 } from "@dossier-calm/contracts";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import nodemailer from "nodemailer";
+import type { AuthSessionConfig } from "@dossier-calm/config";
+import { Inject } from "@nestjs/common";
+import { AUTH_SESSION_CONFIG } from "../auth/auth-session.config.js";
 
 import { AuditService } from "../audit/audit.service.js";
 import { PrismaService } from "../prisma.service.js";
@@ -23,6 +27,7 @@ export interface InvitationSummary {
   email: string;
   rolePreset: string;
   status: string;
+  joinUrl?: string;
 }
 
 export type CreateInvitationOutcome =
@@ -43,6 +48,7 @@ export class InvitationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() @Inject(AUTH_SESSION_CONFIG) private readonly authConfig?: AuthSessionConfig,
   ) {}
 
   /** Creates a pending invitation after the policy check, tenant-scoped. */
@@ -81,6 +87,17 @@ export class InvitationService {
       requestId: context.requestId,
       metadata: { invitationId: invitation.id, rolePreset: invite.rolePreset },
     });
+
+    if (this.authConfig?.enabled && this.authConfig.smtp) {
+      const joinUrl = `${this.authConfig.appBaseUrl}/signup?invite=${invitation.id}`;
+      await nodemailer.createTransport(this.authConfig.smtp.url).sendMail({
+        from: this.authConfig.smtp.from,
+        to: email,
+        subject: "دعوة للانضمام إلى مكتب المحاماة",
+        text: `للانضمام إلى المكتب، افتح الرابط التالي: ${joinUrl}`,
+      });
+      invitation.joinUrl = joinUrl;
+    }
 
     return { status: "OK", invitation };
   }

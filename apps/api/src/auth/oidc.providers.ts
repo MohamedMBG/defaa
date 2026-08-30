@@ -10,5 +10,13 @@ export const oidcClientProvider = {
   provide: OIDC_CLIENT,
   inject: [AUTH_SESSION_CONFIG],
   useFactory: (config: AuthSessionConfig): OidcClient | null =>
-    config.enabled ? new OidcClient(config) : null,
+    config.enabled && config.issuerUrl && config.clientId && config.clientSecret
+      ? new OidcClient(
+          config as AuthSessionConfig & {
+            issuerUrl: string;
+            clientId: string;
+            clientSecret: string;
+          },
+        )
+      : null,
 };

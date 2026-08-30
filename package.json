@@ -7,7 +7,8 @@
     "pnpm": ">=10.33.1 <11"
   },
   "scripts": {
-    "dev": "turbo dev --parallel",
+    "dev": "node --env-file-if-exists=.env infra/scripts/dev-infra.mjs && turbo dev --parallel",
+    "dev:infra": "node --env-file-if-exists=.env infra/scripts/dev-infra.mjs",
     "dev:web": "pnpm --filter @dossier-calm/web dev",
     "dev:api": "pnpm --filter @dossier-calm/api dev",
     "dev:worker": "pnpm --filter @dossier-calm/worker dev",
@@ -19,6 +20,7 @@
     "format:check": "prettier --check .",
     "infra:up": "docker compose --env-file .env -f infra/docker/docker-compose.yml up -d",
     "infra:down": "docker compose --env-file .env -f infra/docker/docker-compose.yml down",
+    "infra:logs": "docker compose --env-file .env -f infra/docker/docker-compose.yml logs --tail 100",
     "db:generate": "pnpm --filter @dossier-calm/database prisma:generate",
     "db:migrate": "pnpm --filter @dossier-calm/database prisma:migrate",
     "db:seed": "pnpm --filter @dossier-calm/api seed:dev",

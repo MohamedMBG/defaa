@@ -28,12 +28,12 @@ import type { PartyType } from "@dossier-calm/contracts";
 export const Route = createFileRoute("/parties/")({
   head: () => ({
     meta: [
-      { title: "الأطراف — مكتب الفجر" },
+      { title: "الأطراف — موكل" },
       {
         name: "description",
         content: "إدارة الأشخاص والجهات المرتبطة بملفات المكتب.",
       },
-      { property: "og:title", content: "الأطراف — مكتب الفجر" },
+      { property: "og:title", content: "الأطراف — موكل" },
       { property: "og:description", content: "إدارة الأشخاص والجهات المرتبطة بملفات المكتب." },
     ],
   }),
@@ -136,7 +136,7 @@ export function PartiesPage() {
               disabled
               title={t("parties.write.soon")}
               aria-disabled="true"
-              className="bg-gold text-gold-foreground hover:bg-gold/90"
+              className="bg-teal text-teal-foreground hover:bg-teal/90"
             >
               <Plus className="me-2 h-4 w-4" /> {t("parties.add")}
             </Button>

@@ -1,13 +1,15 @@
 # Dossier Calm
 
 **نظام إدارة مكتب المحاماة** — a management system for Moroccan law firms. The
-current repository contains the first foundation milestones plus the preserved
-frontend prototype.
+current repository contains a working modular-monolith foundation and an
+Arabic-only web application. It is under active development and is not yet a
+production release.
 
 This is internal law-firm software. Its only users are the lawyer or firm
-administrator and the assistants that account creates. There is no client
-portal, public registration, public case tracking, or lawyer directory, and the
-user interface is Arabic-only and fully RTL. See ADR 0007 and `AGENTS.md` §1.1.
+administrator and the assistants that account creates. Public owner onboarding
+creates only an internal cabinet account; there is no client portal, public
+case tracking, or lawyer directory, and the user interface is Arabic-only and
+fully RTL. See ADR 0007 and `AGENTS.md` §1.1.
 
 The product promise is:
 
@@ -19,14 +21,21 @@ The product promise is:
 
 This is not a production-ready legal system yet.
 
-- `apps/web` is the existing Vite/TanStack frontend prototype using fictional
-  local data.
-- `apps/api` is a NestJS API skeleton with health/readiness/version endpoints.
-- `apps/worker` is a background worker skeleton with health endpoints.
-- `packages/database` contains the initial identity and tenancy Prisma schema.
-- `packages/config` validates OIDC/session settings, but real login, callback,
-  logout, session revocation, tenant-scoped persistence, document storage,
-  notifications, and legal workflows are not implemented yet.
+- `apps/web` is a TanStack Start application with native email/password session
+  handling; legacy OIDC remains optional, and
+  API-backed team, party, client, dossier, hearing, deadline, task, calendar,
+  and dashboard workflows. Document and several office-operation screens still
+  contain explicitly fictional placeholders.
+- `apps/api` is a NestJS modular monolith with secure sessions, tenant and
+  per-dossier authorization, validation, audit events, and the implemented
+  legal-domain resources above.
+- `apps/worker` currently exposes its health boundary; reminder delivery and
+  document-processing jobs are not implemented.
+- `packages/database` contains the tenant-owned Prisma schema, forward-only
+  migrations, forced PostgreSQL RLS, and database-backed isolation tests.
+- `packages/config` validates OIDC/session settings. Secure document storage,
+  notification/enforcement files, finances, templates, reporting, backup
+  automation, and production deployment remain incomplete.
 
 ## Requirements
 
@@ -39,10 +48,14 @@ This is not a production-ready legal system yet.
 ```powershell
 pnpm install
 Copy-Item .env.example .env
-pnpm infra:up
 pnpm db:generate
 pnpm dev
 ```
+
+`pnpm dev` starts Docker Compose itself and waits for Postgres, Redis, and
+Keycloak to report healthy before booting the apps, so the API never starts
+against a database that is not listening yet. Run `pnpm dev:infra` on its own
+to bring the stack up without the apps.
 
 The `.env.example` file contains local placeholder values only. Never use real
 client data, case data, credentials, or legal documents in development.
@@ -50,8 +63,9 @@ client data, case data, credentials, or legal documents in development.
 ## Common Commands
 
 ```sh
-pnpm dev          # run web, api, and worker through Turbo
-pnpm dev:web      # frontend prototype
+pnpm dev          # start infrastructure, then web, api, and worker through Turbo
+pnpm dev:infra    # start Docker Compose and wait for it to become healthy
+pnpm dev:web      # Arabic web application
 pnpm dev:api      # NestJS API
 pnpm dev:worker   # worker health server
 pnpm lint
@@ -61,15 +75,16 @@ pnpm build
 pnpm format:check
 pnpm run check
 pnpm infra:down
+pnpm infra:logs
 ```
 
 ## Project Map
 
 ```text
 apps/
-  web/       Vite/TanStack frontend prototype
-  api/       NestJS API skeleton
-  worker/    Worker skeleton
+  web/       TanStack Start Arabic/RTL web application
+  api/       NestJS modular monolith
+  worker/    Background-job and health process
 packages/
   config/          Environment validation
   contracts/       Shared schemas
@@ -95,7 +110,7 @@ infra/docker/
 - `docs/architecture/overview.md` - current implemented architecture.
 - `docs/architecture/decisions/` - accepted architecture decisions.
 - `docs/product/domain-model.md` - canonical domain hierarchy.
-- `docs/product/features.md` - frontend prototype feature catalogue.
+- `docs/product/features.md` - implemented and deferred feature catalogue.
 - `docs/runbooks/local-development.md` - local setup and health checks.
 - `docs/security/permissions.md` - current authorization status and target
   evaluation order.
