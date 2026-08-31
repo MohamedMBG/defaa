@@ -81,13 +81,7 @@ function initialsFor(displayName: string): string {
 function BrandMark({ collapsed }: { collapsed: boolean }) {
   return (
     <div className={collapsed ? "flex items-center justify-center px-3 py-5" : "px-4 py-5"}>
-      <div
-        className={
-          collapsed
-            ? "flex h-12 w-12 items-center justify-center"
-            : "block"
-        }
-      >
+      <div className={collapsed ? "flex h-12 w-12 items-center justify-center" : "block"}>
         <MowakilMark
           className={
             collapsed
@@ -122,8 +116,8 @@ function NavList({
         const cls = [
           "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
           active
-            ? "bg-navy-foreground/10 text-navy-foreground before:absolute before:inset-y-1.5 before:start-0 before:w-0.5 before:rounded-full before:bg-gold"
-            : "text-navy-muted hover:bg-navy-foreground/5 hover:text-navy-foreground",
+            ? "bg-sidebar-active text-sidebar-active-foreground"
+            : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground",
           collapsed ? "justify-center" : "",
         ].join(" ");
 
@@ -152,7 +146,7 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
       <div className="space-y-0.5">
         <NavList items={NAV_WORK} collapsed={collapsed} onNavigate={onNavigate} />
       </div>
-      <div className="my-2 border-t border-navy-foreground/10" />
+      <div className="my-2 border-t border-sidebar-border" />
       <div className="space-y-0.5">
         <NavList items={NAV_OFFICE} collapsed={collapsed} onNavigate={onNavigate} />
       </div>
@@ -164,7 +158,7 @@ function SidebarFooter({ collapsed, onNavigate }: { collapsed: boolean; onNaviga
   const { t } = useI18n();
   const { logout, isLoggingOut } = useSession();
   return (
-    <div className="border-t border-navy-foreground/10 pt-2">
+    <div className="border-t border-sidebar-border pt-2">
       <div className="space-y-0.5 px-2">
         <NavList items={NAV_SYSTEM} collapsed={collapsed} onNavigate={onNavigate} />
         <button
@@ -176,7 +170,7 @@ function SidebarFooter({ collapsed, onNavigate }: { collapsed: boolean; onNaviga
           disabled={isLoggingOut}
           title={collapsed ? t("top.logout") : undefined}
           className={[
-            "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-navy-muted transition-colors hover:bg-navy-foreground/5 hover:text-navy-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+            "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             collapsed ? "justify-center" : "",
           ].join(" ")}
         >
@@ -210,11 +204,11 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const unreadCount = notificationsQuery.data?.items.filter((item) => !item.readAt).length ?? 0;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur md:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur md:gap-3 md:px-6 safe-area-inset-top">
       <Button
         variant="ghost"
         size="icon"
-        className="md:hidden"
+        className="md:hidden h-11 w-11"
         onClick={onOpenMobileNav}
         aria-label={t("nav.menu")}
       >
@@ -227,11 +221,12 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           onClick={() => setSearchOpen(true)}
           aria-label={t("top.searchLabel")}
           aria-keyshortcuts="Control+K Meta+K"
-          className="flex h-10 w-full items-center rounded-md border border-border bg-surface ps-10 pe-14 text-start text-sm text-muted-foreground shadow-none transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex h-10 w-full items-center rounded-md border border-border bg-surface ps-10 pe-3 md:pe-14 text-start text-sm text-muted-foreground shadow-none transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:bg-accent/50"
         >
           <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto h-4 w-4 text-muted-foreground" />
-          <span className="truncate">{t("top.search")}</span>
-          <kbd className="pointer-events-none absolute inset-y-0 end-3 my-auto hidden h-6 items-center rounded border border-border bg-background px-1.5 text-[11px] font-medium text-muted-foreground md:inline-flex">
+          <span className="hidden truncate md:inline">{t("top.search")}</span>
+          <span className="truncate md:hidden text-xs">{t("top.search")}</span>
+          <kbd className="pointer-events-none absolute inset-y-0 end-3 my-auto hidden h-6 items-center rounded border border-border bg-background px-1.5 text-[11px] font-medium text-muted-foreground lg:inline-flex">
             ⌘ K
           </kbd>
         </button>
@@ -245,17 +240,17 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             variant="ghost"
             size="icon"
             aria-label={t("top.notifications")}
-            className="relative"
+            className="relative h-11 w-11"
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="absolute -end-0.5 -top-0.5 min-w-4 rounded-full bg-destructive px-1 text-[10px] leading-4 text-destructive-foreground">
+              <span className="absolute -end-1 -top-1 min-w-5 rounded-full bg-destructive px-1 text-[10px] leading-5 text-destructive-foreground font-semibold">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-80">
+        <DropdownMenuContent align="end" className="w-80 md:w-96 max-h-80 overflow-y-auto">
           <DropdownMenuLabel>{t("top.notifications")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {notificationsQuery.isPending && (
@@ -294,7 +289,8 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 
       <Button
         onClick={() => setNewOpen(true)}
-        className="hidden bg-teal text-teal-foreground shadow-sm hover:bg-teal/90 md:inline-flex"
+        className="hidden bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 md:inline-flex h-10"
+        size="sm"
       >
         <Plus className="me-1.5 h-4 w-4" /> {t("top.new")}
       </Button>
@@ -302,16 +298,18 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
-            className="flex items-center gap-2 rounded-md p-1 pe-2 hover:bg-accent"
+            className="flex items-center gap-2 rounded-md p-1 pe-2 hover:bg-accent transition-colors h-11 px-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             aria-label={t("top.profileMenu")}
           >
-            <Avatar className="h-8 w-8">
+            <Avatar className="h-8 w-8 shrink-0">
               <AvatarFallback className="bg-navy/8 text-xs font-semibold text-navy">
                 {initialsFor(memberName)}
               </AvatarFallback>
             </Avatar>
-            <span className="hidden text-sm font-medium md:inline">{memberName}</span>
-            <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:inline rtl-flip" />
+            <span className="hidden text-sm font-medium md:inline truncate max-w-[120px]">
+              {memberName}
+            </span>
+            <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:inline shrink-0 rtl-flip" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
@@ -337,7 +335,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { t, dir } = useI18n();
 
   const sidebarInner = (mobile: boolean) => (
-    <div className="flex h-full flex-col bg-sidebar-navy text-navy-foreground">
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <BrandMark collapsed={!mobile && collapsed} />
       <SidebarNav
         collapsed={!mobile && collapsed}
@@ -350,7 +348,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {!mobile && (
         <button
           onClick={() => setCollapsed((v) => !v)}
-          className="flex items-center gap-3 border-t border-navy-foreground/10 px-4 py-3 text-xs text-navy-muted hover:bg-navy-foreground/5 hover:text-navy-foreground"
+          className="flex items-center gap-3 border-t border-sidebar-border px-4 py-3 text-xs text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
           aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         >
           {collapsed ? (
@@ -369,7 +367,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* Desktop sidebar */}
       <aside
         className={
-          "sticky top-0 hidden h-screen shrink-0 border-e border-navy/20 md:block transition-[width] duration-200 " +
+          "sticky top-0 hidden h-screen shrink-0 border-e border-sidebar-border md:block transition-[width] duration-200 " +
           (collapsed ? "w-[76px]" : "w-64")
         }
       >
@@ -383,7 +381,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </SheetTrigger>
         <SheetContent
           side={dir === "rtl" ? "right" : "left"}
-          className="w-72 border-0 bg-sidebar-navy p-0 text-navy-foreground"
+          className="w-64 sm:w-72 border-0 bg-sidebar p-0 text-sidebar-foreground overflow-y-auto"
         >
           {sidebarInner(true)}
         </SheetContent>
@@ -391,10 +389,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onOpenMobileNav={() => setMobileOpen(true)} />
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
-        <footer className="border-t border-border px-4 py-3 text-end text-xs text-muted-foreground md:px-8">
+        <main className="flex-1 bg-workspace px-3 py-4 sm:px-4 sm:py-6 md:px-8 md:py-8 overflow-x-hidden safe-area-inset-bottom">
+          {children}
+        </main>
+        <footer className="border-t border-border px-3 py-2 sm:px-4 sm:py-3 text-end text-[11px] sm:text-xs text-muted-foreground md:px-8 safe-area-inset-bottom">
           <span className="inline-flex items-center gap-1.5">
-            <Clock className="h-3 w-3" /> {t("common.tzNote")}
+            <Clock className="h-3 w-3 shrink-0" /> {t("common.tzNote")}
           </span>
         </footer>
       </div>

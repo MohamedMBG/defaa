@@ -33,7 +33,7 @@ function FinancesPage() {
   const invoices = query.data?.items ?? [];
   const totals = invoices.reduce(
     (sum, invoice) => ({
-      due: sum.due + invoice.amount,
+      due: sum.due + invoice.totalAmount,
       paid: sum.paid + invoice.paidAmount,
       remaining: sum.remaining + invoice.remainingBalance,
     }),
@@ -71,6 +71,7 @@ function FinancesPage() {
               <tr className="border-b bg-surface text-start text-muted-foreground">
                 <th className="px-4 py-3 text-start">{t("finance.invoice")}</th>
                 <th className="px-4 py-3 text-start">{t("finance.amount")}</th>
+                <th className="px-4 py-3 text-start">{t("finance.total")}</th>
                 <th className="px-4 py-3 text-start">{t("finance.paid")}</th>
                 <th className="px-4 py-3 text-start">{t("finance.remaining")}</th>
                 <th className="px-4 py-3 text-start">{t("finance.status")}</th>
@@ -89,6 +90,7 @@ function FinancesPage() {
                     </Link>
                   </td>
                   <td className="px-4 py-3">{money(invoice.amount)}</td>
+                  <td className="px-4 py-3">{money(invoice.totalAmount)}</td>
                   <td className="px-4 py-3 text-success">{money(invoice.paidAmount)}</td>
                   <td className="px-4 py-3 font-semibold">{money(invoice.remainingBalance)}</td>
                   <td className="px-4 py-3">

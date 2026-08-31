@@ -1,3 +1,5 @@
+"use client";
+
 import { CalendarClock, FolderKanban, LogIn, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 
@@ -174,7 +176,7 @@ function LoginScreen() {
                 size="lg"
                 type="submit"
                 disabled={saving}
-                className="w-full bg-navy text-navy-foreground shadow-sm hover:bg-navy/90"
+                className="w-full bg-primary text-primary-foreground shadow-sm hover:bg-primary/90"
               >
                 <LogIn className="rtl-flip" />
                 {saving ? t("auth.signup.saving") : t("auth.login.button")}

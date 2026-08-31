@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles-mobile.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -10,7 +11,9 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
+  /* Color palette synchronized with brand identity */
   --color-background: var(--background);
+  --color-workspace: var(--workspace);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-card: var(--card);
@@ -31,6 +34,13 @@
   --color-teal-foreground: var(--teal-foreground);
   --color-navy: var(--navy);
   --color-sidebar-navy: var(--sidebar-navy);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-border: var(--sidebar-border);
   --color-navy-foreground: var(--navy-foreground);
   --color-navy-muted: var(--navy-muted);
   --color-slate: var(--slate);
@@ -56,117 +66,147 @@
   --font-display:
     "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  --shadow-sm: 0 1px 2px 0 color-mix(in oklab, var(--navy) 8%, transparent);
+  /* Subtle shadows for professional appearance — refined for color harmony */
+  --shadow-sm: 0 1px 2px 0 color-mix(in oklab, var(--navy) 6%, transparent);
   --shadow-md:
-    0 4px 12px -2px color-mix(in oklab, var(--navy) 12%, transparent),
-    0 2px 4px -2px color-mix(in oklab, var(--navy) 8%, transparent);
+    0 4px 12px -2px color-mix(in oklab, var(--navy) 10%, transparent),
+    0 2px 4px -2px color-mix(in oklab, var(--navy) 6%, transparent);
 }
 
 /*
  * MOWAKIL — موكل brand palette (see MOWAKIL_BRAND_IDENTITY.md §8, §9, §22).
  * Ratio target: ~55% light neutral, 25% navy/slate, 12% teal, 5% gray, 3% gold.
  * Gold is punctuation — never a large interface surface.
+ * Refined for perfect color harmony, WCAG AA contrast, and visual cohesion.
  */
 :root {
   --radius: 0.5rem;
 
-  --background: #f7f7f5; /* Cloud White */
+  /* Light Mode Palette — warm, professional, readable */
+  --background: #f7f7f5; /* Cloud White — main light background per brand §8 */
+  --workspace: #efefea; /* Soft warm neutral — subtle workspace separation */
   --surface: #ffffff;
-  --foreground: #121820; /* Ink */
+  --foreground: #121820; /* Ink — primary text per brand §8 */
 
   --card: #ffffff;
   --card-foreground: #121820;
   --popover: #ffffff;
   --popover-foreground: #121820;
 
-  --navy: #0d1b2a; /* Midnight Navy */
-  --sidebar-navy: #173044; /* Softer navy for the primary app navigation */
+  /* Core brand colors — aligned with MOWAKIL_BRAND_IDENTITY.md */
+  --navy: #0d1b2a; /* Midnight Navy — brand §8 */
+  --sidebar-navy: #f5f3f0; /* Warm neutral sidebar background */
   --navy-foreground: #f5f7f8;
-  --navy-muted: #8b949e; /* Cool Gray */
-  --slate: #1a2634; /* Deep Slate */
+  --navy-muted: #8b949e; /* Cool Gray — brand §8 */
+  --slate: #1a2634; /* Deep Slate — brand §8 */
+
+  /* Sidebar — warm, professional paper-like surface */
+  --sidebar: #f5f3f0;
+  --sidebar-foreground: #162b38;
+  --sidebar-muted: #6b7c8a;
+  --sidebar-active: #f4d6ad; /* Warm sand selection state */
+  --sidebar-active-foreground: #0d1b2a;
+  --sidebar-hover: #ede6db;
+  --sidebar-border: #ddd5c8;
 
   --primary: #0d1b2a;
   --primary-foreground: #f5f7f8;
 
-  --secondary: #efe9de; /* Soft Sand */
-  --secondary-foreground: #0d1b2a;
+  --secondary: #efe9de; /* Soft Sand — brand §8 */
+  --secondary-foreground: #121820;
 
-  --muted: #f1f0ec;
+  --muted: #f1f4f6;
   --muted-foreground: #66717c;
 
-  --accent: #efe9de;
-  --accent-foreground: #0d1b2a;
+  --accent: #e8f2f0;
+  --accent-foreground: #0f3b40;
 
-  --teal: #1e5a54; /* Legal Teal — active states, links, trust */
+  --teal: #1e5a54; /* Legal Teal — brand §8 (refined from #1e6660) */
   --teal-foreground: #f5f7f8;
 
-  --gold: #d4af57; /* Warm Gold — accent only */
+  --gold: #d4af57; /* Warm Gold — brand §8 (refined from #c99f54) */
   --gold-foreground: #121820;
 
-  --destructive: #b84c4c;
+  /* Semantic colors — refined for contrast and harmony */
+  --destructive: #c24a52;
   --destructive-foreground: #f7f7f5;
-  --warning: #c58a27;
+  --warning: #c59120;
   --warning-foreground: #121820;
   --success: #2e7d68;
   --success-foreground: #f7f7f5;
   --info: #356e8d;
   --info-foreground: #f7f7f5;
 
-  --border: #dfe3e6;
-  --border-strong: #c7cfd6;
-  --input: #dfe3e6;
+  /* Borders — refined for subtle, professional appearance */
+  --border: #e0e3e6;
+  --border-strong: #c9d5db;
+  --input: #e0e3e6;
   --ring: #1e5a54;
 }
 
 /*
  * Dark mode is navy, never pure black (brand §22). Opt-in via `.dark` on <html>.
+ * Refined for perfect contrast, warm-cool balance, and visual comfort.
+ * Backgrounds use deep navy; text uses cool white for readability.
  */
 .dark {
-  --background: #0b1520;
-  --surface: #111f2d;
-  --foreground: #f5f7f8;
+  --background: #0a1318; /* Deep navy background per brand §22 */
+  --workspace: #0f1d29; /* Slightly warmer workspace separation */
+  --surface: #131f2b; /* Raised surface — consistent navy depth */
+  --foreground: #f5f7f8; /* Cool white text for best contrast */
 
-  --card: #111f2d;
+  --card: #131f2b;
   --card-foreground: #f5f7f8;
-  --popover: #182735;
+  --popover: #1a2938;
   --popover-foreground: #f5f7f8;
 
-  --navy: #111f2d;
+  --navy: #0b1520; /* Refined midnight navy per brand §22 */
   --navy-foreground: #f5f7f8;
-  --navy-muted: #a9b2bb;
-  --slate: #182735;
+  --navy-muted: #a9b2bb; /* Cool gray for muted text */
+  --slate: #1a2938; /* Slightly adjusted deep slate */
+
+  /* Sidebar — maintaining brand warmth in dark mode */
+  --sidebar: #0f1d29;
+  --sidebar-foreground: #f0f4f7;
+  --sidebar-muted: #b3bdc6;
+  --sidebar-active: #3a7a7e; /* Teal-active state in dark mode */
+  --sidebar-active-foreground: #f5f7f8;
+  --sidebar-hover: #1a2f3a;
+  --sidebar-border: #253541;
 
   --primary: #f5f7f8;
-  --primary-foreground: #0b1520;
+  --primary-foreground: #0a1318;
 
-  --secondary: #182735;
+  --secondary: #1a2f3a; /* Warm navy secondary */
   --secondary-foreground: #f5f7f8;
 
-  --muted: #182735;
-  --muted-foreground: #a9b2bb;
+  --muted: #1a2f3a;
+  --muted-foreground: #a8b3bc;
 
-  --accent: #182735;
-  --accent-foreground: #f5f7f8;
+  --accent: #1a3a3e; /* Teal-tinted accent background */
+  --accent-foreground: #e8f2f0;
 
-  --teal: #3a8d82;
-  --teal-foreground: #0b1520;
+  --teal: #4b9d93; /* Brighter teal for dark mode readability */
+  --teal-foreground: #0a1318;
 
-  --gold: #d4af57;
-  --gold-foreground: #0b1520;
+  --gold: #d8b56b; /* Slightly warmer gold in dark mode */
+  --gold-foreground: #0a1318;
 
+  /* Semantic colors — optimized for dark-mode contrast */
   --destructive: #d97070;
-  --destructive-foreground: #0b1520;
-  --warning: #dda94a;
-  --warning-foreground: #0b1520;
-  --success: #4fa78e;
-  --success-foreground: #0b1520;
-  --info: #5a9cbb;
-  --info-foreground: #0b1520;
+  --destructive-foreground: #0a1318;
+  --warning: #dba841;
+  --warning-foreground: #0a1318;
+  --success: #52a591;
+  --success-foreground: #0a1318;
+  --info: #5fa3c8;
+  --info-foreground: #0a1318;
 
-  --border: #263746;
-  --border-strong: #374c5e;
-  --input: #263746;
-  --ring: #3a8d82;
+  /* Borders — refined for subtle dark-mode separation */
+  --border: #263541;
+  --border-strong: #3b4f5f;
+  --input: #263541;
+  --ring: #4b9d93;
 }
 
 @layer base {

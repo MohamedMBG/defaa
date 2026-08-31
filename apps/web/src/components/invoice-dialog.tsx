@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   createInvoice,
   updateInvoice,
@@ -55,6 +56,7 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
   const isEdit = invoice !== undefined;
 
   const [amount, setAmount] = useState("");
+  const [vatEnabled, setVatEnabled] = useState(false);
   const [issuedAt, setIssuedAt] = useState("");
   const [notes, setNotes] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -63,12 +65,14 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
     if (!open) return;
     if (invoice) {
       setAmount(String(invoice.amount));
+      setVatEnabled(invoice.vatEnabled);
       setIssuedAt(invoice.issuedAt ? toLocalInputValue(invoice.issuedAt) : "");
       setNotes(invoice.notes ?? "");
       setFieldErrors({});
       return;
     }
     setAmount("");
+    setVatEnabled(false);
     setIssuedAt("");
     setNotes("");
     setFieldErrors({});
@@ -83,6 +87,7 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
       if (invoice) {
         const parsed = invoiceUpdateSchema.parse({
           amount: parsedAmount || undefined,
+          vatEnabled,
           issuedAt: parsedIssuedAt,
           notes: trimmedNotes,
         });
@@ -90,6 +95,7 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
       } else {
         const parsed = invoiceCreateSchema.parse({
           amount: parsedAmount,
+          vatEnabled,
           issuedAt: parsedIssuedAt,
           notes: trimmedNotes,
         });
@@ -143,6 +149,20 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
             {fieldErrors.amount && (
               <p className="text-sm text-destructive mt-1">{fieldErrors.amount}</p>
             )}
+          </div>
+
+          <div className="flex items-start gap-3 rounded-md border border-border p-3">
+            <Checkbox
+              id="invoice-vat"
+              checked={vatEnabled}
+              onCheckedChange={(checked) => setVatEnabled(checked === true)}
+            />
+            <div className="space-y-1">
+              <Label htmlFor="invoice-vat">إضافة TVA بنسبة 20٪</Label>
+              <p className="text-xs text-muted-foreground">
+                تُضاف نسبة 20٪ إلى المبلغ الإجمالي في الفاتورة.
+              </p>
+            </div>
           </div>
 
           <div>

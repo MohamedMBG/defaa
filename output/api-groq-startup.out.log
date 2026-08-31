@@ -1,0 +1,133 @@
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [NestFactory] Starting Nest application...
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] AppModule dependencies initialized +4ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] CoreModule dependencies initialized +3ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] HealthModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] SecurityModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] NotificationModule dependencies initialized +3ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] AssistantModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] TeamModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] DossierModule dependencies initialized +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] ClientModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] HearingModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] DeadlineModule dependencies initialized +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] TaskModule dependencies initialized +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] FinanceModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] ActivityModule dependencies initialized +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] SettingsModule dependencies initialized +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] PartyModule dependencies initialized +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] AuthModule dependencies initialized +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [InstanceLoader] DocumentModule dependencies initialized +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] AssistantController {/api/v1/assistant}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/assistant/chat, POST} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] HealthController {/api/v1}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/health/live, GET} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/health/ready, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/version, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] TeamController {/api/v1/team}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/roles, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/roles, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/roles/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/roles/:id, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/memberships, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/memberships/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/invitations, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/invitations, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/team/invitations/:id/revoke, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] AuthController {/api/v1/auth}: +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/auth/register, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/auth/login, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/auth/login, GET} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/auth/callback, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/auth/session, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/auth/logout, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] DossierController {/api/v1/dossiers}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/assignments, GET} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/assignments, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/assignments/:membershipId, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] DossierAccessRuleController {/api/v1/dossiers}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/access-rules, GET} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/access-rules, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/access-rules/:ruleId, PATCH} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/access-rules/:ruleId, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:id/emergency-access, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] PartyController {/api/v1}: +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/parties, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/parties/:id, GET} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/parties, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/parties/:id, PATCH} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/parties/:id, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/parties, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/parties, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/parties/:casePartyId, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/parties/:casePartyId, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] ClientController {/api/v1}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients, GET} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients/:id, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients/:id, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients/:id/dossiers, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients/:id/dossiers, POST} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/clients/:id/dossiers/:dossierId, DELETE} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/clients, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] HearingController {/api/v1}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/hearings, GET} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/hearings/:id, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/hearings, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/hearings/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/hearings/:id/result, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/hearings, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] DeadlineController {/api/v1}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines, GET} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines/:id, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines/:id/complete, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines/:id/cancel, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines/:id/reschedule, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/deadlines/:id/verify, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/deadlines, GET} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] TaskController {/api/v1}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/tasks, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/tasks/:id, GET} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/tasks, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/tasks/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/tasks/:id/complete, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/tasks/:id/cancel, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/tasks/:id/reopen, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/tasks, GET} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] DocumentController {/api/v1}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/documents, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/documents/:id, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/documents/:id/content, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/documents, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/documents, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/documents/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/documents/:id, DELETE} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] InvoiceController {/api/v1}: +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/pdf, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/invoices, POST} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/issue, POST} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/cancel, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/invoices, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices/:invoiceId/payments, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/invoices/:invoiceId/payments, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] ActivityController {/api/v1/dossiers/:dossierId/activity}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/activity, GET} route +2ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/dossiers/:dossierId/activity/notes, POST} route +0ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] NotificationController {/api/v1/notifications}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/notifications, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/notifications/:id, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RoutesResolver] SettingsController {/api/v1/settings}: +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/settings, GET} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [RouterExplorer] Mapped {/api/v1/settings, PATCH} route +1ms
+[Nest] 19624  - 08/31/2026, 9:09:24 PM     LOG [NestApplication] Nest application successfully started +0ms
+{"timestamp":"2026-08-31T20:09:24.275Z","severity":"info","service":"api","message":"api.started","port":3001,"version":"0.0.0-local"}

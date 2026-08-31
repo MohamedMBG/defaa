@@ -81,14 +81,14 @@ function SectionHeader({
   hrefLabel?: string;
 }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-4">
-      <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-        <span className="text-teal">{icon}</span> {title}
+    <div className="mb-3 flex items-baseline justify-between gap-3 flex-wrap sm:gap-4">
+      <h2 className="flex items-center gap-2 text-sm sm:text-base font-semibold text-foreground">
+        <span className="text-teal shrink-0">{icon}</span> <span className="truncate">{title}</span>
       </h2>
       {href && hrefLabel && (
         <Link
           to={href}
-          className="text-sm font-medium text-teal underline-offset-4 hover:underline"
+          className="text-xs sm:text-sm font-medium text-teal underline-offset-4 hover:underline whitespace-nowrap"
         >
           {hrefLabel}
         </Link>
@@ -99,12 +99,12 @@ function SectionHeader({
 
 function Row({ children, dossierId }: { children: ReactNode; dossierId?: string }) {
   const cls =
-    "group flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none";
+    "group flex items-center gap-3 sm:gap-4 px-3 sm:px-4 py-3 sm:py-3.5 transition-colors hover:bg-accent/60 active:bg-accent/80 focus-visible:bg-accent/60 focus-visible:outline-none -mx-3 sm:mx-0 px-3 sm:px-4";
   if (dossierId) {
     return (
       <Link to="/dossiers/$id" params={{ id: dossierId }} className={cls}>
         {children}
-        <ChevronRight className="ms-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl-flip" />
+        <ChevronRight className="ms-auto h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl-flip" />
       </Link>
     );
   }
@@ -205,11 +205,11 @@ function HearingRow({
 }) {
   return (
     <Row dossierId={hearing.dossierId}>
-      <div className="w-20 shrink-0 text-sm font-semibold tabular-nums text-foreground">
+      <div className="w-16 sm:w-20 shrink-0 text-xs sm:text-sm font-semibold tabular-nums text-foreground">
         {withDate ? (
           <>
             <div>{formatZonedDayMonth(hearing.scheduledAt)}</div>
-            <div className="text-xs font-normal text-muted-foreground">
+            <div className="text-[10px] sm:text-xs font-normal text-muted-foreground">
               {formatZonedTime(hearing.scheduledAt)}
             </div>
           </>
@@ -217,23 +217,25 @@ function HearingRow({
           formatZonedTime(hearing.scheduledAt)
         )}
       </div>
-      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-navy/5 text-navy">
+      <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-md bg-navy/5 text-navy">
         <Landmark className="h-4 w-4" aria-hidden />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-foreground">
+        <div className="truncate text-xs sm:text-sm font-medium text-foreground">
           {hearingPurposeText(hearing, t)}
         </div>
-        <div className="truncate text-xs text-muted-foreground">
+        <div className="truncate text-[10px] sm:text-xs text-muted-foreground">
           {hearing.court ?? t("hearing.court.unknown")}
         </div>
       </div>
-      <StatusChip
-        tone={hearingStatusTone(hearing.status)}
-        icon={<Clock className="h-3 w-3" aria-hidden />}
-      >
-        {t(hearingStatusKey(hearing.status))}
-      </StatusChip>
+      <div className="shrink-0 ms-2">
+        <StatusChip
+          tone={hearingStatusTone(hearing.status)}
+          icon={<Clock className="h-3 w-3" aria-hidden />}
+        >
+          {t(hearingStatusKey(hearing.status))}
+        </StatusChip>
+      </div>
     </Row>
   );
 }
@@ -251,20 +253,23 @@ function DeadlineRow({ deadline, now, t }: { deadline: DeadlineSummary; now: Dat
 
   return (
     <Row dossierId={deadline.dossierId}>
-      <div className="w-24 shrink-0 text-sm font-semibold text-foreground">
+      <div className="w-20 sm:w-24 shrink-0 text-xs sm:text-sm font-semibold text-foreground">
         {formatZonedDayMonth(deadline.dueAt)}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-foreground">{deadline.title}</div>
-        <div className="truncate text-xs text-muted-foreground">
+        <div className="truncate text-xs sm:text-sm font-medium text-foreground">
+          {deadline.title}
+        </div>
+        <div className="truncate text-[10px] sm:text-xs text-muted-foreground">
           {t(deadlineKindKey(deadline.kind))}
           {deadline.isCritical && ` · ${t("deadline.critical")}`}
         </div>
       </div>
-      {/* Colour is never the only signal: the icon and the Arabic label say it too. */}
-      <StatusChip tone={deadlineUrgencyTone(urgency)} icon={icon}>
-        {t(deadlineStateKey(deadline.status, urgency))}
-      </StatusChip>
+      <div className="shrink-0 ms-2">
+        <StatusChip tone={deadlineUrgencyTone(urgency)} icon={icon}>
+          {t(deadlineStateKey(deadline.status, urgency))}
+        </StatusChip>
+      </div>
     </Row>
   );
 }
@@ -287,44 +292,51 @@ function TaskRow({
   const urgency = taskUrgency(task, now, CABINET_DEFAULT_TIME_ZONE);
   const overdue = urgency === "OVERDUE";
   return (
-    <div className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-accent/60">
+    <div className="flex items-start gap-3 sm:gap-4 px-3 sm:px-4 py-3 sm:py-3.5 transition-colors hover:bg-accent/60 active:bg-accent/80 -mx-3 sm:mx-0 px-3 sm:px-4">
       {isCompleting ? (
-        <Skeleton className="h-4 w-4 shrink-0 rounded-sm" />
+        <Skeleton className="h-5 w-5 shrink-0 rounded-sm mt-0.5" />
       ) : (
-        <Checkbox
-          checked={false}
-          disabled={!canComplete}
-          onCheckedChange={(checked) => checked === true && onComplete(task.id)}
-          aria-label={t("tasks.complete", { title: task.title })}
-        />
+        <div className="mt-0.5">
+          <Checkbox
+            checked={false}
+            disabled={!canComplete}
+            onCheckedChange={(checked) => checked === true && onComplete(task.id)}
+            aria-label={t("tasks.complete", { title: task.title })}
+            className="h-5 w-5"
+          />
+        </div>
       )}
       <Link to="/dossiers/$id" params={{ id: task.dossierId }} className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-foreground hover:underline">
+        <div className="truncate text-xs sm:text-sm font-medium text-foreground hover:underline">
           {task.title}
         </div>
         {task.description && (
-          <div className="truncate text-xs text-muted-foreground">{task.description}</div>
+          <div className="truncate text-[10px] sm:text-xs text-muted-foreground">
+            {task.description}
+          </div>
         )}
       </Link>
-      <StatusChip
-        tone={overdue ? "danger" : "warning"}
-        icon={
-          overdue ? (
-            <CircleAlert className="h-3 w-3" aria-hidden />
-          ) : (
-            <Clock className="h-3 w-3" aria-hidden />
-          )
-        }
-      >
-        {t(overdue ? "tasks.group.late" : "tasks.group.today")}
-      </StatusChip>
-      <StatusChip
-        tone={
-          task.priority === "HIGH" ? "danger" : task.priority === "MEDIUM" ? "warning" : "neutral"
-        }
-      >
-        {t(`priority.${task.priority.toLowerCase()}`)}
-      </StatusChip>
+      <div className="flex flex-col gap-2 shrink-0">
+        <StatusChip
+          tone={overdue ? "danger" : "warning"}
+          icon={
+            overdue ? (
+              <CircleAlert className="h-3 w-3" aria-hidden />
+            ) : (
+              <Clock className="h-3 w-3" aria-hidden />
+            )
+          }
+        >
+          {t(overdue ? "tasks.group.late" : "tasks.group.today")}
+        </StatusChip>
+        <StatusChip
+          tone={
+            task.priority === "HIGH" ? "danger" : task.priority === "MEDIUM" ? "warning" : "neutral"
+          }
+        >
+          {t(`priority.${task.priority.toLowerCase()}`)}
+        </StatusChip>
+      </div>
     </div>
   );
 }
@@ -423,27 +435,27 @@ export function DashboardPage() {
     <AppLayout>
       <div className="mx-auto max-w-[1400px]">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-display text-4xl text-foreground md:text-5xl">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-wrap md:flex-row md:items-center">
+          <div className="w-full sm:w-auto">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-foreground">
               {t("dashboard.title")}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground md:text-base">
+            <p className="mt-1 sm:mt-2 text-xs sm:text-sm md:text-base text-muted-foreground">
               {t("dashboard.subtitle")}
             </p>
           </div>
           <Button
             onClick={() => setNewOpen(true)}
-            className="bg-teal text-teal-foreground shadow-sm hover:bg-teal/90"
-            size="lg"
+            className="w-full sm:w-auto bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 h-11 sm:h-10"
+            size="sm"
           >
             <Plus className="me-2 h-4 w-4" /> {t("top.new")}
           </Button>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="mt-6 sm:mt-8 grid grid-cols-1 gap-6 sm:gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
           {/* Main column */}
-          <div className="space-y-10">
+          <div className="space-y-6 sm:space-y-8 md:space-y-10">
             {/* جلسات اليوم */}
             <section aria-label={t("dashboard.hearings")}>
               <SectionHeader

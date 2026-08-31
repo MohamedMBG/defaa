@@ -1,3 +1,5 @@
+"use client";
+
 import type { SessionIdentity } from "@dossier-calm/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";

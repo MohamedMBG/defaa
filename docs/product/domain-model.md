@@ -364,6 +364,8 @@ working files. Full field lists are in `AGENTS.md` §2.
 
 Generated PDF and Word output is a sensitive export under `AGENTS.md` §6. Invoice
 numbers are generated sequentially per cabinet inside the database transaction.
-Invoices do not carry a due date: each invoice records its total, and one or
-more immutable payments reduce the remaining balance until it reaches zero.
-The invoice PDF download is permission-gated and audited.
+Invoices do not carry a due date: each invoice records a pre-tax subtotal and
+an optional fixed 20% VAT, producing the payable total. One or more immutable
+payments reduce the remaining balance until it reaches zero. The invoice PDF
+download includes the cabinet, lawyer, and client names, the MOWAKIL mark, tax
+breakdown, and date; it is permission-gated and audited.

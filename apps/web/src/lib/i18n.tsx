@@ -51,6 +51,7 @@ export const ar: Dict = {
   "finance.dueDate": "تاريخ الاستحقاق",
   "finance.downloadPdf": "تحميل PDF",
   "finance.downloadPdfError": "تعذر تحميل نسخة الفاتورة. حاول مجدداً.",
+  "finance.vat": "ضريبة القيمة المضافة",
   "finance.actions": "الإجراءات",
   "finance.edit": "تعديل",
   "finance.recordPayment": "تسجيل الأداء",

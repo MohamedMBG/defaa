@@ -59,6 +59,8 @@ const optionalText = (max: number) => z.string().trim().min(1).max(max).optional
 const invoiceFields = {
   /** Total amount due for this invoice. */
   amount: amountSchema,
+  /** Apply the fixed Moroccan VAT option of 20 percent. */
+  vatEnabled: z.boolean().default(false),
   /** When the invoice was issued. */
   issuedAt: z.coerce.date().optional(),
   notes: optionalText(2000),
@@ -81,6 +83,7 @@ export type InvoiceCreate = z.infer<typeof invoiceCreateSchema>;
 export const invoiceUpdateSchema = z
   .object({
     amount: amountSchema.optional(),
+    vatEnabled: z.boolean().optional(),
     issuedAt: invoiceFields.issuedAt,
     notes: invoiceFields.notes,
   })
@@ -180,6 +183,9 @@ export interface InvoiceSummary {
   dossierId?: string;
   invoiceNumber: string;
   amount: number;
+  vatEnabled: boolean;
+  vatAmount: number;
+  totalAmount: number;
   paidAmount: number;
   remainingBalance: number;
   status: InvoiceStatus;

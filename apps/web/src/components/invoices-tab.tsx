@@ -119,6 +119,7 @@ export function InvoicesTab({ dossierId }: InvoicesTabProps) {
               <TableRow>
                 <TableHead>{t("finance.invoiceNumber")}</TableHead>
                 <TableHead>{t("finance.amount")}</TableHead>
+                <TableHead>{t("finance.total")}</TableHead>
                 <TableHead>{t("finance.paid")}</TableHead>
                 <TableHead>{t("finance.remaining")}</TableHead>
                 <TableHead>{t("finance.status")}</TableHead>
@@ -130,6 +131,7 @@ export function InvoicesTab({ dossierId }: InvoicesTabProps) {
                 <TableRow key={invoice.id}>
                   <TableCell className="font-mono">{invoice.invoiceNumber || "—"}</TableCell>
                   <TableCell>{invoice.amount.toFixed(2)}</TableCell>
+                  <TableCell>{invoice.totalAmount.toFixed(2)}</TableCell>
                   <TableCell>{invoice.paidAmount.toFixed(2)}</TableCell>
                   <TableCell className="font-semibold">
                     {invoice.remainingBalance.toFixed(2)}

@@ -12,6 +12,7 @@ import { Prisma } from "@prisma/client";
 
 import { AuditService } from "../audit/audit.service.js";
 import { PrismaService } from "../prisma.service.js";
+import { type InvoicePdfData } from "./invoice-pdf.js";
 
 export interface InvoiceContext {
   cabinetId: string;
@@ -52,6 +53,7 @@ const INVOICE_SELECT = {
   dossierId: true,
   invoiceNumber: true,
   amount: true,
+  vatEnabled: true,
   status: true,
   issuedAt: true,
   notes: true,
@@ -71,16 +73,25 @@ function calculatePaidAmount(payments: Array<{ amount: Prisma.Decimal }>): numbe
   return payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
 }
 
+function calculateVat(amount: number, vatEnabled: boolean): number {
+  return vatEnabled ? Math.round(amount * 0.2 * 100) / 100 : 0;
+}
+
 function toInvoiceSummary(invoice: InvoiceWithPayments): InvoiceSummary {
   const amount = Number(invoice.amount);
+  const vatAmount = calculateVat(amount, invoice.vatEnabled);
+  const totalAmount = amount + vatAmount;
   const paidAmount = calculatePaidAmount(invoice.payments);
-  const remainingBalance = amount - paidAmount;
+  const remainingBalance = totalAmount - paidAmount;
 
   return {
     id: invoice.id,
     dossierId: invoice.dossierId,
     invoiceNumber: invoice.invoiceNumber,
     amount,
+    vatEnabled: invoice.vatEnabled,
+    vatAmount,
+    totalAmount,
     paidAmount,
     remainingBalance,
     status: invoice.status,
@@ -125,6 +136,7 @@ export class InvoiceService {
             dossierId,
             invoiceNumber,
             amount: new Prisma.Decimal(input.amount),
+            vatEnabled: input.vatEnabled,
             issuedAt: input.issuedAt,
             notes: input.notes,
             createdBy: context.actorUserId,
@@ -164,6 +176,7 @@ export class InvoiceService {
     const updateData: Prisma.InvoiceUpdateInput = {};
 
     if (input.amount !== undefined) updateData.amount = new Prisma.Decimal(input.amount);
+    if (input.vatEnabled !== undefined) updateData.vatEnabled = input.vatEnabled;
     if (input.issuedAt !== undefined) updateData.issuedAt = input.issuedAt;
     if (input.notes !== undefined) updateData.notes = input.notes;
 
@@ -272,9 +285,33 @@ export class InvoiceService {
     return invoice ? toInvoiceSummary(invoice) : null;
   }
 
-  async download(context: InvoiceContext, invoiceId: string): Promise<InvoiceSummary | null> {
-    const invoice = await this.findById(context, invoiceId);
-    if (!invoice) return null;
+  async download(context: InvoiceContext, invoiceId: string): Promise<InvoicePdfData | null> {
+    const record = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      const invoice = await tx.invoice.findFirst({
+        where: { id: invoiceId },
+        select: {
+          ...INVOICE_SELECT,
+          cabinet: { select: { name: true } },
+          dossier: {
+            select: {
+              caseParties: {
+                where: { isFirmClient: true, deletedAt: null },
+                take: 1,
+                select: { party: { select: { displayName: true } } },
+              },
+            },
+          },
+        },
+      });
+      if (!invoice) return null;
+      const lawyer = await tx.user.findUnique({
+        where: { id: context.actorUserId },
+        select: { displayName: true },
+      });
+      return { invoice, lawyerName: lawyer?.displayName ?? "-" };
+    });
+    if (!record) return null;
+    const invoice = toInvoiceSummary(record.invoice);
     await this.audit.record({
       cabinetId: context.cabinetId,
       actorUserId: context.actorUserId,
@@ -282,7 +319,12 @@ export class InvoiceService {
       metadata: { invoiceId },
       requestId: context.requestId,
     });
-    return invoice;
+    return {
+      ...invoice,
+      businessName: record.invoice.cabinet.name,
+      lawyerName: record.lawyerName,
+      clientName: record.invoice.dossier.caseParties[0]?.party.displayName ?? "-",
+    };
   }
 
   async list(context: InvoiceContext, query: InvoiceListQuery): Promise<InvoicePage> {

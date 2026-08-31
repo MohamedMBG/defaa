@@ -474,9 +474,11 @@ Route: `apps/web/src/routes/parametres.tsx`
 The dossier finance workspace supports cabinet-scoped invoices and immutable
 partial payments. Invoice numbers are generated automatically in sequence per
 cabinet and cannot be entered or edited manually. Invoices have no due date;
-the remaining balance is calculated from the invoice total minus all recorded
-payments. Members with `invoice.view` can download a PDF export, and every
-download is audited.
+the remaining balance is calculated from the payable total minus all recorded
+payments. The lawyer can apply a fixed 20% TVA option; when selected, the PDF
+shows the VAT amount and adds it to the total. Members with `invoice.view` can
+download a PDF export containing the business, lawyer, and client names plus
+the MOWAKIL mark, and every download is audited.
 
 ## Not Built
 

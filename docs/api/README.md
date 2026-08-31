@@ -772,8 +772,10 @@ routes that need the decision mapped straight onto a response. It maps:
   `403 AUTHORIZATION_DENIED`;
 - dossier access denial to `404 RESOURCE_NOT_FOUND` without exposing whether
   the dossier exists.
-  Invoice exports: `GET /api/v1/invoices/:id/pdf` requires `invoice.view`, returns
-  an attachment named with the generated cabinet invoice number, and records an
-  `invoice.download` audit event. Invoice creation generates the number; callers
-  must not provide one. Partial payments are recorded independently and there is
-  no invoice due-date field.
+Invoice exports: `GET /api/v1/invoices/:id/pdf` requires `invoice.view`, returns
+an attachment named with the generated cabinet invoice number, and records an
+`invoice.download` audit event. The export includes the cabinet name, current
+lawyer name, dossier client name, MOWAKIL mark, issue date, and VAT breakdown.
+Invoice creation generates the number; callers must not provide one. The
+`vatEnabled` field applies a fixed 20% VAT to the subtotal. Partial payments are
+recorded independently and there is no invoice due-date field.

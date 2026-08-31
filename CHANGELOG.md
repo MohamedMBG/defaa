@@ -13,7 +13,8 @@ surfaces remain explicitly fictional or incomplete.
 
 - المصاريف والأتعاب: أرقام الفواتير تُولّد تلقائياً بتسلسل خاص بكل مكتب، مع
   إمكانية تحميل نسخة PDF. أزيل تاريخ الاستحقاق من الفاتورة؛ ويمكن تسجيل دفعات
-  جزئية متعددة إلى حين تسوية الرصيد.
+  جزئية متعددة إلى حين تسوية الرصيد. يمكن للمحامي اختيار إضافة TVA بنسبة 20٪،
+  وتظهر بيانات المكتب والمحامي والموكل والشعار في نسخة PDF.
 
 - المساعد القانوني: أضيف مسار استرجاع عربي واعٍ بالمجال والمفاهيم، مع بوابة
   صلة وفحص للاختصاص والنفاذ وسلامة الإسناد. أسئلة صحة العقد والدين وآجال
@@ -604,7 +605,7 @@ surfaces remain explicitly fictional or incomplete.
   مع توليد مرجع داخلي مؤقت تلقائياً عند ترك مرجع المحامي فارغاً.
 
 - الموكل: إصلاح حفظ موكل جديد — فكّ استجابة إنشاء الطرف المغلّفة من `POST
-  /parties` قبل إنشاء علاقة الموكل، بدلاً من عرض خطأ اتصال عام بعد نجاح إنشاء
+/parties` قبل إنشاء علاقة الموكل، بدلاً من عرض خطأ اتصال عام بعد نجاح إنشاء
   الهوية.
 
 - Shared `CommandDialog` now renders an accessible (screen-reader-only)
@@ -623,14 +624,17 @@ surfaces remain explicitly fictional or incomplete.
 - Automated coverage is still early: database-level tenant isolation is tested,
   but application-level authorization enforcement, E2E, and accessibility checks
   are not yet in place.
+
 ### Added
 
 - Added an internal Arabic legal assistant page backed by the supplied Moroccan-law starter corpus, with source links, publication metadata, and explicit non-advice guardrails.
 - Added retrieval support for questions about الزيادة بالسدس in judicial real-estate auctions, with الفصل 479 and the official Ministry of Justice source.
+
 # Unreleased
 
 - Added native email/password owner onboarding at `/signup`, signed sessions,
   optional OIDC compatibility, and invitation join links with optional SMTP delivery.
+
 ## Unreleased
 
 - Refined the app-shell branding so the Arabic-first MOWAKIL lockup is the primary visual anchor and the approved flat symbol is used at small sizes.

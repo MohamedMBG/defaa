@@ -1,0 +1,125 @@
+/* Mobile optimization utilities */
+
+@supports (padding: max(0px)) {
+  body {
+    padding-bottom: max(0px, env(safe-area-inset-bottom));
+  }
+
+  header {
+    padding-top: max(0px, env(safe-area-inset-top));
+  }
+
+  main {
+    padding-left: max(0px, env(safe-area-inset-left));
+    padding-right: max(0px, env(safe-area-inset-right));
+    padding-bottom: max(0px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Better touch interactions */
+@media (hover: none) and (pointer: coarse) {
+  button,
+  [role="button"],
+  a {
+    min-height: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Add active state for touch devices */
+  button:active,
+  [role="button"]:active,
+  a:active {
+    opacity: 0.8;
+  }
+}
+
+/* Reduce motion for better performance */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Improve text rendering on mobile */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Prevent zoom on input focus (iOS) */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Better scrolling performance */
+.overflow-y-auto,
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Improve form input UX on mobile */
+input:focus,
+textarea:focus,
+select:focus {
+  font-size: 16px;
+}
+
+/* Add visual feedback for focused elements on touch devices */
+@media (hover: none) {
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+}
+
+/* Optimize safe area utilities */
+.safe-area-inset-top {
+  padding-top: max(var(--padding-top, 0), env(safe-area-inset-top));
+}
+
+.safe-area-inset-bottom {
+  padding-bottom: max(var(--padding-bottom, 0), env(safe-area-inset-bottom));
+}
+
+.safe-area-inset-left {
+  padding-left: max(var(--padding-left, 0), env(safe-area-inset-left));
+}
+
+.safe-area-inset-right {
+  padding-right: max(var(--padding-right, 0), env(safe-area-inset-right));
+}
+
+/* Native mobile keyboard avoidance */
+@media (max-height: 500px) {
+  body {
+    font-size: 14px;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+}
+
+/* Improve responsiveness with container queries for future */
+@supports (container-type: inline-size) {
+  main {
+    container-type: inline-size;
+  }
+}

@@ -37,6 +37,7 @@ const INVOICE_SELECT = {
   id: true,
   invoiceNumber: true,
   amount: true,
+  vatEnabled: true,
   status: true,
   issuedAt: true,
   notes: true,
@@ -54,13 +55,18 @@ function calculatePaidAmount(payments: Array<{ amount: Prisma.Decimal }>): numbe
 
 function toInvoiceSummary(invoice: InvoiceWithPayments): InvoiceSummary {
   const amount = Number(invoice.amount);
+  const vatAmount = invoice.vatEnabled ? Math.round(amount * 0.2 * 100) / 100 : 0;
+  const totalAmount = amount + vatAmount;
   const paidAmount = calculatePaidAmount(invoice.payments);
-  const remainingBalance = amount - paidAmount;
+  const remainingBalance = totalAmount - paidAmount;
 
   return {
     id: invoice.id,
     invoiceNumber: invoice.invoiceNumber,
     amount,
+    vatEnabled: invoice.vatEnabled,
+    vatAmount,
+    totalAmount,
     paidAmount,
     remainingBalance,
     status: invoice.status,
@@ -95,6 +101,7 @@ export class PaymentService {
         select: {
           id: true,
           amount: true,
+          vatEnabled: true,
           status: true,
           payments: { select: { amount: true } },
         },
@@ -103,8 +110,10 @@ export class PaymentService {
       if (!invoice) return { status: "INVOICE_NOT_FOUND" } as const;
 
       const invoiceAmount = Number(invoice.amount);
+      const vatAmount = invoice.vatEnabled ? Math.round(invoiceAmount * 0.2 * 100) / 100 : 0;
+      const invoiceTotal = invoiceAmount + vatAmount;
       const paidAmount = calculatePaidAmount(invoice.payments);
-      const remainingBalance = invoiceAmount - paidAmount;
+      const remainingBalance = invoiceTotal - paidAmount;
 
       if (input.amount > remainingBalance) {
         return { status: "PAYMENT_EXCEEDS_BALANCE" } as const;
@@ -128,7 +137,7 @@ export class PaymentService {
 
       // Update invoice status based on new total
       const newPaidAmount = paidAmount + input.amount;
-      const newStatus = calculateInvoiceStatus(newPaidAmount, invoiceAmount);
+      const newStatus = calculateInvoiceStatus(newPaidAmount, invoiceTotal);
 
       const updatedInvoice = await tx.invoice.update({
         where: { id: invoiceId },

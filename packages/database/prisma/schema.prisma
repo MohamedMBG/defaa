@@ -1035,6 +1035,8 @@ model Invoice {
   invoiceNumber String       @map("invoice_number")
   /// Total amount due for this invoice.
   amount      Decimal       @db.Decimal(12, 2)
+  /// Whether the fixed 20 percent VAT is applied to the subtotal.
+  vatEnabled  Boolean       @default(false) @map("vat_enabled")
   status      InvoiceStatus @default(DRAFT)
   /// When the invoice was issued. Nullable for draft invoices.
   issuedAt    DateTime?     @map("issued_at") @db.Timestamptz(6)
