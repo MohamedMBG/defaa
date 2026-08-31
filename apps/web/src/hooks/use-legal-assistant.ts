@@ -18,7 +18,6 @@ export function useLegalAssistant() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [conversationId, setConversationId] = useState<string>("");
 
   // Extract current feature from route
   const getCurrentFeature = (): string => {
@@ -50,29 +49,25 @@ export function useLegalAssistant() {
       setError(null);
 
       try {
-        const response = await fetch("/api/assistant/chat", {
+        const response = await fetch("/api/v1/assistant/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: "include",
           body: JSON.stringify({
             message: text.trim(),
             context: {
-              currentPage: location.pathname,
               currentFeature: getCurrentFeature(),
-              conversationId,
             },
           }),
         });
 
         if (!response.ok) {
-          throw new Error(`API error: ${response.statusText}`);
+          throw new Error("تعذّر الاتصال بالمساعد. حاول مرة أخرى بعد قليل.");
         }
 
         const data = (await response.json()) as {
           reply: string;
-          conversationId: string;
         };
-
-        setConversationId(data.conversationId);
 
         const assistantMessage: Message = {
           id: `msg_${Date.now()}`,
@@ -84,13 +79,13 @@ export function useLegalAssistant() {
         setMessages((prev) => [...prev, assistantMessage]);
       } catch (err) {
         const errorMsg =
-          err instanceof Error ? err.message : "Failed to get response from assistant";
+          err instanceof Error ? err.message : "تعذّر الاتصال بالمساعد. حاول مرة أخرى بعد قليل.";
         setError(errorMsg);
 
         const errorMessage: Message = {
           id: `msg_${Date.now()}`,
           role: "assistant",
-          text: `Error: ${errorMsg}. Please check if the Ollama service is running.`,
+          text: errorMsg,
           timestamp: Date.now(),
         };
 
@@ -99,12 +94,11 @@ export function useLegalAssistant() {
         setIsLoading(false);
       }
     },
-    [location.pathname, conversationId],
+    [location.pathname],
   );
 
   const clearMessages = useCallback(() => {
     setMessages([]);
-    setConversationId("");
     setError(null);
   }, []);
 

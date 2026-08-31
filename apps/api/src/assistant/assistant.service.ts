@@ -1,180 +1,95 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { type AssistantRequest, type AssistantResponse } from "./assistant.controller.js";
+import { Inject, Injectable } from "@nestjs/common";
 
-/**
- * Platform-aware AI assistant using local Ollama LLM.
- * Lightweight model (Phi-2, TinyLlama) for VPS compatibility.
- * Context-aware to guide users through MOWAKIL platform features.
- */
+import { AuditService } from "../audit/audit.service.js";
+import { ASSISTANT_CONFIG, type AssistantConfig } from "./assistant.config.js";
+
+const MAX_REQUESTS_PER_MINUTE = 10;
+const REQUEST_WINDOW_MS = 60_000;
+
+export class AssistantUnavailableError extends Error {}
+
+export interface AssistantChatInput {
+  message: string;
+  feature: string;
+  cabinetId: string;
+  actorUserId: string;
+  membershipId: string;
+  requestId: string;
+}
+
 @Injectable()
 export class AssistantService {
-  private readonly logger = new Logger(AssistantService.name);
-  private groqApiKey = process.env.GROQ_API_KEY || "";
-  private conversationHistory = new Map<string, { role: string; content: string }[]>();
+  private readonly requestTimes = new Map<string, number[]>();
 
-  /** System prompt that makes the LLM understand MOWAKIL platform */
-  private getSystemPrompt(context?: AssistantRequest["context"]): string {
-    const currentFeature = context?.currentFeature || "general";
-    const featureContext = this.getFeatureGuidance(currentFeature);
+  constructor(
+    @Inject(ASSISTANT_CONFIG) private readonly config: AssistantConfig,
+    private readonly audit: AuditService,
+  ) {}
 
-    return `You are a helpful legal practice management assistant for MOWAKIL, a platform designed for law firms.
-You provide guidance on how to use MOWAKIL features, workflow best practices, and legal case management.
+  async chat(input: AssistantChatInput): Promise<{ reply: string }> {
+    this.enforceRateLimit(input.membershipId);
+    if (!this.config.apiKey) throw new AssistantUnavailableError("Groq is not configured");
 
-Current context: ${currentFeature}
-${featureContext}
-
-Platform features:
-- Dossiers: Case file management system
-- Clients: Client relationship management
-- Parties: Case participant tracking
-- Deadlines: Important dates and reminders
-- Hearings: Court session scheduling
-- Documents: File storage and management
-- Team: Collaboration and permissions
-- Finances: Invoice and payment tracking
-
-Guidelines:
-1. Provide clear, actionable guidance in the user's language (Arabic or English)
-2. Reference specific platform features when relevant
-3. Use simple language suitable for legal professionals
-4. If the user asks about the platform, guide them through features
-5. Keep responses concise and focused
-6. If you don't know something, admit it honestly`;
-  }
-
-  private getFeatureGuidance(feature: string): string {
-    const guidance: Record<string, string> = {
-      dossiers: `Dossiers (cases) are the core of MOWAKIL. Help users:
-- Create new dossier files
-- Organize case information
-- Track case status and important dates
-- Link clients and parties to cases
-- Manage documents within each case`,
-
-      clients: `Clients section manages law firm relationships. Guide users on:
-- Adding and managing client contacts
-- Linking clients to multiple cases
-- Updating client information
-- Organizing client documents`,
-
-      parties: `Parties are case participants (plaintiff, defendant, etc.). Help with:
-- Adding parties to cases
-- Tracking party roles
-- Managing party contact info
-- Linking parties across cases`,
-
-      deadlines: `Deadlines module tracks important dates. Assist with:
-- Creating case deadlines
-- Setting appeal deadlines
-- Configuring reminders
-- Organizing deadlines by case`,
-
-      hearings: `Hearings tracks court sessions. Guide users on:
-- Scheduling court dates
-- Recording hearing outcomes
-- Linking hearings to cases
-- Setting notifications`,
-
-      documents: `Documents management stores case files. Help with:
-- Uploading and organizing documents
-- Categorizing files
-- Searching document library
-- Exporting case documents`,
-
-      team: `Team management handles collaboration. Assist with:
-- Adding team members
-- Setting user permissions
-- Managing access levels
-- Organizing team roles`,
-
-      finances: `Finance module tracks billing. Guide on:
-- Creating invoices
-- Recording payments
-- Tracking case expenses
-- Generating financial reports`,
-    };
-
-    return guidance[feature] || "";
-  }
-
-  async chat(request: AssistantRequest): Promise<AssistantResponse> {
-    const { message, context } = request;
-    const conversationId = context?.conversationId || this.generateId();
-
+    let response: Response;
     try {
-      // Build conversation history
-      const history = this.conversationHistory.get(conversationId) || [];
-      const systemPrompt = this.getSystemPrompt(context);
-
-      // Prepare messages for Ollama
-      const messages = [
-        { role: "system", content: systemPrompt },
-        ...history.map((h) => ({ role: h.role as "user" | "assistant", content: h.content })),
-        { role: "user", content: message },
-      ];
-
-      // Call Groq
-      const reply = await this.callGroq(messages);
-
-      // Store in history
-      history.push({ role: "user", content: message });
-      history.push({ role: "assistant", content: reply });
-      this.conversationHistory.set(conversationId, history);
-
-      return {
-        reply,
-        conversationId,
-        context: {
-          feature: context?.currentFeature,
-          page: context?.currentPage,
-        },
-      };
-    } catch (error) {
-      this.logger.error(`Assistant error: ${error}`);
-      return {
-        reply:
-          "I encountered an error processing your request. Please try again or contact support.",
-        conversationId,
-      };
-    }
-  }
-
-  private async callGroq(
-    messages: { role: string; content: string }[],
-  ): Promise<string> {
-    try {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${this.groqApiKey}`,
+          Authorization: `Bearer ${this.config.apiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
-          messages: messages.map((m) => ({
-            role: m.role === "system" ? "system" : m.role === "user" ? "user" : "assistant",
-            content: m.content,
-          })),
-          max_tokens: 256,
-          temperature: 0.7,
+          model: this.config.model,
+          messages: [
+            { role: "system", content: this.systemPrompt(input.feature) },
+            { role: "user", content: input.message },
+          ],
+          max_tokens: 360,
+          temperature: 0.2,
         }),
+        signal: AbortSignal.timeout(15_000),
       });
-
-      if (!response.ok) {
-        throw new Error(`Groq API error: ${response.statusText}`);
-      }
-
-      const data = (await response.json()) as {
-        choices: [{ message: { content: string } }];
-      };
-      return data.choices[0].message.content.trim();
-    } catch (error) {
-      this.logger.error(`Groq connection error: ${error}`);
-      return "I'm currently unavailable. Please check your Groq API key.";
+    } catch {
+      throw new AssistantUnavailableError("Groq request failed");
     }
+
+    if (!response.ok) throw new AssistantUnavailableError("Groq rejected the request");
+
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const reply = payload.choices?.[0]?.message?.content?.trim();
+    if (!reply) throw new AssistantUnavailableError("Groq returned no reply");
+
+    // Questions and answers can be confidential. The audit record keeps only
+    // ids and the current feature, never the prompt or provider response.
+    await this.audit.record({
+      cabinetId: input.cabinetId,
+      actorUserId: input.actorUserId,
+      action: "assistant.chat.completed",
+      requestId: input.requestId,
+      metadata: { feature: input.feature, membershipId: input.membershipId },
+    });
+
+    return { reply };
   }
 
-  private generateId(): string {
-    return `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  private enforceRateLimit(membershipId: string): void {
+    const now = Date.now();
+    const recent = (this.requestTimes.get(membershipId) ?? []).filter(
+      (time) => time > now - REQUEST_WINDOW_MS,
+    );
+    if (recent.length >= MAX_REQUESTS_PER_MINUTE) {
+      throw new AssistantUnavailableError("Assistant rate limit reached");
+    }
+    recent.push(now);
+    this.requestTimes.set(membershipId, recent);
+  }
+
+  private systemPrompt(feature: string): string {
+    return `أنت مساعد لاستخدام نظام إدارة مكتب المحاماة. أجب بالعربية فقط وباختصار وبأسلوب مهني. لا تكتب أي كلمة أو تسمية أو اختصار باللغة الإنجليزية.
+ساعد في شرح كيفية استخدام الميزة الحالية: ${feature}.
+لا تخترع شاشة أو زرّاً أو مساراً غير موجود. لإضافة طرف: ينتقل المستخدم إلى «الأطراف»، ثم يختار «إضافة طرف»، ويدخل البيانات المطلوبة، ثم يختار «حفظ».
+لا تقدّم رأياً قانونياً ولا تفسّر القانون. لا تدّعِ الاطلاع على أي ملف أو موكل أو وثيقة؛ لا يمكنك الوصول إلى بيانات المكتب. لا تطلب أو تعيد أي معلومات شخصية أو سرية. إذا كان السؤال خارج استخدام النظام، وضّح حدود المساعدة واقترح التواصل مع مسؤول المكتب.`;
   }
 }

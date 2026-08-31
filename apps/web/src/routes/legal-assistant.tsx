@@ -33,9 +33,9 @@ function LegalAssistantPage() {
   };
 
   const quickPrompts = [
-    t("legalAssistant.quickPrompt1") || "كيف أنشئ ملف قضية جديد؟",
-    t("legalAssistant.quickPrompt2") || "كيف أضيف عميل؟",
-    t("legalAssistant.quickPrompt3") || "كيف أتابع المواعيد؟",
+    t("legalAssistant.quickPrompt1"),
+    t("legalAssistant.quickPrompt2"),
+    t("legalAssistant.quickPrompt3"),
   ];
 
   return (
@@ -45,19 +45,18 @@ function LegalAssistantPage() {
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-teal/10 px-3 py-1 text-xs font-medium text-teal">
               <Sparkles className="h-3.5 w-3.5" />
-              AI مساعد
+              {t("legalAssistant.badge")}
             </div>
             <h1 className="text-display text-3xl text-foreground md:text-4xl">
-              {t("legalAssistant.title") || "المساعد القانوني"}
+              {t("legalAssistant.title")}
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              {t("legalAssistant.subtitle") ||
-                "احصل على مساعدة حول استخدام موكل وإدارة قضاياك القانونية"}
+              {t("legalAssistant.subtitle")}
             </p>
           </div>
           <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
             <span className="inline-block h-2 w-2 rounded-full bg-success me-2" />
-            {currentFeature === "general" ? "جاهز للمساعدة" : `يساعدك مع: ${currentFeature}`}
+            {currentFeature === "general" ? "جاهز للمساعدة" : "مساعدة حول الميزة الحالية"}
           </div>
         </div>
 
@@ -66,7 +65,7 @@ function LegalAssistantPage() {
             <CardHeader className="border-b border-border">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Bot className="h-5 w-5 text-teal" />
-                محادثة مع المساعد
+                {t("legalAssistant.chatTitle")}
               </CardTitle>
             </CardHeader>
 
@@ -75,10 +74,7 @@ function LegalAssistantPage() {
                 {messages.length === 0 ? (
                   <div className="flex h-full min-h-[300px] flex-col items-center justify-center text-center text-muted-foreground">
                     <Bot className="mb-4 h-10 w-10 text-teal/70" />
-                    <p className="max-w-md text-sm">
-                      {t("legalAssistant.empty") ||
-                        "ابدأ المحادثة بطرح سؤال عن كيفية استخدام موكل أو أي استفسار قانوني"}
-                    </p>
+                    <p className="max-w-md text-sm">{t("legalAssistant.empty")}</p>
                     <div className="mt-5 flex flex-wrap justify-center gap-2">
                       {quickPrompts.map((prompt) => (
                         <button
@@ -122,7 +118,7 @@ function LegalAssistantPage() {
                           <Loader2 className="h-4 w-4 text-teal animate-spin" />
                         </div>
                         <div className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted-foreground">
-                          {t("legalAssistant.thinking") || "جارٍ التفكير..."}
+                          {t("legalAssistant.thinking")}
                         </div>
                       </div>
                     )}
@@ -147,7 +143,7 @@ function LegalAssistantPage() {
                         handleSubmit(e as unknown as React.FormEvent);
                       }
                     }}
-                    placeholder={t("legalAssistant.placeholder") || "اطرح سؤالاً..."}
+                    placeholder={t("legalAssistant.placeholder")}
                     aria-label="رسالة"
                     rows={2}
                     disabled={isLoading}
@@ -157,7 +153,7 @@ function LegalAssistantPage() {
                     type="submit"
                     className="h-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     disabled={!input.trim() || isLoading}
-                    aria-label={t("legalAssistant.send") || "إرسال"}
+                    aria-label={t("legalAssistant.send")}
                   >
                     <Send className="h-4 w-4 rtl-flip" />
                   </Button>
@@ -168,31 +164,28 @@ function LegalAssistantPage() {
 
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle className="text-base">إعدادات المساعد</CardTitle>
+              <CardTitle className="text-base">{t("legalAssistant.guardrailsTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-muted-foreground">
               <div>
-                <p className="font-semibold text-foreground mb-1">الميزات:</p>
+                <p className="font-semibold text-foreground mb-1">تنبيهات الاستخدام:</p>
                 <ul className="space-y-1 text-xs">
-                  <li>✓ المساعدة حول استخدام المنصة</li>
-                  <li>✓ توجيهات لكل ميزة</li>
-                  <li>✓ أفضل الممارسات</li>
-                  <li>✓ الدعم بالعربية والإنجليزية</li>
+                  <li>✓ {t("legalAssistant.guardrail1")}</li>
+                  <li>✓ {t("legalAssistant.guardrail2")}</li>
+                  <li>✓ {t("legalAssistant.guardrail3")}</li>
                 </ul>
               </div>
               <div>
                 <p className="font-semibold text-foreground mb-1">السياق الحالي:</p>
                 <p className="text-xs">
                   {currentFeature === "general"
-                    ? "عام — يمكنني مساعدتك في أي شيء"
-                    : `${currentFeature} — سأركز على هذه الميزة`}
+                    ? "عام — أساعدك في استخدام النظام"
+                    : "سأركز على الميزة المفتوحة الآن"}
                 </p>
               </div>
               <div className="rounded-lg bg-teal/5 p-3 border border-teal/20">
                 <p className="text-xs text-teal font-medium">💡 نصيحة:</p>
-                <p className="text-xs mt-1">
-                  كن محدداً في أسئلتك للحصول على إجابات أفضل
-                </p>
+                <p className="text-xs mt-1">كن محدداً في أسئلتك للحصول على إجابات أفضل</p>
               </div>
             </CardContent>
           </Card>

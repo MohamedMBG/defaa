@@ -24,6 +24,19 @@ The API is a NestJS REST service. API routes are versioned under `/api/v1`.
 All settings, notifications, and notes are tenant-scoped server-side. A dossier
 the caller cannot access is returned as `404`, not a distinguishable denial.
 
+### Internal assistant
+
+| Method | Path                     | Permission     | Purpose                                      |
+| ------ | ------------------------ | -------------- | -------------------------------------------- |
+| POST   | `/api/v1/assistant/chat` | `dossier.view` | Arabic guidance on using the internal system |
+
+The request accepts a message (1–1600 characters) and an optional current
+feature. The signed-in member and cabinet are read only from the session; no
+client, dossier, document, or conversation identifier is accepted. The route
+uses `GROQ_API_KEY` and `GROQ_MODEL` (default `openai/gpt-oss-20b`), rate-limits
+requests per membership, and writes an audit event without prompt or reply text.
+It is product-use guidance, not legal advice or a search across cabinet records.
+
 ### Authentication
 
 Public by design (no `@RequirePermission`); all four answer `404` while
@@ -772,10 +785,10 @@ routes that need the decision mapped straight onto a response. It maps:
   `403 AUTHORIZATION_DENIED`;
 - dossier access denial to `404 RESOURCE_NOT_FOUND` without exposing whether
   the dossier exists.
-Invoice exports: `GET /api/v1/invoices/:id/pdf` requires `invoice.view`, returns
-an attachment named with the generated cabinet invoice number, and records an
-`invoice.download` audit event. The export includes the cabinet name, current
-lawyer name, dossier client name, MOWAKIL mark, issue date, and VAT breakdown.
-Invoice creation generates the number; callers must not provide one. The
-`vatEnabled` field applies a fixed 20% VAT to the subtotal. Partial payments are
-recorded independently and there is no invoice due-date field.
+  Invoice exports: `GET /api/v1/invoices/:id/pdf` requires `invoice.view`, returns
+  an attachment named with the generated cabinet invoice number, and records an
+  `invoice.download` audit event. The export includes the cabinet name, current
+  lawyer name, dossier client name, MOWAKIL mark, issue date, and VAT breakdown.
+  Invoice creation generates the number; callers must not provide one. The
+  `vatEnabled` field applies a fixed 20% VAT to the subtotal. Partial payments are
+  recorded independently and there is no invoice due-date field.

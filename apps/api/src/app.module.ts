@@ -2,6 +2,7 @@ import type { StorageConfig } from "@dossier-calm/config";
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 
+import { AssistantModule } from "./assistant/assistant.module.js";
 import { AuditService } from "./audit/audit.service.js";
 import { ActivityController } from "./activity/activity.controller.js";
 import { ActivityService } from "./activity/activity.service.js";
@@ -52,6 +53,7 @@ import { SettingsController } from "./settings/settings.controller.js";
 import { SettingsService } from "./settings/settings.service.js";
 
 @Module({
+  imports: [AssistantModule],
   controllers: [
     HealthController,
     AuthController,

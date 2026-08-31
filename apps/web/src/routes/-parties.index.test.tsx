@@ -251,15 +251,14 @@ describe("search and type filter reset pagination to page 1", () => {
   });
 });
 
-describe("no fake mutation behaviour", () => {
-  it("renders the add-party control disabled with no active create flow", async () => {
+describe("party creation", () => {
+  it("opens the create-party dialog for a member with party.manage", async () => {
     mockedListParties.mockResolvedValue(page());
     renderPage(true, true);
 
     const addButton = await screen.findByRole("button", { name: ar["parties.add"] });
-    expect(addButton).toBeDisabled();
-    // No create dialog exists to open — clicking a disabled button is a no-op.
+    expect(addButton).toBeEnabled();
     fireEvent.click(addButton);
-    expect(screen.queryByText(ar["party.dialog.createDesc"])).not.toBeInTheDocument();
+    expect(await screen.findByText(ar["party.dialog.createDesc"])).toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
+import { NewPartyDialog } from "@/components/new-party-dialog";
 import { PartyTypeBadge } from "@/components/party-type-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,6 +79,7 @@ export function PartiesPage() {
   const [search, setSearch] = useState("");
   const [type, setType] = useState<PartyType | null>(null);
   const [page, setPage] = useState(1);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const debouncedSearch = useDebouncedValue(search);
   const trimmedSearch = debouncedSearch.trim();
@@ -133,9 +135,7 @@ export function PartiesPage() {
           </div>
           {canManage && (
             <Button
-              disabled
-              title={t("parties.write.soon")}
-              aria-disabled="true"
+              onClick={() => setCreateOpen(true)}
               className="bg-teal text-teal-foreground hover:bg-teal/90"
             >
               <Plus className="me-2 h-4 w-4" /> {t("parties.add")}
@@ -291,6 +291,7 @@ export function PartiesPage() {
           </div>
         )}
       </div>
+      {canManage && <NewPartyDialog open={createOpen} onOpenChange={setCreateOpen} />}
     </AppLayout>
   );
 }

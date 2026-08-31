@@ -62,22 +62,24 @@ export const ar: Dict = {
   "nav.menu": "القائمة",
   "nav.primary": "التنقل الرئيسي",
 
-  "legalAssistant.badge": "بحث موثّق",
+  "legalAssistant.badge": "مساعدة داخلية",
   "legalAssistant.title": "المساعد القانوني",
-  "legalAssistant.subtitle":
-    "اسأل عن قانون أو مسطرة، واحصل على مراجع من قاعدة المعرفة القانونية المغربية المرفقة.",
-  "legalAssistant.sourceStatus": "المراجع الرسمية فقط",
-  "legalAssistant.chatTitle": "محادثة قانونية",
+  "legalAssistant.subtitle": "اطلب إرشاداً حول استخدام النظام وإدارة العمل اليومي داخل المكتب.",
+  "legalAssistant.sourceStatus": "مساعدة حول النظام",
+  "legalAssistant.chatTitle": "محادثة مع المساعد",
   "legalAssistant.empty":
-    "اكتب سؤالك بصياغة واضحة. سيعرض المساعد فقط المراجع المفهرسة، مع رابط المصدر الرسمي والتحفظات اللازمة.",
-  "legalAssistant.placeholder": "اكتب سؤالك القانوني…",
+    "اكتب سؤالك بوضوح حول استخدام النظام. لا تُدخل بيانات الموكلين أو الملفات أو الوثائق السرية.",
+  "legalAssistant.placeholder": "اكتب سؤالك حول استخدام النظام…",
   "legalAssistant.send": "إرسال السؤال",
-  "legalAssistant.guardrailsTitle": "تنبيهات الاستخدام",
-  "legalAssistant.guardrail1": "هذه أداة بحث داخلية وليست بديلاً عن مراجعة المحامي للنص الرسمي.",
+  "legalAssistant.guardrailsTitle": "حدود المساعدة",
+  "legalAssistant.guardrail1": "المساعد يشرح استخدام النظام ولا يقدم رأياً أو استشارة قانونية.",
   "legalAssistant.guardrail2":
-    "لا تُعرض مادة قانونية أو إحالة قضائية ما لم توجد في المصدر المسترجع.",
-  "legalAssistant.guardrail3":
-    "تحقق دائماً من آخر عدد للجريدة الرسمية ومن تاريخ دخول النص حيز التنفيذ.",
+    "لا يطّلع المساعد على الملفات أو الموكلين أو الوثائق المخزنة في المكتب.",
+  "legalAssistant.guardrail3": "لا تضع بيانات شخصية أو سرية في المحادثة.",
+  "legalAssistant.quickPrompt1": "كيف أنشئ ملفاً جديداً؟",
+  "legalAssistant.quickPrompt2": "كيف أضيف طرفاً جديداً؟",
+  "legalAssistant.quickPrompt3": "كيف أتابع الجلسات؟",
+  "legalAssistant.thinking": "جارٍ إعداد الإجابة…",
 
   "top.search": "ابحث عن موكل، ملف، وثيقة…",
   "top.searchLabel": "بحث",

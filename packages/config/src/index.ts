@@ -22,6 +22,8 @@ export const runtimeEnvSchema = z
     APP_VERSION: z.string().min(1).default("0.0.0"),
     APP_BASE_URL: z.string().url().optional(),
     API_PORT: z.coerce.number().int().positive().default(3001),
+    GROQ_API_KEY: z.string().min(1).optional(),
+    GROQ_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
     WORKER_HEALTH_PORT: z.coerce.number().int().positive().default(3002),
     DATABASE_URL: z.string().url().optional(),
     REDIS_URL: z.string().url().optional(),

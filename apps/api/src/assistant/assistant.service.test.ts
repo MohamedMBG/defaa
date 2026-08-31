@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AuditService } from "../audit/audit.service.js";
-import { AssistantProviderUnavailableError, AssistantService } from "./assistant.service.js";
+import { AssistantService, AssistantUnavailableError } from "./assistant.service.js";
 
 const actor = {
   cabinetId: "cabinet-1",
@@ -35,7 +35,7 @@ describe("AssistantService", () => {
     const { audit, service: subject } = service({ apiKey: "test-key" });
 
     await expect(
-      subject.chat({ message: "كيف أضيف موكلاً؟", feature: "clients", actor }),
+      subject.chat({ message: "كيف أضيف موكلاً؟", feature: "clients", ...actor }),
     ).resolves.toMatchObject({
       reply: "إجابة مختصرة",
     });
@@ -48,8 +48,8 @@ describe("AssistantService", () => {
     expect(request.body).toContain("openai/gpt-oss-20b");
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: "assistant.chat.requested",
-        metadata: { feature: "clients" },
+        action: "assistant.chat.completed",
+        metadata: { feature: "clients", membershipId: "membership-1" },
       }),
     );
     expect(JSON.stringify(audit.record.mock.calls)).not.toContain("كيف أضيف موكلاً؟");
@@ -61,8 +61,8 @@ describe("AssistantService", () => {
     const { service: subject } = service();
 
     await expect(
-      subject.chat({ message: "اختبار", feature: "general", actor }),
-    ).rejects.toBeInstanceOf(AssistantProviderUnavailableError);
+      subject.chat({ message: "اختبار", feature: "general", ...actor }),
+    ).rejects.toBeInstanceOf(AssistantUnavailableError);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -71,7 +71,7 @@ describe("AssistantService", () => {
     const { service: subject } = service({ apiKey: "test-key" });
 
     await expect(
-      subject.chat({ message: "اختبار", feature: "general", actor }),
-    ).rejects.toBeInstanceOf(AssistantProviderUnavailableError);
+      subject.chat({ message: "اختبار", feature: "general", ...actor }),
+    ).rejects.toBeInstanceOf(AssistantUnavailableError);
   });
 });
