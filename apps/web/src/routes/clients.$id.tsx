@@ -132,7 +132,7 @@ export function ClientDetailPage() {
   if (query.isPending) {
     return (
       <AppLayout>
-        <div className="mx-auto max-w-[1100px] space-y-4" data-testid="client-detail-skeleton">
+        <div className="app-page-detail space-y-4" data-testid="client-detail-skeleton">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-48 w-full" />
@@ -172,7 +172,7 @@ export function ClientDetailPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1100px]">
+      <div className="app-page-detail">
         <Link
           to="/clients"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

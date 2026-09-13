@@ -129,7 +129,7 @@ function TasksPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1200px]">
+      <div className="app-page-content">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-display text-3xl text-foreground md:text-4xl">

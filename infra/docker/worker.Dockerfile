@@ -1,0 +1,63 @@
+# syntax=docker/dockerfile:1.7
+
+# The worker image. Same workspace-aware build as the API — see
+# infra/docker/api.Dockerfile for why the manifests are copied first.
+#
+#   docker build -f infra/docker/worker.Dockerfile -t dossier-calm/worker .
+
+ARG NODE_VERSION=24.15.0
+
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable && corepack prepare pnpm@10.33.1 --activate
+WORKDIR /repo
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+COPY packages/config/package.json packages/config/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/database/package.json packages/database/
+COPY packages/i18n/package.json packages/i18n/
+COPY packages/observability/package.json packages/observability/
+COPY packages/testing/package.json packages/testing/
+COPY packages/ui/package.json packages/ui/
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+# Turbo resolves the build order from the workspace graph: config,
+# observability, contracts, and the Prisma client all have to exist before this
+# package compiles, and listing them by hand is how that drifts.
+RUN pnpm exec turbo run build --filter=@dossier-calm/worker
+
+# --- runtime ----------------------------------------------------------------
+# The dependency tree is carried over from the build stage rather than
+# reinstalled with --prod. Prisma's client is generated code that lives inside
+# node_modules, and a second, separately-resolved install is a tree the
+# generated client was never generated against — the failure mode is a runtime
+# "did you run prisma generate", found in production rather than here. Carrying
+# one tree costs image size and buys the guarantee that the client and the
+# schema it came from are the same pair the build verified.
+FROM base AS runtime
+ENV NODE_ENV=production
+# `node` exists in the base image and owns nothing it can modify.
+USER node
+WORKDIR /repo
+
+COPY --from=build --chown=node:node /repo/node_modules /repo/node_modules
+COPY --from=build --chown=node:node /repo/packages /repo/packages
+COPY --from=build --chown=node:node /repo/apps/worker/node_modules /repo/apps/worker/node_modules
+COPY --from=build --chown=node:node /repo/apps/worker/dist /repo/apps/worker/dist
+COPY --from=build --chown=node:node /repo/apps/worker/package.json /repo/apps/worker/package.json
+COPY --from=build --chown=node:node /repo/package.json /repo/package.json
+
+EXPOSE 3002
+WORKDIR /repo/apps/worker
+# No shell form: PID 1 is node, so SIGTERM reaches it and the process can shut
+# its database pool down.
+CMD ["node", "dist/main.js"]

@@ -1,11 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./client", () => ({ apiClient: { get: vi.fn(), delete: vi.fn() } }));
+vi.mock("./client", () => ({
+  apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+}));
 
 import { apiClient } from "./client";
-import { archiveDossier, getDossier, listDossiers } from "./dossiers";
+import {
+  archiveDossier,
+  createDossierAccessRule,
+  getDossier,
+  listDossierAccessRules,
+  listDossiers,
+  revokeDossierAccessRule,
+  updateDossierAccessRule,
+} from "./dossiers";
 
 const mockedGet = vi.mocked(apiClient.get);
+const mockedPost = vi.mocked(apiClient.post);
+const mockedPatch = vi.mocked(apiClient.patch);
 const mockedDelete = vi.mocked(apiClient.delete);
 
 const emptyPage = { items: [], total: 0, page: 1, pageSize: 25 };
@@ -189,5 +201,57 @@ describe("archiveDossier", () => {
     mockedDelete.mockRejectedValue(new Error("403"));
 
     await expect(archiveDossier("11111111-1111-1111-1111-111111111111")).rejects.toBeTruthy();
+  });
+});
+
+describe("dossier access rules", () => {
+  const dossierId = "11111111-1111-1111-1111-111111111111";
+  const membershipId = "22222222-2222-2222-2222-222222222222";
+  const rule = {
+    id: "33333333-3333-3333-3333-333333333333",
+    dossierId,
+    membershipId,
+    effect: "DENY",
+    reason: "ملف سري",
+    validFrom: null,
+    validUntil: null,
+    createdAt: "2026-09-01T00:00:00.000Z",
+    isEffective: true,
+  };
+
+  it("uses the dossier-scoped, audited rule endpoints", async () => {
+    const controller = new AbortController();
+    mockedGet.mockResolvedValue([rule]);
+    mockedPost.mockResolvedValue(rule);
+    mockedPatch.mockResolvedValue({ ...rule, effect: "ALLOW" });
+    mockedDelete.mockResolvedValue(undefined);
+
+    await expect(listDossierAccessRules(dossierId, controller.signal)).resolves.toHaveLength(1);
+    await createDossierAccessRule(dossierId, {
+      membershipId,
+      effect: "DENY",
+      reason: "ملف سري",
+    });
+    await updateDossierAccessRule(dossierId, rule.id, { effect: "ALLOW" });
+    await revokeDossierAccessRule(dossierId, rule.id);
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      `/dossiers/${dossierId}/access-rules`,
+      controller.signal,
+    );
+    expect(mockedPost).toHaveBeenCalledWith(`/dossiers/${dossierId}/access-rules`, {
+      membershipId,
+      effect: "DENY",
+      reason: "ملف سري",
+    });
+    expect(mockedPatch).toHaveBeenCalledWith(`/dossiers/${dossierId}/access-rules/${rule.id}`, {
+      effect: "ALLOW",
+    });
+    expect(mockedDelete).toHaveBeenCalledWith(`/dossiers/${dossierId}/access-rules/${rule.id}`);
+  });
+
+  it("rejects an invalid access-rule response", async () => {
+    mockedGet.mockResolvedValue([{ ...rule, effect: "MAYBE" }]);
+    await expect(listDossierAccessRules(dossierId)).rejects.toBeTruthy();
   });
 });

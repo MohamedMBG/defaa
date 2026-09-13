@@ -1,0 +1,24 @@
+{
+  "lawCode": "MOUDAWANA",
+  "sourceType": "LEGISLATION",
+  "authorityLevel": "LEGISLATION",
+  "language": "AR",
+  "sourceName": "بوابة عدالة — وزارة العدل",
+  "sourceUrl": "https://adala.justice.gov.ma/api/uploads/2024/07/22/%D9%85%D8%AF%D9%88%D9%86%D8%A9%20%D8%A7%D9%84%D8%A3%D8%B3%D8%B1%D8%A9-1721646687560.pdf",
+  "officialSource": true,
+  "verification": "IMPORTED_UNVERIFIED",
+  "publicationDate": "2004-02-05",
+  "version": 1,
+  "versionLabel": "صيغة محينة بتاريخ 29 يوليو 2021",
+  "isCurrent": true,
+  "documents": [
+    {
+      "file": "moudawana.md",
+      "metadata": {
+        "extractedWith": "pdftotext -enc UTF-8 -nopgbrk",
+        "extractedArticles": 399,
+        "sourceSha256": "a6d5bd1c0f8e7320493d974c702cb874fbbeab07a730bf6c094002635e96a18f"
+      }
+    }
+  ]
+}

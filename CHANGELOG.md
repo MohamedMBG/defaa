@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased
+
+- Closed every open dependency advisory before delivery: `qs`, which parses
+  every query string the API receives, is pinned to 6.16.0 or later through an
+  override, and the build tooling (`vitest`, `turbo`) is on its patched
+  versions. `pnpm audit` now reports nothing at any severity.
+
+- Kept sidebar settings and logout accessible on shorter desktop screens by
+  scrolling the navigation independently of its pinned footer.
+
+- Added Chromium acceptance tests to CI for internal owner onboarding, session
+  persistence, logout/login, dossier display and cross-cabinet HTTP isolation.
+  The harness supports Windows paths and starts its own isolated application
+  servers. Production deployment acceptance remains a separate delivery gate.
+
+- Moroccan legal corpus: six codes are now stored under
+  `legal-data/legislation/` instead of the catalogue alone, so the assistant
+  answers from real text for family law, civil procedure, real rights, judicial
+  organisation, and the two lease laws. Every article is `IMPORTED_UNVERIFIED`
+  and the screen says so; the other ten catalogued codes still return a
+  knowledge gap.
+- CI builds the api, worker, and web container images on every pull request, and
+  publishes them to `ghcr.io` for `main` and every `v*` tag. The production host
+  pulls a pinned `IMAGE_TAG` instead of compiling the workspace itself.
+- Backups now capture the database and the document bytes together as one
+  verified pair, with the application quiesced and a `pair-<stamp>.sha256`
+  marker that is written only when both halves succeed. Documents can be
+  restored into an empty bucket, every byte re-checked on the way in. The
+  off-host encrypted copy is still manual and still required.
+- A systemd timer watches the host every five minutes and pages an HTTPS
+  receiver with fixed operational codes: container health, public readiness, the
+  deadline-reminder loop, a missing or stale backup pair, disk bytes and inodes,
+  and the licence expiry. Containers log to the host journal. There are no
+  time-series metrics and no dashboard.
+- Issuing, delivering and renewing a cabinet licence is written down in
+  `docs/runbooks/licensing.md`.
+- Corpus extraction no longer loses articles to the PDF's own page furniture.
+  The Ministry's page numbers and footnote marks were being welded onto article
+  headings, which is what reduced the civil-procedure code to 4% coverage, and
+  inserted `66-1`-style articles were buried inside the article they follow.
+  Civil procedure and real rights join the corpus at 644 and 329 articles.
+
+- Replaced the remaining hardcoded English finance and assistant invite UI copy
+  with Arabic catalogue entries, including invoice dialogs, payment methods, and
+  invoice status badges.
+- Wired party identity editing through the existing server-side permission and
+  validation path, with type-locked Arabic form behaviour and focused coverage.
+- Added fail-closed ClamAV scanning for document uploads and explicit document
+  lifecycle transitions with tenant-scoped immutable version lineage.
+- Added the first internal `ملف التبليغ` slice: tenant-scoped records, linked
+  procedural steps, server-side dossier permissions, audit events, API routes,
+  and an Arabic index screen. Recipient communication is intentionally out of
+  scope.
+- Added the foundation of the internal `ملف التنفيذ` workflow: linked judgment,
+  client, debtor, procedural steps, tenant isolation, permissions, audit events,
+  API routes, and an Arabic list screen.
+- Added audited Arabic-font PDF and Word-compatible exports for notification and
+  enforcement files, with document attachment endpoints and duplicate guards.
+
 All notable user-visible changes to this project are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/).
 The application is under active development and is not yet a production release.
@@ -10,6 +69,61 @@ surfaces remain explicitly fictional or incomplete.
 ## [Unreleased]
 
 ### Added
+
+- **قاعدة المعرفة القانونية** — المساعد القانوني أصبح يجيب انطلاقاً من نصوص
+  قانونية مغربية مخزَّنة ومُوثَّقة المصدر، لا من ذاكرة النموذج. عند طرح سؤال،
+  يستخرج النظام أولاً الإحالات الصريحة («الفصل 230 من قانون الالتزامات
+  والعقود»، «الفصل 230 ق.ل.ع»، «المادة 49 من مدونة الأسرة»)، ثم يبحث في قاعدة
+  النصوص بثلاث طرق مجتمعة — مطابقة الفصل بالضبط، والبحث النصي الكامل، والبحث
+  الدلالي — ويرتّب النتائج ويتحقق من صلتها، ولا يُرسل إلى النموذج سوى المقاطع
+  المختارة. الجواب يعرض مراجعه في بطاقات مستقلة: اسم القانون، رقم الفصل، الجهة
+  الناشرة، رابط المصدر إن وُجد، ومؤشرات «مصدر رسمي متحقق منه» و«نص منسوخ أو
+  معدَّل». لا يمكن للنموذج أن يخترع مرجعاً: فهو لا يرى إلا معرّفات مبهمة
+  (`SOURCE_1`, `SOURCE_2`) للمقاطع التي زُوِّد بها فعلاً، وكل معرّف لا يقابل
+  مقطعاً يُرفض ويُحذف من الجواب. وإذا لم تكفِ المراجع المتوفرة، يصرّح المساعد
+  بذلك بوضوح بدل الإجابة من فصل مجاور.
+
+  Backend: `LegalKnowledgeModule` with `POST /api/v1/legal/ask` and
+  `GET /api/v1/legal/codes` (both `dossier.view`). Hybrid retrieval over
+  `legal_chunks` — exact reference, PostgreSQL full-text, and pgvector cosine —
+  fused by rank, reranked on authority/currency/overlap features, and gated by a
+  multi-signal relevance check before Groq is called at all. Legislation is
+  shared reference data readable by every cabinet; a firm's private material is
+  confined to it by row-level security, and no tenant connection can write the
+  shared corpus. Article versions are never overwritten: an amendment retires
+  the previous text, which stays retrievable for questions about earlier facts.
+  See ADR 0016 and `docs/architecture/moroccan-legal-knowledge-base.md`.
+
+- **استيراد النصوص القانونية**: `pnpm legal:ingest`, `pnpm legal:reindex`, and
+  `pnpm legal:verify` import Moroccan legal sources from `legal-data/` —
+  article-boundary chunking, Arabic normalization for search only, content
+  hashing, and provenance per document. Idempotent: re-running updates what
+  changed and creates no duplicate article. `legal-data/catalog.json` ships the
+  canonical identity and aliases for sixteen Moroccan codes (ق.ل.ع، المسطرة
+  المدنية، القانون الجنائي، المسطرة الجنائية، مدونة التجارة، مدونة الأسرة،
+  مدونة الشغل، الشركات، الكراء السكني والتجاري، الحقوق العينية، التحفيظ
+  العقاري، المحاكم التجارية، التنظيم القضائي، مهنة المحاماة). Six of the
+  sixteen now ship their text as well — قانون المسطرة المدنية (58.25)، مدونة
+  الأسرة، مدونة الحقوق العينية، قانون التنظيم القضائي، وقانونا الكراء السكني
+  والتجاري — roughly 1,600 articles taken from بوابة عدالة and stored as
+  `IMPORTED_UNVERIFIED`, meaning extracted from the official PDF but not yet
+  read back against the publication article by article. The remaining ten codes
+  still have identity and aliases only, and a question about them returns a
+  knowledge gap rather than an answer. See `legal-data/README.md`.
+
+- **اقتناء المصادر القانونية الرسمية بأمان**: أضيف سجل لروابط بوابة عدالة
+  الرسمية وأمر `pnpm legal:fetch` لتحميلها وإعداد نسخة للمراجعة خارج المتن
+  القانوني المعتمد. يتحقق الأمر من اكتمال أرقام المواد ومن عيوب ترتيب الحروف
+  العربية، ولا يكتب النص المستخرج آلياً داخل قاعدة المعرفة. كما أدرج قانون
+  المسطرة المدنية رقم 58.25 النافذ ابتداء من 23 غشت 2026 بدل النص المنسوخ،
+  وأصبح `legal:verify` يعمل دون قاعدة بيانات ويبلغ عن القانون المطلوب إذا غاب
+  ملفه التعريفي.
+
+- المساعدون والملفات: أصبحت الصلاحيات الوظيفية قابلة للتخصيص لكل مساعد من
+  شاشة المساعدين، بأسماء عربية واضحة. وأضيف تبويب **الوصول إلى الملف** داخل
+  كل ملف للمخولين، حيث يمكن منح مساعد الوصول إلى ذلك الملف أو منعه منه
+  صراحةً مع سبب محفوظ، ثم تعديل القرار أو إلغاؤه. تُنفذ هذه القرارات على
+  الخادم وتُسجَّل في التدقيق؛ لا يكفي إخفاء واجهة أو تصفيتها في المتصفح.
 
 - المساعد القانوني: أصبح مساعداً داخلياً لاستخدام النظام عبر Groq، مع ردود
   عربية، حماية من إرسال بيانات الملفات والموكلين، وتدقيق لا يحفظ نص المحادثة.
@@ -332,6 +446,31 @@ surfaces remain explicitly fictional or incomplete.
   firm is onboarded out of band, never through public registration
   (`AGENTS.md` §1.1). See `docs/runbooks/local-development.md`.
 
+### Changed
+
+- المساعد القانوني: نصوص القانون لم تعد مخزّنة داخل المتصفح. الفهرس المحلي
+  المضمَّن في واجهة الويب أُزيل لأن نسخة ثانية من القانون تُصان بشكل منفصل لا
+  يمكن إلا أن تتعارض مع قاعدة المعرفة؛ أصبح الخادم هو المرجع الوحيد. ما بقي في
+  المتصفح هو تحديد الوجهة فقط: سؤال عن استعمال النظام أم سؤال قانوني.
+
+  `apps/web/src/lib/legal-assistant.ts` is reduced to that routing decision.
+
+- `POST /api/v1/assistant/legal-research` is replaced by
+  `POST /api/v1/legal/ask`. The old route asked Groq to recall Moroccan law and
+  rebuilt its "sources" by pattern-matching article numbers out of the model's
+  own answer, attaching a portal home page to each — provenance the system never
+  had. It existed only in unreleased work. `POST /api/v1/assistant/chat` is
+  unchanged and remains product-use guidance only.
+
+- `LEGAL_RESEARCH_MODEL` now names the model that writes the answer from
+  retrieved passages and accepts any Groq model id; it defaults to
+  `llama-3.3-70b-versatile`.
+
+- Local PostgreSQL moves to `pgvector/pgvector:pg16` (same server and major
+  version, plus the `vector` extension). Run `pnpm infra:up` and
+  `pnpm db:migrate` after pulling. A managed deployment must have pgvector
+  available before migrating.
+
 ### Fixed
 
 - إضافة ملف could never succeed. The form built a payload without the client the
@@ -597,6 +736,15 @@ surfaces remain explicitly fictional or incomplete.
 
 ### Changed
 
+- المساعد القانوني: أسئلة القانون المغربي تُجاب من الفهرس المحلي المتحقق مع
+  روابط مباشرة إلى المراجع الرسمية المتاحة. وعند غياب سند في الفهرس، يمكنه
+  البحث عبر الإنترنت في بوابتي وزارة العدل والأمانة العامة للحكومة فقط، مع
+  إظهار الروابط الرسمية المتحققة. لا تُرسل أسئلة تتضمن بيانات ملف أو موكل أو
+  معرّفات شخصية، ولا يعرض المساعد رأياً قانونياً مخصصاً أو سنداً غير متحقق.
+
+- الهوية البصرية: اعتماد شعار MOWAKIL البحري على الخلفيات الفاتحة والشعار
+  الأبيض على الخلفيات الداكنة في واجهة التطبيق.
+
 - Moved the existing frontend prototype into `apps/web`.
 - Switched repository package management from Bun to pnpm for the production
   foundation.
@@ -604,6 +752,15 @@ surfaces remain explicitly fictional or incomplete.
   dossiers, documents, calendar, team, tasks, and clients.
 
 ### Fixed
+
+- المصاريف والأتعاب: إصلاح تحميل PDF للفواتير. قراءة هوية المحامي الموقّع
+  أصبحت خارج معاملة قاعدة البيانات المحصورة بالمكتب، بينما تبقى الفاتورة
+  ومعطيات الموكل ضمن نطاق المكتب وصلاحياته.
+
+- واجهة المكتب: توحيد الهوامش والمسافات في رأس الصفحة ومساحة العمل والتذييل،
+  واعتماد ثلاثة عروض ثابتة لصفحات القوائم، ومساحات العمل المركزة، وتفاصيل
+  الموكلين والأطراف. تبقى المحاذاة منطقية ومتجاوبة مع RTL على الهاتف وسطح
+  المكتب.
 
 - الملف: عند إضافة ملف جديد أصبح **مرجع المحامي** و**مرجع المحكمة** اختياريين،
   مع توليد مرجع داخلي مؤقت تلقائياً عند ترك مرجع المحامي فارغاً.

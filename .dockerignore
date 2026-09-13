@@ -1,0 +1,28 @@
+# Everything the image builds for itself, plus everything that must never be
+# copied into a layer. Secrets first: .env holds real credentials in a deployed
+# environment, and a build argument is the only way anything from it may reach
+# an image.
+.env
+.env.*
+!.env.example
+
+node_modules
+**/node_modules
+**/dist
+**/.output
+**/.nitro
+**/.turbo
+**/.vite
+
+.git
+.github
+.claude
+.lovable
+logs
+output
+legal-data/**/*.pdf
+
+**/*.log
+**/coverage
+Dockerfile
+.dockerignore

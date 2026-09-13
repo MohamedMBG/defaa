@@ -5,6 +5,8 @@ import { problemDetailsSchema, type ProblemDetails } from "@dossier-calm/contrac
  * locale-agnostic and callers resolve the key via useI18n().t().
  */
 export type ApiErrorMessageKey =
+  | "license.required"
+  | "license.invalid"
   | "api.error.authenticationRequired"
   | "api.error.authorizationDenied"
   | "api.error.notFound"
@@ -47,6 +49,8 @@ export class ApiError extends Error {
 
 /** Maps a problem `code` to the Arabic i18n key that should be shown for it. */
 const CODE_TO_MESSAGE_KEY: Record<string, ApiErrorMessageKey> = {
+  LICENSE_REQUIRED: "license.required",
+  LICENSE_INVALID: "license.invalid",
   AUTHENTICATION_REQUIRED: "api.error.authenticationRequired",
   AUTHORIZATION_DENIED: "api.error.authorizationDenied",
   RESOURCE_NOT_FOUND: "api.error.notFound",

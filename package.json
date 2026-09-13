@@ -7,6 +7,7 @@
     "pnpm": ">=10.33.1 <11"
   },
   "scripts": {
+    "license": "pnpm --filter @dossier-calm/contracts build && pnpm --filter @dossier-calm/api license",
     "dev": "node --env-file-if-exists=.env infra/scripts/dev-infra.mjs && turbo dev --parallel",
     "dev:infra": "node --env-file-if-exists=.env infra/scripts/dev-infra.mjs",
     "dev:web": "pnpm --filter @dossier-calm/web dev",
@@ -24,17 +25,30 @@
     "db:generate": "pnpm --filter @dossier-calm/database prisma:generate",
     "db:migrate": "pnpm --filter @dossier-calm/database prisma:migrate",
     "db:seed": "pnpm --filter @dossier-calm/api seed:dev",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "ci": "pnpm run check"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm legal:fetch:test && pnpm build",
+    "ci": "pnpm run check",
+    "test:e2e": "pnpm --filter @dossier-calm/e2e e2e",
+    "legal:ingest": "pnpm --filter @dossier-calm/api legal:ingest",
+    "legal:fetch": "node infra/scripts/legal-fetch.mjs",
+    "legal:fetch:test": "node --test infra/scripts/legal-fetch.test.mjs",
+    "legal:reindex": "pnpm --filter @dossier-calm/api legal:reindex",
+    "legal:verify": "pnpm --filter @dossier-calm/api legal:verify"
   },
   "devDependencies": {
+    "pdfjs-dist": "^6.3.289",
     "prettier": "3.7.3",
-    "turbo": "2.6.3",
+    "turbo": "2.9.14",
     "typescript": "5.8.3"
   },
   "pnpm": {
     "overrides": {
       "minimatch@3.1.5": "10.2.6",
+      "js-yaml@>=4.0.0 <4.3.2": ">=4.3.2",
+      "nanoid@<3.3.18": ">=3.3.18",
+      "deepmerge-ts@<8.0.0": ">=8.0.0",
+      "sharp@<0.35.4": ">=0.35.4",
+      "multer@<2.3.0": ">=2.3.0",
+      "qs@<6.16.0": ">=6.16.0",
       "minimatch@10.2.6>brace-expansion": "5.0.9"
     },
     "onlyBuiltDependencies": [

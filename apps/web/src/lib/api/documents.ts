@@ -4,6 +4,7 @@ import {
   DOCUMENT_MAX_SIZE_MB,
   DOCUMENT_PAGE_SIZE_DEFAULT,
   documentSourceSchema,
+  documentStatusSchema,
   isAllowedDocumentContentType,
   type DocumentSource,
 } from "@dossier-calm/contracts";
@@ -22,6 +23,7 @@ const documentSummarySchema = z.object({
   dossierId: z.string().uuid(),
   name: z.string(),
   source: documentSourceSchema,
+  status: documentStatusSchema,
   contentType: z.string(),
   sizeBytes: z.number().int().positive(),
   checksumSha256: z.string(),
@@ -77,6 +79,7 @@ export interface DocumentUploadInput {
   name?: string;
   source: DocumentSource;
   isInternal?: boolean;
+  previousDocumentId?: string;
 }
 
 /**
@@ -94,6 +97,7 @@ export async function uploadDocument(input: DocumentUploadInput): Promise<Docume
   const form = new FormData();
   form.append("file", input.file);
   if (input.name) form.append("name", input.name);
+  if (input.previousDocumentId) form.append("previousDocumentId", input.previousDocumentId);
   form.append("source", input.source);
   form.append("isInternal", String(input.isInternal ?? false));
 
@@ -107,6 +111,21 @@ export async function updateDocument(
   update: { name?: string; source?: DocumentSource; isInternal?: boolean },
 ): Promise<DocumentSummary> {
   const body = await apiClient.patch<unknown>(`/documents/${id}`, update);
+  return documentSummarySchema.parse(body);
+}
+
+export async function reviewDocument(id: string, note?: string): Promise<DocumentSummary> {
+  const body = await apiClient.post<unknown>(`/documents/${id}/review`, note ? { note } : {});
+  return documentSummarySchema.parse(body);
+}
+
+export async function approveDocument(id: string, note?: string): Promise<DocumentSummary> {
+  const body = await apiClient.post<unknown>(`/documents/${id}/approve`, note ? { note } : {});
+  return documentSummarySchema.parse(body);
+}
+
+export async function submitDocument(id: string, note?: string): Promise<DocumentSummary> {
+  const body = await apiClient.post<unknown>(`/documents/${id}/submit`, note ? { note } : {});
   return documentSummarySchema.parse(body);
 }
 

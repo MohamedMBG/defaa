@@ -9,6 +9,8 @@ export type ProblemCode =
   | "RESOURCE_NOT_FOUND"
   | "VALIDATION_FAILED"
   | "CONFLICT"
+  | "LICENSE_REQUIRED"
+  | "LICENSE_INVALID"
   /**
    * A dependency the endpoint needs is not configured or not reachable — for
    * example object storage when the S3 settings are absent. Distinct from

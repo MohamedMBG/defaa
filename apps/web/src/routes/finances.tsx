@@ -50,7 +50,7 @@ function FinancesPage() {
     );
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1200px]">
+      <div className="app-page-content">
         <h1 className="text-display text-4xl text-foreground">{t("finance.title")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{t("finance.subtitle")}</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">

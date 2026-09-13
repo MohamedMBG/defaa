@@ -13,6 +13,10 @@ export const DOCUMENT_SOURCES = ["CABINET", "ADVERSE", "COURT", "CLIENT", "INTER
 export const documentSourceSchema = z.enum(DOCUMENT_SOURCES);
 export type DocumentSource = z.infer<typeof documentSourceSchema>;
 
+export const DOCUMENT_STATUSES = ["DRAFT", "REVIEWED", "APPROVED", "SUBMITTED"] as const;
+export const documentStatusSchema = z.enum(DOCUMENT_STATUSES);
+export type DocumentStatus = z.infer<typeof documentStatusSchema>;
+
 export type DocumentValidationIssue = z.ZodIssue;
 
 /**
@@ -51,10 +55,20 @@ export const documentUploadSchema = z
     source: documentSourceSchema.default("CABINET"),
     /** Cabinet-internal working material; reading it needs `document.view_internal`. */
     isInternal: z.coerce.boolean().default(false),
+    /** Explicitly creates a new version of an existing document. */
+    previousDocumentId: z.string().uuid().optional(),
   })
   .strict();
 
 export type DocumentUpload = z.infer<typeof documentUploadSchema>;
+
+export const documentStatusUpdateSchema = z
+  .object({
+    note: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+
+export type DocumentStatusUpdate = z.infer<typeof documentStatusUpdateSchema>;
 
 export const documentRenameSchema = z
   .object({

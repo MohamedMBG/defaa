@@ -341,8 +341,10 @@ Authorization reads these records through pure policy functions in
 `@dossier-calm/contracts` (see `docs/security/permissions.md`): dossier access
 evaluation and team membership administration decisions.
 
-The remaining domain records are planned and must be implemented in
-milestone order. Do not collapse clients and dossiers while building them.
+The remaining domain records are planned and must be implemented in milestone
+order. The two first-class working-file foundations below now exist in the
+schema and API; their export and attachment workflows are still pending. Do
+not collapse clients and dossiers while building them.
 
 ## Planned dossier-linked records
 
@@ -352,17 +354,17 @@ audited, represented on the dossier timeline, and gated by separate view and
 edit permissions. Neither is a channel to the outside: they are the firm's own
 working files. Full field lists are in `AGENTS.md` §2.
 
-- **`NotificationFile` (ملف التبليغ)** — the party to be notified, address,
+- **`NotificationFile` (ملف التبليغ)** — implemented foundation: the party to be notified, address,
   notification type, subject, court, procedural follow-up, status, notes,
   attachments, and the member responsible for follow-up. Produced from an
   editable template and exportable to PDF or Word.
-- **`EnforcementFile` (ملف التنفيذ)** — enforcement file number, the originating
+- **`EnforcementFile` (ملف التنفيذ)** — implemented foundation: enforcement file number, the originating
   dossier, the party subject to enforcement, court, the judgment or decision and
   its date, enforcement subject, amount where applicable, enforcement steps,
   attachments, status, and the member responsible for follow-up. Also produced
   from an editable template and exportable.
 
-Generated PDF and Word output is a sensitive export under `AGENTS.md` §6. Invoice
+Generated PDF and Word output is a sensitive, audited export under `AGENTS.md` §6. Invoice
 numbers are generated sequentially per cabinet inside the database transaction.
 Invoices do not carry a due date: each invoice records a pre-tax subtotal and
 an optional fixed 20% VAT, producing the payable total. One or more immutable

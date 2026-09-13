@@ -45,3 +45,16 @@ MASTER_IMPLEMENTATION_PLAN.md
 # Local Codex configuration and runtime data
 # Contains AgentRouter API credentials
 .codex/
+
+# Downloaded official legal-source binaries and PDF extraction scratch files.
+# Reviewed UTF-8 corpus files live under legal-data/legislation instead.
+/legal-data/.cache/
+/legal-data/.staging/
+*.license-private.pem
+*.license-public.txt
+*.license
+
+# Playwright
+/apps/e2e/playwright-report
+/apps/e2e/test-results
+/apps/e2e/blob-report

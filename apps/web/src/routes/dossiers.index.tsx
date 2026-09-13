@@ -161,7 +161,7 @@ export function DossiersPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1400px]">
+      <div className="app-page">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-display text-3xl text-foreground md:text-4xl">

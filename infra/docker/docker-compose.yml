@@ -1,6 +1,10 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    # Stock PostgreSQL 16 plus the pgvector extension, which the Moroccan legal
+    # knowledge base needs for semantic retrieval (migration
+    # 20260901000000_legal_knowledge_base). Same server and same major version
+    # as before; only the extension is added, so existing volumes keep working.
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}

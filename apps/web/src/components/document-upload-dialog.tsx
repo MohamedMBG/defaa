@@ -67,11 +67,13 @@ export function DocumentUploadDialog({
   onOpenChange,
   dossiers,
   dossierId: fixedDossierId,
+  previousDocumentId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   dossiers?: DocumentUploadTarget[];
   dossierId?: string;
+  previousDocumentId?: string;
 }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -129,6 +131,7 @@ export function DocumentUploadDialog({
       uploadDocument({
         dossierId,
         file,
+        ...(previousDocumentId ? { previousDocumentId } : {}),
         ...(name ? { name } : {}),
         source,
         isInternal,

@@ -1,5 +1,6 @@
 import {
   DOSSIER_PAGE_SIZE_DEFAULT,
+  dossierAccessEffectSchema,
   dossierCategorySchema,
   dossierStageSchema,
   dossierStatusSchema,
@@ -8,6 +9,8 @@ import {
   type DossierStage,
   type DossierStatus,
   type DossierUpdate,
+  type DossierAccessRuleCreate,
+  type DossierAccessRuleUpdate,
 } from "@dossier-calm/contracts";
 import { z } from "zod";
 
@@ -37,6 +40,20 @@ const dossierSummarySchema = z.object({
 });
 
 export type DossierSummary = z.infer<typeof dossierSummarySchema>;
+
+const accessRuleSummarySchema = z.object({
+  id: z.string().uuid(),
+  dossierId: z.string().uuid(),
+  membershipId: z.string().uuid(),
+  effect: dossierAccessEffectSchema,
+  reason: z.string().nullable(),
+  validFrom: z.coerce.date().nullable(),
+  validUntil: z.coerce.date().nullable(),
+  createdAt: z.coerce.date(),
+  isEffective: z.boolean(),
+});
+
+export type DossierAccessRuleSummary = z.infer<typeof accessRuleSummarySchema>;
 
 const dossierPageSchema = z.object({
   items: z.array(dossierSummarySchema),
@@ -147,6 +164,41 @@ export async function updateDossier(id: string, update: DossierUpdate): Promise<
  */
 export async function archiveDossier(id: string): Promise<void> {
   await apiClient.delete<void>(`/dossiers/${id}`);
+}
+
+/** Explicit, audited ALLOW/DENY exceptions for one dossier. The server returns
+ * 404 for a dossier the caller cannot open, so this list never discovers a
+ * confidential file by id. */
+export async function listDossierAccessRules(
+  dossierId: string,
+  signal?: AbortSignal,
+): Promise<DossierAccessRuleSummary[]> {
+  const body = await apiClient.get<unknown>(`/dossiers/${dossierId}/access-rules`, signal);
+  return z.array(accessRuleSummarySchema).parse(body);
+}
+
+export async function createDossierAccessRule(
+  dossierId: string,
+  input: DossierAccessRuleCreate,
+): Promise<DossierAccessRuleSummary> {
+  const body = await apiClient.post<unknown>(`/dossiers/${dossierId}/access-rules`, input);
+  return accessRuleSummarySchema.parse(body);
+}
+
+export async function updateDossierAccessRule(
+  dossierId: string,
+  ruleId: string,
+  input: DossierAccessRuleUpdate,
+): Promise<DossierAccessRuleSummary> {
+  const body = await apiClient.patch<unknown>(
+    `/dossiers/${dossierId}/access-rules/${ruleId}`,
+    input,
+  );
+  return accessRuleSummarySchema.parse(body);
+}
+
+export async function revokeDossierAccessRule(dossierId: string, ruleId: string): Promise<void> {
+  await apiClient.delete<void>(`/dossiers/${dossierId}/access-rules/${ruleId}`);
 }
 
 export { DOSSIER_PAGE_SIZE_DEFAULT };

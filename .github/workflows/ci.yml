@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - main
+    # A release tag is what the production host checks out, so it is also what
+    # has to produce the images that host runs.
+    tags:
+      - "v*"
 
 permissions:
   contents: read
@@ -16,9 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://dossier_calm:replace-me-local-only@localhost:5432/dossier_calm
+      REDIS_URL: redis://localhost:6379
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: dossier_calm
           POSTGRES_USER: dossier_calm
@@ -27,6 +32,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U dossier_calm -d dossier_calm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -63,14 +77,107 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      # Outside the Turbo graph: the corpus extractor is a standalone script,
+      # and it decides which article number a paragraph of law is filed under.
+      - name: Legal extraction tests
+        run: pnpm legal:fetch:test
+
       - name: Build
         run: pnpm build
+
+      - name: Install browser
+        run: pnpm --filter @dossier-calm/e2e e2e:install
+
+      - name: Browser acceptance tests
+        run: pnpm test:e2e
+
+      # A browser failure is unreadable from the log alone; the trace and the
+      # screenshot Playwright already wrote are what says which step broke.
+      - name: Keep the browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Migration schema validation
         run: pnpm --filter @dossier-calm/database prisma:validate
 
       - name: Dependency audit
         run: pnpm audit --audit-level high
+
+  images:
+    name: Container images
+    runs-on: ubuntu-latest
+    # A production image that does not build is found at delivery time
+    # otherwise: the quality gate compiles the workspace, never the images the
+    # client actually runs (docs/runbooks/first-client-delivery.md).
+    #
+    # On a branch or tag push the same build is also published, so the single
+    # production host pulls a tested image instead of compiling the workspace
+    # next to the database it is serving.
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, worker, web]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # A pull request from a fork cannot be trusted with a registry token, and
+      # nothing should be published from a proposal in any case.
+      - name: Log in to the container registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # `type=raw` with the commit sha is the tag the deployment pins to: a
+      # release tag can be moved, a digest-backed sha tag cannot.
+      - name: Choose tags for ${{ matrix.image }}
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=raw,value=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.title=dossier-calm ${{ matrix.image }}
+
+      - name: Build ${{ matrix.image }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/${{ matrix.image }}.Dockerfile
+          push: ${{ github.event_name == 'push' }}
+          load: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+      - name: Report what was published
+        if: github.event_name == 'push'
+        run: |
+          {
+            echo "### \`${{ matrix.image }}\` published"
+            echo
+            printf '%s\n' '${{ steps.meta.outputs.tags }}' | sed 's/^/- `/;s/$/`/'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   secrets:
     name: Secret scan

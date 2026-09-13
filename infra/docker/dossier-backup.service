@@ -1,0 +1,10 @@
+[Unit]
+Description=Quiesced Dossier database and document backup
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/dossier-calm
+ExecStart=/bin/bash infra/scripts/backup-pair.sh
+TimeoutStartSec=infinity
+UMask=0077

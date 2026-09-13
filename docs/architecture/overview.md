@@ -10,9 +10,9 @@ The repository is now a pnpm workspace managed by Turborepo.
 
 ```text
 apps/
-  web/       Existing frontend prototype, Vite + TanStack Start
-  api/       NestJS HTTP API skeleton with health/readiness/version endpoints
-  worker/    Background worker skeleton with health/readiness endpoints
+  web/       Arabic web application, Vite + TanStack Start
+  api/       NestJS modular monolith serving /api/v1
+  worker/    Background worker: deadline reminders, health/readiness
 packages/
   config/          Runtime environment validation
   contracts/       Shared API/domain schemas
@@ -24,13 +24,14 @@ packages/
 infra/docker/      Local dependency services
 ```
 
-The web app remains a frontend-validation prototype and still uses fictional
-local data under `apps/web/src/lib/mock-data.ts`. It does not enforce real
-authorization or persistence.
+The web app reads and writes through the API on every screen; the fictional
+`apps/web/src/lib/mock-data.ts` it started from no longer exists. It hides
+controls the caller has no permission for, but the enforcement point is the
+API, never the browser.
 
-The API, worker, database, and infrastructure packages are the beginning of the
-production foundation. They are buildable scaffolds, not complete product
-modules.
+The API, worker, database, and infrastructure packages carry the implemented
+product modules. Not every planned module exists — `docs/product/features.md`
+states, screen by screen, what is backed by the API and what is not.
 
 ## Local Dependencies
 

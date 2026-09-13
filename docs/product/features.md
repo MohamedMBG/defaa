@@ -58,17 +58,19 @@ The sidebar lists only modules with a working route — no disabled placeholders
 Section order follows `AGENTS.md` §4; unimplemented entries are omitted, not
 stubbed.
 
-| Sidebar (Arabic)  | Route                | Section          |
-| ----------------- | -------------------- | ---------------- |
-| لوحة التحكم       | `index.tsx`          | core work        |
-| الموكلون          | `clients.index.tsx`  | core work        |
-| الأطراف           | `parties.index.tsx`  | core work        |
-| الملفات           | `dossiers.index.tsx` | core work        |
-| الجلسات والمواعيد | `calendrier.tsx`     | core work        |
-| المهام            | `taches.tsx`         | core work        |
-| الوثائق           | `documents.tsx`      | core work        |
-| المساعدون         | `equipe.tsx`         | office (divider) |
-| الإعدادات         | `parametres.tsx`     | pinned bottom    |
+| Sidebar (Arabic)  | Route                    | Section          |
+| ----------------- | ------------------------ | ---------------- |
+| لوحة التحكم       | `index.tsx`              | core work        |
+| الموكلون          | `clients.index.tsx`      | core work        |
+| الأطراف           | `parties.index.tsx`      | core work        |
+| الملفات           | `dossiers.index.tsx`     | core work        |
+| الجلسات والمواعيد | `calendrier.tsx`         | core work        |
+| المهام            | `taches.tsx`             | core work        |
+| الوثائق           | `documents.tsx`          | core work        |
+| التبليغ           | `notification-files.tsx` | core work        |
+| التنفيذ           | `enforcement-files.tsx`  | core work        |
+| المساعدون         | `equipe.tsx`             | office (divider) |
+| الإعدادات         | `parametres.tsx`         | pinned bottom    |
 
 Hearings and appointments share one screen (`الجلسات والمواعيد`) because there is
 one calendar route; splitting them into `الجلسات` and `المواعيد` waits for a
@@ -76,8 +78,8 @@ dedicated hearings screen. `تسجيل الخروج` is live in both the account
 the sidebar footer: it calls `POST /api/v1/auth/logout` through `useSession` and
 is disabled only while that request is in flight.
 
-Not in the sidebar because they are not built: التبليغ، التنفيذ، النماذج
-القانونية، المصاريف والأتعاب، التقارير، الأرشيف.
+Not in the sidebar because they are not built: النماذج القانونية،
+التقارير، الأرشيف.
 
 Routes keep their existing English/French file names (`clients`, `dossiers`,
 `calendrier`, `taches`, `equipe`, `parametres`). Route identifiers are source
@@ -191,13 +193,11 @@ client is a party in their files, most parties are not clients.
   table.
 - Implemented: party detail showing only the fields that party has, and
   **الملفات المرتبطة** filtered to the files the viewer may open.
-- Not wired: creating and editing a party. `POST /parties`, `PATCH /parties/:id`,
-  and `DELETE /parties/:id` are implemented in the API, but `إضافة طرف` on the
-  list and `تعديل` on the detail render **disabled** with the
-  `parties.write.soon` tooltip rather than opening a form that cannot save.
-  `components/party-form.tsx`, `lib/party-form-values.ts` (including
-  `validatePartyForm` against `partyCreateSchema`), and the duplicate-hint design
-  exist ahead of that wiring and are not mounted by any route yet.
+- Implemented: creating and editing a party. `POST /parties` and
+  `PATCH /parties/:id` are permission-gated in the API and wired to the Arabic
+  list/detail forms. Editing preserves the stored party type and sends only
+  global identity fields; dossier roles remain separate case-party data.
+  `DELETE /parties/:id` remains the audited archive operation.
 - When the form lands, editing a party changes global identity only. A legal role
   is unreachable from it — that is a case-party edit.
 
@@ -309,15 +309,16 @@ require hunting through tabs. Each action is gated on the permission the API
 would enforce: `إضافة جلسة` (`hearing.manage`), `إضافة مهمة` (`task.manage`),
 `رفع وثيقة` (`document.upload`), and `إضافة طرف` (`party.manage`, which switches
 to the الأطراف tab). `إضافة جلسة` and `إضافة مهمة` open their persisted
-dossier-scoped workflows; `رفع وثيقة` raises a demo toast because no document
-backend exists, and `إضافة طرف` lands on a tab whose own add control is disabled
-until the case-party writes are wired.
+dossier-scoped workflows; `رفع وثيقة` opens the real upload dialog, and
+`إضافة طرف` lands on a tab whose own add control is disabled until the
+case-party writes are wired.
 
-`إنشاء ملف تبليغ` and `إنشاء ملف تنفيذ` are rendered **disabled**, with a
-tooltip saying the module is not active yet. They are first-class records in
-`AGENTS.md` §2 with no model, service, or screen behind them. Showing them
-disabled makes the intended workflow visible without shipping a control that
-silently does nothing; they become live when those modules land.
+`إنشاء ملف تبليغ` and `إنشاء ملف تنفيذ` are still rendered **disabled** here,
+with a tooltip saying the module is not active yet. Both modules now exist —
+model, service, permissions, API, and their own Arabic screens under
+`/notification-files` and `/enforcement-files` — but creating one **from the
+file screen**, pre-filled with this dossier, is not wired. The tooltip
+overstates the gap and the buttons stay inert until that path is built.
 
 ### الآجال tab
 
@@ -432,17 +433,24 @@ Route: `apps/web/src/routes/taches.tsx`
 
 Route: `apps/web/src/routes/documents.tsx`
 
-- Demo: the table renders fictional rows from `apps/web/src/lib/mock-data.ts`
-  with dossier, document name, source classification, version, and upload date,
-  plus an empty state. The upload dialog validates file type (PDF, DOCX, DOC,
-  JPG, PNG) and size (20 MB max) and requires a file to be selected before
-  submission. Upload is a coming-soon placeholder — it shows a toast, does not
-  insert fabricated rows, and does not write to localStorage. Accessible labels
-  are provided on the search input, filter controls, and form fields.
-- There is no documents module in `apps/api` and no document model in the Prisma
-  schema, so this screen — and the الوثائق tab on a dossier, which filters the
-  same fixture — has nothing to wire to. Secure storage and versioning are listed
-  under **Not Built** below.
+- Implemented: the table lists real documents from `GET /api/v1/documents`
+  with dossier, document name, source classification, status, version, and
+  upload date, plus a genuine empty state. `mock-data.ts` is gone.
+- Implemented: the upload dialog validates file type (PDF, DOCX, DOC, JPG, PNG)
+  and size (20 MB max) client-side, and the API checks the content type again
+  server-side before anything reaches storage. Uploads go to S3-compatible
+  storage through `StorageService`. Accessible labels are provided on the
+  search input, filter controls, and form fields.
+- Implemented: every uploaded file is scanned by clamd before it is written.
+  An infected file is refused, and when scanning is enabled but the scanner
+  cannot be reached the upload fails closed rather than storing an unscanned
+  file.
+- Implemented: uploading a replacement for an existing document keeps the
+  earlier version instead of overwriting it, and the version chain stays
+  downloadable.
+- Implemented: status moves DRAFT → REVIEWED → APPROVED → SUBMITTED, one
+  transition at a time, each gated on its own permission and audited. A
+  submitted document has no further transition.
 
 ## المساعدون
 
@@ -453,11 +461,19 @@ Route: `apps/web/src/routes/equipe.tsx`
   employs.
 - Implemented: the access-mode radios and permission switches persist through
   `PATCH /api/v1/memberships/:id`. The API is the enforcement point
-  (`docs/security/permissions.md`); the screen shows what it stores and hides no
-  control that the server would ignore.
-- Not wired: inviting a member (`POST /invitations`) and revoking an invitation
-  (`POST /invitations/:id/revoke`). Both endpoints exist; there is no UI for
-  either, so a new assistant is still onboarded out of band.
+  (`docs/security/permissions.md`). The detail panel exposes the actual
+  functional grants as Arabic-labelled checkboxes and saves the complete
+  reviewed set; the server still prevents self-editing and granting a capability
+  the administrator does not hold.
+- Implemented: the add-assistant dialog sends `POST /api/v1/team/invitations`
+  and the pending-invitation row can revoke through
+  `POST /api/v1/team/invitations/:id/revoke`.
+- Implemented: a dossier shows **الوصول إلى الملف** only to a member with
+  `dossier.manage_access`. It lists existing explicit ALLOW/DENY rules and can
+  create, switch, or revoke one for another member, always with a required
+  reason. This is how the office selects which assistants can see one specific
+  file; it is not a client-side filter and the API rechecks access and policy on
+  each request.
 
 ## الإعدادات
 
@@ -482,33 +498,63 @@ the MOWAKIL mark, and every download is audited.
 
 ## Not Built
 
-Secure file storage and document versioning, appointments as their own screen,
-notification files (ملف التبليغ), enforcement files (ملف التنفيذ), legal
-templates, procedural deadlines and law 58.25 rules, Word generation, reports,
-archive, notification delivery, and AI features are deferred
-to later production milestones.
+Deferred: appointments as their own screen, legal templates, procedural
+deadlines and law 58.25 rules, reports, archive, and notification delivery to
+the recipient. Uploading a new version of a document is wired, and each version
+is its own row that stays listable and downloadable, but there is no grouped
+history view of one document's versions.
+
+Notification and enforcement files have tenant-scoped APIs, Arabic index and
+create screens, document attachments, and audited Arabic-font PDF and
+Word-compatible exports. What remains is a richer template editor and the
+dossier-tab surface: the quick actions on the file screen are still disabled
+because creating either record pre-filled from a dossier is not wired.
 
 Authentication, authorization, tenancy, parties, clients, dossiers, hearings,
 deadlines, and tasks are implemented in `apps/api`. Two different gaps remain,
 and this catalogue distinguishes them per screen:
 
-- **No backend at all** — documents (screen, upload dialog, and the dossier
-  documents tab) remain deferred. Settings, notifications, and dossier
-  activity are backed by the API.
-- **Backend implemented, UI not wired** — client create/edit/archive and file
-  attachment, party create/edit and case-party linking, invitations, dossier
-  delete, assignments, and dossier access rules including emergency access.
-  Hearing, deadline, and task writes are wired.
+- **No backend at all** — none of the shipped screens is in this state any
+  more. Documents, settings, notifications, and dossier activity are all
+  backed by the API.
+- **Backend implemented, UI not wired** — dossier assignments and emergency
+  access recovery. Client, party, invitation, ordinary dossier-access, hearing,
+  deadline, and task writes are wired.
 
 ## المساعد القانوني
 
-توفّر صفحة **المساعد القانوني** (`/legal-assistant`) بحثاً داخلياً باللغة العربية داخل قاعدة المعرفة القانونية المغربية المرفقة. يمر السؤال عبر تطبيع عربي، وتصنيف مجال ونيّة، وتوسيع للمفاهيم، وترتيب واعٍ بالمجال والنفاذ، وفحص صلة قبل عرض أي سند. يعرض المسار نتائج المصدر المفهرس، ورقم القانون، وحالة النفاذ، وعدد الجريدة الرسمية، وتاريخ النشر، ورابط المصدر الرسمي.
+صفحة **المساعد القانوني** (`/legal-assistant`) تسأل `POST /api/v1/legal/ask`
+داخل قاعدة المعرفة القانونية المغربية المخزَّنة في `legal_chunks`. الجواب
+يُبنى من نصوص مسترجَعة، لا من ذاكرة النموذج.
 
-### قواعد الاستخدام الحالية
+- الاسترجاع يجمع ثلاث طرق: حلّ الإحالات الصريحة عبر فهرس القوانين وأسمائها
+  المختصرة، والبحث النصي الكامل في الصيغة العربية المطبَّعة، والبحث الدلالي
+  عبر pgvector. تُدمج النتائج ثم يعاد ترتيبها، ويمر كل مقطع على فحص صلة قبل
+  أن يصل إلى النموذج.
+- البحث الدلالي مشروط بضبط مزوّد embeddings (`EMBEDDING_PROVIDER`). قيمته
+  الافتراضية `none`، وعندها يعمل الاسترجاع بالإحالة الصريحة والبحث النصي
+  وحدهما، باستدعاء أضعف ودون أي اعتماد خارجي.
+- لا يرى النموذج اسم قانون ولا رقم فصل: يتلقّى معرّفات مبهمة (`SOURCE_1`,
+  `SOURCE_2`) للمقاطع المزوَّد بها فقط، وكل إحالة لا تقابل مقطعاً تُرفض قبل
+  عرض الجواب. وإذا لم تكفِ المصادر، يصرّح المساعد بالفجوة بدل الإجابة من فصل
+  مجاور.
+- النسخ المنسوخة تبقى مخزَّنة: سؤال عن واقعة سنة 2019 يُجاب من النص النافذ
+  حينها، لا من تعديل لاحق.
 
-- لا يقدّم المساعد استشارة قانونية نهائية ولا يجيب من خارج المصادر المفهرسة.
-- لا يعتمد غياب السند على التطابق الحرفي فقط: أسئلة الدين، وصحة العقد، وآجال الطعن تحصل على توجيه حذر أو فجوة معرفية دقيقة، ولا تُستبدل بنصوص غير مرتبطة.
-- لا تظهر بطاقة المصدر إلا بعد اجتياز فحص الصلة والمجال والاختصاص والنفاذ؛ ويمنع الفحص النهائي إسناد مادة إلى جواب لا تؤيده.
-- لا يحسب المساعد آخر يوم للطعن من تاريخ التبليغ وحده، ولا يغيّر النص النافذ بأثر رجعي.
-- يجب على المحامي مراجعة آخر نسخة من الجريدة الرسمية والتحقق من تاريخ النفاذ قبل اعتماد أي نتيجة.
-- قاعدة البداية الحالية فهرس محدود للقانونين 58.25 و03.23 كما وردا في ملف `morocco_lawyer_chatbot_rag_starter_v1 (1)`؛ لا يوجد حالياً توليد LLM أو embedding/vector store أو full-text service. تفاصيل المسار والحدود والعتبات في `docs/architecture/legal-assistant-retrieval.md`. توسيع الفهرس أو إضافة توليد نصي آمن يتطلب مصدر خدمة واختبارات ومراجعة صلاحيات مستقلة.
+### حدود التغطية الحالية
+
+- المتن يضم ستة قوانين محمَّلة من بوابة عدالة التابعة لوزارة العدل
+  (`adala.justice.gov.ma`): المسطرة المدنية (58.25)، ومدونة الأسرة، ومدونة
+  الحقوق العينية، والتنظيم القضائي، وقانونا الكراء السكني والمهني والكراء
+  التجاري — نحو 1600 مادة.
+- كل هذه النصوص مسجَّلة `IMPORTED_UNVERIFIED`: استُخرجت من ملف رسمي ولم
+  تُقابَل بعد بالمنشور مادة مادة. الشاشة تعرض هذه الحالة ولا تخفيها.
+- بقية القوانين الستة عشر في `legal-data/catalog.json` — ومنها قانون
+  الالتزامات والعقود والقانون الجنائي — لها هوية وأسماء مختصرة بلا نص، فالسؤال
+  عنها يُرجع فجوة معرفية لا جواباً. تعرض الشاشة التغطية الفعلية عبر
+  `GET /api/v1/legal/codes` بدل ترك المستعمل يستنتجها.
+- المساعد لا يقدّم استشارة قانونية نهائية. على المحامي مراجعة آخر نسخة من
+  الجريدة الرسمية والتحقق من تاريخ النفاذ قبل اعتماد أي نتيجة.
+
+تفاصيل المسار والعتبات في `docs/architecture/legal-assistant-retrieval.md`
+و ADR 0016.

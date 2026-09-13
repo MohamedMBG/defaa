@@ -22,20 +22,46 @@ The product promise is:
 This is not a production-ready legal system yet.
 
 - `apps/web` is a TanStack Start application with native email/password session
-  handling; legacy OIDC remains optional, and
-  API-backed team, party, client, dossier, hearing, deadline, task, calendar,
-  and dashboard workflows. Document and several office-operation screens still
-  contain explicitly fictional placeholders.
+  handling; legacy OIDC remains optional, and API-backed team, custom-role,
+  party, client, dossier, document, hearing, deadline, task, calendar, finance,
+  and dashboard workflows. No screen renders fixture data any more.
 - `apps/api` is a NestJS modular monolith with secure sessions, tenant and
   per-dossier authorization, validation, audit events, and the implemented
   legal-domain resources above.
-- `apps/worker` currently exposes its health boundary; reminder delivery and
-  document-processing jobs are not implemented.
+- `apps/worker` exposes its health boundary and delivers deadline reminders
+  over SMTP when `DEADLINE_REMINDERS_ENABLED=true`. Document-processing jobs
+  are not implemented. Uploaded documents are scanned by ClamAV before storage;
+  production configuration refuses to start without the scanner endpoint.
 - `packages/database` contains the tenant-owned Prisma schema, forward-only
   migrations, forced PostgreSQL RLS, and database-backed isolation tests.
-- `packages/config` validates OIDC/session settings. Secure document storage,
-  notification/enforcement files, finances, templates, reporting, backup
-  automation, and production deployment remain incomplete.
+- `packages/config` validates session, storage, mail, and legal-knowledge
+  settings. Notification and enforcement files now have tenant- and
+  dossier-scoped APIs, Arabic index/create screens, audited document
+  attachments, and Arabic-font PDF/Word-compatible exports. Rich legal
+  template editing, reporting, and archiving remain unimplemented.
+- Deployment exists: `infra/docker/docker-compose.prod.yml` plus one image per
+  process, described in `docs/runbooks/deployment.md`. It is a single-host
+  stack. Containers log to the host journal, backups capture the database and
+  the document bytes together as one verified pair, and a systemd timer pages an
+  HTTPS receiver when a container, the reminder loop, a backup, the disk, or the
+  licence expiry needs attention. There are no time-series metrics and no
+  dashboard, the off-host copy of a backup is manual, and none of it has run on
+  a real host yet. CI builds the three images on every pull request and
+  publishes them to `ghcr.io` for `main` and every `v*` tag.
+- Licences are issued offline and verified by signature; issuing, delivering and
+  renewing one is `docs/runbooks/licensing.md`. At expiry a cabinet keeps reads,
+  downloads and sign-in and stops being able to save operational records.
+- The Moroccan legal knowledge base is wired end to end and its corpus now
+  holds six codes downloaded from the Ministry of Justice portal
+  (`adala.justice.gov.ma`): civil procedure (58.25), the family code, real
+  rights, judicial organisation, and the two lease laws — about 1,600 articles
+  in `legal-data/legislation/`. Every one of them is stored as
+  `IMPORTED_UNVERIFIED`: the text was extracted from the official PDF and has
+  not been read against the publication article by article, and the assistant
+  says so on screen. The other ten codes in `legal-data/catalog.json` — among
+  them the code of obligations and contracts and the penal code — have an
+  identity and aliases but no text, so questions about them still return a
+  knowledge gap.
 
 ## Requirements
 
@@ -68,6 +94,7 @@ pnpm dev:infra    # start Docker Compose and wait for it to become healthy
 pnpm dev:web      # Arabic web application
 pnpm dev:api      # NestJS API
 pnpm dev:worker   # worker health server
+pnpm --filter @dossier-calm/web preview  # preview the built Cloudflare worker locally
 pnpm lint
 pnpm typecheck
 pnpm test
@@ -112,6 +139,7 @@ infra/docker/
 - `docs/product/domain-model.md` - canonical domain hierarchy.
 - `docs/product/features.md` - implemented and deferred feature catalogue.
 - `docs/runbooks/local-development.md` - local setup and health checks.
+- `docs/runbooks/deployment.md` - production stack, releases, and backups.
 - `docs/security/permissions.md` - current authorization status and target
   evaluation order.
 - `docs/testing/strategy.md` - current and upcoming test coverage.

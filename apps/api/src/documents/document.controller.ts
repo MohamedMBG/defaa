@@ -3,6 +3,7 @@ import {
   DOCUMENT_MAX_SIZE_MB,
   documentListQuerySchema,
   documentRenameSchema,
+  documentStatusUpdateSchema,
   documentUploadSchema,
   type DocumentValidationIssue,
 } from "@dossier-calm/contracts";
@@ -116,6 +117,26 @@ function storageUnavailable(requestId: string): ProblemDetailsException {
     title: "Document storage unavailable",
     detail:
       "Object storage is not configured. Set S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY.",
+    requestId,
+  });
+}
+
+function malwareUnavailable(requestId: string): ProblemDetailsException {
+  return new ProblemDetailsException({
+    status: 503,
+    code: "SERVICE_UNAVAILABLE",
+    title: "Document security scanner unavailable",
+    detail: "The malware scanner is unavailable. The document was not stored.",
+    requestId,
+  });
+}
+
+function invalidTransition(requestId: string): ProblemDetailsException {
+  return new ProblemDetailsException({
+    status: 409,
+    code: "CONFLICT",
+    title: "Invalid document transition",
+    detail: "The document is not in the state required for this action.",
     requestId,
   });
 }
@@ -256,6 +277,15 @@ export class DocumentController {
     });
     if (outcome.status === "DOSSIER_NOT_FOUND") throw notFound(requestId);
     if (outcome.status === "INTERNAL_NOT_PERMITTED") throw internalNotPermitted(requestId);
+    if (outcome.status === "MALWARE_DETECTED") {
+      throw invalidFile(
+        requestId,
+        "MALWARE_DETECTED",
+        "document.error.malware",
+        "The document was rejected by the malware scanner.",
+      );
+    }
+    if (outcome.status === "SCANNER_UNAVAILABLE") throw malwareUnavailable(requestId);
     return outcome.document;
   }
 
@@ -272,6 +302,46 @@ export class DocumentController {
     const outcome = await this.documents.update(this.context(request), id, parsed.data);
     if (outcome.status === "NOT_FOUND") throw notFound(requestId);
     if (outcome.status === "INTERNAL_NOT_PERMITTED") throw internalNotPermitted(requestId);
+    return outcome.document;
+  }
+
+  @Post("documents/:id/review")
+  @RequirePermission("document.review")
+  async review(@Req() request: TenantRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.transition(request, id, body, "REVIEWED", "document.review");
+  }
+
+  @Post("documents/:id/approve")
+  @RequirePermission("document.approve")
+  async approve(@Req() request: TenantRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.transition(request, id, body, "APPROVED", "document.approve");
+  }
+
+  @Post("documents/:id/submit")
+  @RequirePermission("document.submit")
+  async submit(@Req() request: TenantRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.transition(request, id, body, "SUBMITTED", "document.submit");
+  }
+
+  private async transition(
+    request: TenantRequest,
+    id: string,
+    body: unknown,
+    next: "REVIEWED" | "APPROVED" | "SUBMITTED",
+    permission: "document.review" | "document.approve" | "document.submit",
+  ): Promise<DocumentSummary> {
+    const requestId = resolveRequestId(request);
+    const parsed = documentStatusUpdateSchema.safeParse(body ?? {});
+    if (!parsed.success) throw validationFailed(requestId, parsed.error.issues);
+    const outcome = await this.documents.transition(
+      this.context(request),
+      id,
+      next,
+      permission,
+      parsed.data,
+    );
+    if (outcome.status === "NOT_FOUND") throw notFound(requestId);
+    if (outcome.status === "INVALID_TRANSITION") throw invalidTransition(requestId);
     return outcome.document;
   }
 

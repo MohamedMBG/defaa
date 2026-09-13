@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, messageKeyFor } from "@/lib/api/errors";
 import { getSettings, updateSettings, type Settings } from "@/lib/api/settings";
 import { can } from "@/lib/session";
+import { LicensePanel } from "@/components/license-panel";
 
 export const Route = createFileRoute("/parametres")({
   head: () => ({
@@ -105,6 +106,7 @@ function SettingsPage() {
           )}
         </div>
 
+        <LicensePanel />
         <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-8">
           <Section title={t("settings.identity")}>
             <Field label={t("settings.identity.name")} htmlFor="settings-name">

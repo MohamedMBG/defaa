@@ -857,15 +857,97 @@ describeDb("dossier access rules", () => {
       expect(rule.reason).toContain(justification);
     });
 
+    // Four contenders rather than two, so at least one of them reliably loses
+    // the unique constraint and takes the recovery branch. Which ordering the
+    // scheduler picks does not matter: the invariant is the same either way.
+    // PostgreSQL aborts a transaction on the violation, so that branch only
+    // works behind a savepoint — see the savepoint test in
+    // `prisma.service.integration.test.ts`.
     it("concurrent recovery still yields exactly one rule", async () => {
       const dossierId = await strandedDossier();
 
-      const [a, b] = await Promise.all([
-        accessRules.recoverEmergencyAccess(ownerContext(), dossierId, { justification }),
-        accessRules.recoverEmergencyAccess(ownerContext(), dossierId, { justification }),
-      ]);
+      const outcomes = await Promise.all(
+        Array.from({ length: 4 }, () =>
+          accessRules.recoverEmergencyAccess(ownerContext(), dossierId, { justification }),
+        ),
+      );
 
-      expect([a.status, b.status]).toEqual(["OK", "OK"]);
+      expect(outcomes.map((outcome) => outcome.status)).toEqual(["OK", "OK", "OK", "OK"]);
+      expect(
+        await prisma.dossierAccessRule.count({
+          where: { dossierId, membershipId: lawyerMembershipA },
+        }),
+      ).toBe(1);
+      // Exactly one of them wrote it; the rest reported the rule they found.
+      expect(outcomes.filter((outcome) => outcome.status === "OK" && outcome.created)).toHaveLength(
+        1,
+      );
+    });
+
+    /**
+     * The branch above only runs when the other administrator's insert commits
+     * inside the window between this call's read and its own insert, and the
+     * scheduler will not reproduce that on demand — it did not, on the machine
+     * this was written on, while failing in CI.
+     *
+     * So the window is opened deliberately: the service is handed a transaction
+     * client whose `dossierAccessRule.create` commits the competing rule on
+     * another connection first. What that pins is the recovery itself. Postgres
+     * aborts a transaction on the constraint violation, so without the savepoint
+     * around the insert, the read that recovers from it answers
+     * `25P02 current transaction is aborted` and break-glass fails outright — at
+     * the one moment two administrators are both trying to reach a stranded
+     * confidential file.
+     */
+    it("reports the rule another administrator committed inside the write window", async () => {
+      const dossierId = await strandedDossier();
+      const competingReason = `${EMERGENCY_ACCESS_REASON_PREFIX}the other managing partner`;
+
+      // Only `withTenant`: it is all `recoverEmergencyAccess` reaches for, and
+      // the real client must not be touched — it is shared with every other
+      // test in this file.
+      const racing = {
+        withTenant: (cabinetId: string, work: (tx: never) => Promise<unknown>) =>
+          prisma.withTenant(cabinetId, (tx) => {
+            const rules = tx.dossierAccessRule;
+            const intercepted = new Proxy(rules, {
+              get(target, key) {
+                if (key !== "create") return Reflect.get(target, key);
+                return async (args: Parameters<typeof rules.create>[0]) => {
+                  // Superuser client, separate connection, committed before the
+                  // service's own insert is attempted.
+                  await prisma.dossierAccessRule.create({
+                    data: {
+                      cabinetId: cabinetA,
+                      dossierId,
+                      membershipId: lawyerMembershipA,
+                      effect: "ALLOW",
+                      reason: competingReason,
+                    },
+                  });
+                  return rules.create(args);
+                };
+              },
+            });
+            const client = new Proxy(tx, {
+              get: (target, key) =>
+                key === "dossierAccessRule" ? intercepted : Reflect.get(target, key),
+            });
+            return work(client as never);
+          }),
+      } as unknown as PrismaService;
+
+      const outcome = await new DossierAccessRuleService(
+        racing,
+        audit,
+        resolver,
+      ).recoverEmergencyAccess(ownerContext(), dossierId, { justification });
+
+      expect(outcome.status).toBe("OK");
+      if (outcome.status !== "OK") return;
+      // It lost the race and says so, reporting the rule that exists.
+      expect(outcome.created).toBe(false);
+      expect(outcome.rule.reason).toBe(competingReason);
       expect(
         await prisma.dossierAccessRule.count({
           where: { dossierId, membershipId: lawyerMembershipA },

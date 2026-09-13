@@ -1,7 +1,7 @@
-import { type DocumentSource } from "@dossier-calm/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { type DocumentSource, type DocumentStatus } from "@dossier-calm/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, FileText, Plus, Search, ShieldAlert, X } from "lucide-react";
+import { Download, FileText, Plus, RefreshCw, Search, ShieldAlert, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
@@ -23,14 +23,18 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DOCUMENT_PAGE_SIZE_DEFAULT,
+  approveDocument,
   documentContentUrl,
   listDocuments,
+  reviewDocument,
+  submitDocument,
   type DocumentSummary,
 } from "@/lib/api/documents";
 import { DOSSIER_PAGE_SIZE_DEFAULT, listDossiers } from "@/lib/api/dossiers";
 import { CABINET_DEFAULT_TIME_ZONE, formatZonedDate } from "@/lib/calendar-week";
 import { useI18n } from "@/lib/i18n";
 import { can } from "@/lib/session";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/documents")({
   head: () => ({
@@ -55,6 +59,13 @@ const sourceTone: Record<DocumentSource, "navy" | "gold" | "warning" | "success"
   INTERNAL: "neutral",
 };
 
+const statusTone: Record<DocumentStatus, "navy" | "gold" | "warning" | "success"> = {
+  DRAFT: "warning",
+  REVIEWED: "navy",
+  APPROVED: "success",
+  SUBMITTED: "gold",
+};
+
 function DocumentsPage() {
   const { t } = useI18n();
   const canView = can("document.view");
@@ -62,6 +73,7 @@ function DocumentsPage() {
   const canDownload = can("document.download");
 
   const [open, setOpen] = useState(false);
+  const [replaceDocument, setReplaceDocument] = useState<DocumentSummary | null>(null);
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState<DocumentSource | "all">("all");
 
@@ -105,7 +117,7 @@ function DocumentsPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1400px]">
+      <div className="app-page">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-display text-3xl text-foreground md:text-4xl">
@@ -234,6 +246,11 @@ function DocumentsPage() {
                         document={document}
                         dossierRef={refs.get(document.dossierId) ?? "—"}
                         canDownload={canDownload}
+                        canUpload={canUpload}
+                        onReplace={(value) => {
+                          setReplaceDocument(value);
+                          setOpen(true);
+                        }}
                       />
                     ))}
                   </tbody>
@@ -250,7 +267,18 @@ function DocumentsPage() {
         )}
       </div>
 
-      {canUpload && <DocumentUploadDialog open={open} onOpenChange={setOpen} dossiers={dossiers} />}
+      {canUpload && (
+        <DocumentUploadDialog
+          open={open}
+          onOpenChange={(value) => {
+            setOpen(value);
+            if (!value) setReplaceDocument(null);
+          }}
+          dossiers={dossiers}
+          dossierId={replaceDocument?.dossierId}
+          previousDocumentId={replaceDocument?.id}
+        />
+      )}
     </AppLayout>
   );
 }
@@ -259,12 +287,38 @@ function DocumentRow({
   document,
   dossierRef,
   canDownload,
+  canUpload,
+  onReplace,
 }: {
   document: DocumentSummary;
   dossierRef: string;
   canDownload: boolean;
+  canUpload: boolean;
+  onReplace: (document: DocumentSummary) => void;
 }) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const transition = useMutation({
+    mutationFn: () =>
+      document.status === "DRAFT"
+        ? reviewDocument(document.id)
+        : document.status === "REVIEWED"
+          ? approveDocument(document.id)
+          : submitDocument(document.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      toast.success(t("documents.toast.statusUpdated"));
+    },
+    onError: () => toast.error(t("documents.error.status")),
+  });
+  const nextPermission =
+    document.status === "DRAFT"
+      ? "document.review"
+      : document.status === "REVIEWED"
+        ? "document.approve"
+        : "document.submit";
+  const canTransition = document.status !== "SUBMITTED" && can(nextPermission);
+
   return (
     <tr className="hover:bg-accent/50">
       <td className="px-4 py-3">
@@ -274,6 +328,9 @@ function DocumentRow({
           {document.isInternal && (
             <StatusChip tone="neutral">{t("documents.internal.badge")}</StatusChip>
           )}
+          <StatusChip tone={statusTone[document.status]}>
+            {t(`documents.status.${document.status}`)}
+          </StatusChip>
         </div>
       </td>
       <td className="px-4 py-3 font-mono text-xs text-navy">{dossierRef}</td>
@@ -294,6 +351,21 @@ function DocumentRow({
             <a href={documentContentUrl(document.id)} download={document.name}>
               <Download className="me-1 h-3.5 w-3.5" /> {t("documents.download")}
             </a>
+          </Button>
+        )}
+        {canUpload && (
+          <Button variant="ghost" size="sm" onClick={() => onReplace(document)}>
+            <RefreshCw className="me-1 h-3.5 w-3.5" /> {t("documents.newVersion")}
+          </Button>
+        )}
+        {canTransition && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={transition.isPending}
+            onClick={() => transition.mutate()}
+          >
+            {t(`documents.action.${document.status}`)}
           </Button>
         )}
       </td>

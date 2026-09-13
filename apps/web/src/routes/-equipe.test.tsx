@@ -24,6 +24,7 @@ vi.mock("@/lib/api/team", async () => {
     listInvitations: vi.fn(),
     createInvitation: vi.fn(),
     revokeInvitation: vi.fn(),
+    listCustomRoles: vi.fn(),
   };
 });
 
@@ -58,6 +59,7 @@ vi.mock("@/lib/session", async () => {
 });
 
 import {
+  listCustomRoles,
   listMemberships,
   updateMembership,
   listInvitations,
@@ -75,6 +77,7 @@ const mockedListInvitations = vi.mocked(listInvitations);
 const mockedCreateInvitation = vi.mocked(createInvitation);
 const mockedRevokeInvitation = vi.mocked(revokeInvitation);
 const mockedCan = vi.mocked(can);
+const mockedListCustomRoles = vi.mocked(listCustomRoles);
 
 const OTHER_MEMBERSHIP_ID = "22222222-2222-2222-2222-222222222222";
 
@@ -87,6 +90,7 @@ function member(overrides: Partial<MembershipSummary> = {}): MembershipSummary {
     rolePreset: "LEGAL_ASSISTANT",
     accessMode: "ASSIGNED_ONLY",
     language: "ar",
+    customRoleId: null,
     permissions: ["dossier.view", "client.view"],
     ...overrides,
   };
@@ -126,11 +130,20 @@ async function openPanelFor(name: string) {
 }
 
 beforeEach(() => {
+  // Radix Select and TanStack Router use these browser APIs; jsdom deliberately
+  // leaves them unimplemented.
+  Object.defineProperty(window, "scrollTo", { value: vi.fn(), writable: true });
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    value: vi.fn(),
+    writable: true,
+  });
   mockedList.mockReset();
   mockedUpdate.mockReset();
   mockedListInvitations.mockReset();
   mockedCreateInvitation.mockReset();
   mockedRevokeInvitation.mockReset();
+  mockedListCustomRoles.mockReset();
+  mockedListCustomRoles.mockResolvedValue([]);
   mockedCan.mockReset();
   // Default to empty invitations list
   mockedListInvitations.mockResolvedValue([]);
@@ -251,8 +264,25 @@ describe("membership panel", () => {
     renderPage();
     await openPanelFor("سلمى المرابط");
 
-    expect(await screen.findByText("dossier.view")).toBeInTheDocument();
-    expect(screen.queryByText("cabinet.manage")).not.toBeInTheDocument();
+    expect(await screen.findByText(ar["permission.dossier.view"])).toBeInTheDocument();
+    expect(screen.queryByText(ar["permission.cabinet.manage"])).not.toBeInTheDocument();
+  });
+
+  it("saves a reviewed, custom permission set", async () => {
+    mockedList.mockResolvedValue([member()]);
+    mockedUpdate.mockResolvedValue(member({ permissions: ["dossier.view", "task.view"] }));
+    renderPage(["team.view", "team.manage_roles", "dossier.view", "client.view", "task.view"]);
+    await openPanelFor("سلمى المرابط");
+
+    fireEvent.click(await screen.findByLabelText(ar["permission.client.view"]));
+    fireEvent.click(await screen.findByLabelText(ar["permission.task.view"]));
+    fireEvent.click(screen.getByRole("button", { name: ar["assistants.panel.savePermissions"] }));
+
+    await waitFor(() =>
+      expect(mockedUpdate).toHaveBeenCalledWith(OTHER_MEMBERSHIP_ID, {
+        permissions: ["dossier.view", "task.view"],
+      }),
+    );
   });
 });
 
@@ -308,7 +338,7 @@ describe("invitations", () => {
 
     const roleSelect = screen.getByRole("combobox", { name: ar["assistants.add.role"] });
     fireEvent.click(roleSelect);
-    fireEvent.click(await screen.findByText(ar["team.role.LAWYER"]));
+    fireEvent.click((await screen.findAllByText(ar["team.role.LAWYER"])).at(-1)!);
 
     fireEvent.click(screen.getByRole("button", { name: ar["assistants.add.submit"] }));
 

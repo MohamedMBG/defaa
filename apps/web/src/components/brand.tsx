@@ -1,15 +1,23 @@
 import { useI18n } from "@/lib/i18n";
 
-/** The approved MOWAKIL logo artwork supplied by the product owner. */
+/**
+ * The approved MOWAKIL logo artwork supplied by the product owner. The navy
+ * mark is used on light surfaces and the white mark on dark ones.
+ */
 export function MowakilMark({ className = "h-9 w-9" }: { className?: string }) {
   return (
-    <img
-      src="/brand/mowakil-logo.png"
-      alt=""
-      className={className}
-      role="presentation"
-      aria-hidden="true"
-    />
+    <span className={`relative block ${className}`} aria-hidden="true">
+      <img
+        src="/brand/mowakil-logo-navy.png"
+        alt=""
+        className="h-full w-full object-contain dark:hidden"
+      />
+      <img
+        src="/brand/mowakil-logo-white.png"
+        alt=""
+        className="hidden h-full w-full object-contain dark:block"
+      />
+    </span>
   );
 }
 

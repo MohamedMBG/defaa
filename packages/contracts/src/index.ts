@@ -4,6 +4,8 @@ export * from "./permissions.js";
 export * from "./session.js";
 export * from "./team-policy.js";
 export * from "./invitations.js";
+// Reusable cabinet-owned roles and the policy that guards them.
+export * from "./custom-roles.js";
 export * from "./dossier-access.js";
 export * from "./parties.js";
 export * from "./clients.js";
@@ -24,6 +26,11 @@ export * from "./tasks.js";
 export * from "./documents.js";
 export * from "./settings.js";
 export * from "./notifications.js";
+export * from "./notification-files.js";
+export * from "./enforcement-files.js";
+// قاعدة المعرفة القانونية — the retrieval, citation, and answer contract for
+// the Moroccan legal knowledge base. Vocabulary here mirrors the Prisma enums.
+export * from "./legal-knowledge.js";
 
 export const problemDetailsSchema = z.object({
   type: z.string().url(),
@@ -44,3 +51,4 @@ export const problemDetailsSchema = z.object({
 });
 
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
+export * from "./licensing.js";

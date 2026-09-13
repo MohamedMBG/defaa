@@ -2,8 +2,10 @@ import { isEntityPartyType } from "@dossier-calm/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ExternalLink, Users } from "lucide-react";
+import { useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
+import { EditPartyDialog } from "@/components/edit-party-dialog";
 import { CasePartyRoleBadge, FirmClientBadge, PartyTypeBadge } from "@/components/party-type-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,6 +46,7 @@ export function PartyDetailPage() {
   const { id } = Route.useParams();
   const canView = can("party.view");
   const canManage = can("party.manage");
+  const [editOpen, setEditOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ["parties", "detail", id] as const,
@@ -66,7 +69,7 @@ export function PartyDetailPage() {
   if (query.isPending) {
     return (
       <AppLayout>
-        <div className="mx-auto max-w-[1100px] space-y-4">
+        <div className="app-page-detail space-y-4">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-48 w-full" />
@@ -108,7 +111,7 @@ export function PartyDetailPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1100px]">
+      <div className="app-page-detail">
         <Link
           to="/parties"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -127,12 +130,7 @@ export function PartyDetailPage() {
               </div>
             </div>
             {canManage && (
-              <Button
-                variant="outline"
-                disabled
-                title={t("parties.write.soon")}
-                aria-disabled="true"
-              >
+              <Button variant="outline" onClick={() => setEditOpen(true)}>
                 {t("common.edit")}
               </Button>
             )}
@@ -200,6 +198,9 @@ export function PartyDetailPage() {
           )}
         </section>
       </div>
+      {canManage && party && (
+        <EditPartyDialog party={party} open={editOpen} onOpenChange={setEditOpen} />
+      )}
     </AppLayout>
   );
 }

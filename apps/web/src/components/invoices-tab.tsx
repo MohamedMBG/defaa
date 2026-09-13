@@ -137,7 +137,9 @@ export function InvoicesTab({ dossierId }: InvoicesTabProps) {
                     {invoice.remainingBalance.toFixed(2)}
                   </TableCell>
                   <TableCell>
-                    <Badge className={statusColors[invoice.status]}>{invoice.status}</Badge>
+                    <Badge className={statusColors[invoice.status]}>
+                      {t(`finance.invoice.status.${invoice.status}`)}
+                    </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">

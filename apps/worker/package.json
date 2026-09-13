@@ -16,13 +16,13 @@
     "@dossier-calm/observability": "workspace:*",
     "@prisma/client": "^6.19.3",
     "bullmq": "^5.65.1",
-    "nodemailer": "^9.0.6"
+    "nodemailer": "^9.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.16.5",
     "@types/nodemailer": "^8.0.1",
     "tsx": "^4.20.6",
     "typescript": "5.8.3",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.11"
   }
 }

@@ -1,6 +1,7 @@
 import type { AuthSessionConfig } from "@dossier-calm/config";
 import { nativeLoginSchema, signupSchema, type SessionIdentity } from "@dossier-calm/contracts";
 import { Controller, Get, Inject, Post, Req, Res } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 
 import { createProblemDetails } from "../problem-details.js";
 import { resolveRequestId, type TenantRequest } from "../request-context.js";
@@ -8,6 +9,7 @@ import { AUTH_SESSION_CONFIG } from "./auth-session.config.js";
 import { readCookie } from "./auth-context.middleware.js";
 import { AUTH_REQUEST_COOKIE, AuthService } from "./auth.service.js";
 import { SessionIdentityService } from "./session-identity.service.js";
+import { LicenseRecovery } from "../licensing/license.guard.js";
 
 type EnabledConfig = Extract<AuthSessionConfig, { enabled: true }>;
 
@@ -36,6 +38,7 @@ function nowSeconds(): number {
  * sessions are disabled they answer 404.
  */
 @Controller("auth")
+@LicenseRecovery()
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
@@ -70,6 +73,12 @@ export class AuthController {
     );
   }
 
+  /**
+   * Sign-up creates a cabinet, so a burst of them is abuse rather than a
+   * mistyped password. Five an hour per address is far above what any real
+   * person needs.
+   */
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
   @Post("register")
   async register(@Req() req: HttpRequest, @Res() res: HttpResponse): Promise<void> {
     const parsed = signupSchema.safeParse(req.body);
@@ -88,6 +97,13 @@ export class AuthController {
     res.status(201).json({ ok: true });
   }
 
+  /**
+   * The password-guessing surface. Ten attempts a minute is more than a person
+   * who has forgotten which password they used will ever need, and it takes an
+   * offline-speed guessing loop down to a rate a human would have to wait out.
+   * The reply to an over-limit caller is 429, not a hint about the account.
+   */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post("login")
   async nativeLogin(@Req() req: HttpRequest, @Res() res: HttpResponse): Promise<void> {
     const parsed = nativeLoginSchema.safeParse(req.body);

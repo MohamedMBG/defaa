@@ -105,7 +105,7 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["invoices", dossierId] });
       onOpenChange(false);
-      toast.success(isEdit ? "Invoice updated" : "Invoice created");
+      toast.success(t(isEdit ? "finance.invoice.updated" : "finance.invoice.created"));
     },
     onError: (error) => {
       if (error instanceof ApiError) {
@@ -119,7 +119,7 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
           toast.error(t(messageKeyFor(error)));
         }
       } else {
-        toast.error("An error occurred");
+        toast.error(t("api.error.network"));
       }
     },
   });
@@ -128,13 +128,15 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Invoice" : "Create Invoice"}</DialogTitle>
+          <DialogTitle>
+            {t(isEdit ? "finance.invoice.editTitle" : "finance.invoice.createTitle")}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <div>
             <Label htmlFor="amount">
-              Amount <span className="text-destructive">*</span>
+              {t("finance.invoice.amount")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="amount"
@@ -158,15 +160,13 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
               onCheckedChange={(checked) => setVatEnabled(checked === true)}
             />
             <div className="space-y-1">
-              <Label htmlFor="invoice-vat">إضافة TVA بنسبة 20٪</Label>
-              <p className="text-xs text-muted-foreground">
-                تُضاف نسبة 20٪ إلى المبلغ الإجمالي في الفاتورة.
-              </p>
+              <Label htmlFor="invoice-vat">{t("finance.invoice.vatLabel")}</Label>
+              <p className="text-xs text-muted-foreground">{t("finance.invoice.vatDescription")}</p>
             </div>
           </div>
 
           <div>
-            <Label htmlFor="issued-at">Issued Date</Label>
+            <Label htmlFor="issued-at">{t("finance.invoice.issuedAt")}</Label>
             <Input
               id="issued-at"
               type="date"
@@ -178,17 +178,15 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
             )}
           </div>
 
-          <p className="text-sm text-muted-foreground">
-            لا يوجد تاريخ استحقاق — يمكن تسجيل دفعات جزئية.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("finance.invoice.noDueDate")}</p>
 
           <div>
-            <Label htmlFor="notes">Notes</Label>
+            <Label htmlFor="notes">{t("finance.invoice.notes")}</Label>
             <Textarea
               id="notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Additional notes..."
+              placeholder={t("finance.invoice.notesPlaceholder")}
               rows={3}
             />
             {fieldErrors.notes && (
@@ -199,11 +197,11 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
             {mutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            {isEdit ? "Update" : "Create"}
+            {t(isEdit ? "finance.invoice.update" : "finance.invoice.create")}
           </Button>
         </DialogFooter>
       </DialogContent>

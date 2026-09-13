@@ -7,6 +7,8 @@ import {
   Calendar,
   CheckSquare,
   FileText,
+  Send,
+  Gavel,
   UserCog,
   Settings,
   Search,
@@ -40,11 +42,14 @@ import { GlobalSearch, useCommandK } from "./global-search";
 import { MowakilMark } from "./brand";
 import { Menu } from "lucide-react";
 import { listNotifications, setNotificationRead } from "@/lib/api/notifications";
+import { can } from "@/lib/session";
+import { LicenseBanner } from "./license-panel";
 
 type NavItem = {
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   labelKey: string;
+  permission?: Parameters<typeof can>[0];
 };
 
 /**
@@ -60,6 +65,18 @@ const NAV_WORK: NavItem[] = [
   { to: "/calendrier", icon: Calendar, labelKey: "nav.calendar" },
   { to: "/taches", icon: CheckSquare, labelKey: "nav.tasks" },
   { to: "/documents", icon: FileText, labelKey: "nav.documents" },
+  {
+    to: "/notification-files",
+    icon: Send,
+    labelKey: "nav.notificationFiles",
+    permission: "notification_file.view",
+  },
+  {
+    to: "/enforcement-files",
+    icon: Gavel,
+    labelKey: "nav.enforcementFiles",
+    permission: "enforcement.view",
+  },
   { to: "/legal-assistant", icon: Bot, labelKey: "nav.legalAssistant" },
   { to: "/finances", icon: WalletCards, labelKey: "nav.finance" },
 ];
@@ -80,7 +97,7 @@ function initialsFor(displayName: string): string {
 
 function BrandMark({ collapsed }: { collapsed: boolean }) {
   return (
-    <div className={collapsed ? "flex items-center justify-center px-3 py-5" : "px-4 py-5"}>
+    <div className={collapsed ? "flex items-center justify-center px-4 py-6" : "px-6 py-6"}>
       <div className={collapsed ? "flex h-12 w-12 items-center justify-center" : "block"}>
         <MowakilMark
           className={
@@ -111,29 +128,31 @@ function NavList({
 
   return (
     <>
-      {items.map(({ to, icon: Icon, labelKey }) => {
-        const active = isActive(to);
-        const cls = [
-          "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-          active
-            ? "bg-sidebar-active text-sidebar-active-foreground"
-            : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground",
-          collapsed ? "justify-center" : "",
-        ].join(" ");
+      {items
+        .filter((item) => !item.permission || can(item.permission))
+        .map(({ to, icon: Icon, labelKey }) => {
+          const active = isActive(to);
+          const cls = [
+            "group relative flex items-center gap-3 rounded-md px-3 py-3 text-sm transition-colors",
+            active
+              ? "bg-sidebar-active text-sidebar-active-foreground"
+              : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground",
+            collapsed ? "justify-center" : "",
+          ].join(" ");
 
-        return (
-          <Link
-            key={to}
-            to={to}
-            className={cls}
-            onClick={onNavigate}
-            title={collapsed ? t(labelKey) : undefined}
-          >
-            <Icon className="h-[18px] w-[18px] shrink-0" />
-            {!collapsed && <span className="truncate">{t(labelKey)}</span>}
-          </Link>
-        );
-      })}
+          return (
+            <Link
+              key={to}
+              to={to}
+              className={cls}
+              onClick={onNavigate}
+              title={collapsed ? t(labelKey) : undefined}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              {!collapsed && <span className="truncate">{t(labelKey)}</span>}
+            </Link>
+          );
+        })}
     </>
   );
 }
@@ -142,12 +161,12 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   const { t } = useI18n();
 
   return (
-    <nav className="flex-1 px-2" aria-label={t("nav.primary")}>
-      <div className="space-y-0.5">
+    <nav className="min-h-0 flex-1 overflow-y-auto px-4" aria-label={t("nav.primary")}>
+      <div className="space-y-1">
         <NavList items={NAV_WORK} collapsed={collapsed} onNavigate={onNavigate} />
       </div>
-      <div className="my-2 border-t border-sidebar-border" />
-      <div className="space-y-0.5">
+      <div className="my-6 border-t border-sidebar-border" />
+      <div className="space-y-1">
         <NavList items={NAV_OFFICE} collapsed={collapsed} onNavigate={onNavigate} />
       </div>
     </nav>
@@ -158,8 +177,8 @@ function SidebarFooter({ collapsed, onNavigate }: { collapsed: boolean; onNaviga
   const { t } = useI18n();
   const { logout, isLoggingOut } = useSession();
   return (
-    <div className="border-t border-sidebar-border pt-2">
-      <div className="space-y-0.5 px-2">
+    <div className="shrink-0 border-t border-sidebar-border pt-6">
+      <div className="space-y-1 px-4">
         <NavList items={NAV_SYSTEM} collapsed={collapsed} onNavigate={onNavigate} />
         <button
           type="button"
@@ -170,7 +189,7 @@ function SidebarFooter({ collapsed, onNavigate }: { collapsed: boolean; onNaviga
           disabled={isLoggingOut}
           title={collapsed ? t("top.logout") : undefined}
           className={[
-            "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+            "flex w-full items-center gap-3 rounded-md px-3 py-3 text-sm text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             collapsed ? "justify-center" : "",
           ].join(" ")}
         >
@@ -178,7 +197,7 @@ function SidebarFooter({ collapsed, onNavigate }: { collapsed: boolean; onNaviga
           {!collapsed && <span>{t("top.logout")}</span>}
         </button>
       </div>
-      <div className="h-2" />
+      <div className="h-6" />
     </div>
   );
 }
@@ -204,7 +223,7 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const unreadCount = notificationsQuery.data?.items.filter((item) => !item.readAt).length ?? 0;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur md:gap-3 md:px-6 safe-area-inset-top">
+    <header className="app-shell-header sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/85 backdrop-blur md:gap-4 safe-area-inset-top">
       <Button
         variant="ghost"
         size="icon"
@@ -348,7 +367,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {!mobile && (
         <button
           onClick={() => setCollapsed((v) => !v)}
-          className="flex items-center gap-3 border-t border-sidebar-border px-4 py-3 text-xs text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
+          className="flex items-center gap-3 border-t border-sidebar-border px-4 py-6 text-xs text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
           aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         >
           {collapsed ? (
@@ -389,10 +408,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onOpenMobileNav={() => setMobileOpen(true)} />
-        <main className="flex-1 bg-workspace px-3 py-4 sm:px-4 sm:py-6 md:px-8 md:py-8 overflow-x-hidden safe-area-inset-bottom">
+        <main className="app-shell-main flex-1 overflow-x-hidden bg-workspace safe-area-inset-bottom">
+          <LicenseBanner />
           {children}
         </main>
-        <footer className="border-t border-border px-3 py-2 sm:px-4 sm:py-3 text-end text-[11px] sm:text-xs text-muted-foreground md:px-8 safe-area-inset-bottom">
+        <footer className="app-shell-footer border-t border-border py-4 text-end text-[11px] text-muted-foreground sm:py-5 sm:text-xs safe-area-inset-bottom">
           <span className="inline-flex items-center gap-1.5">
             <Clock className="h-3 w-3 shrink-0" /> {t("common.tzNote")}
           </span>

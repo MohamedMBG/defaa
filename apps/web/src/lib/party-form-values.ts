@@ -67,9 +67,13 @@ export function toPartyInput(values: PartyFormValues): unknown {
 }
 
 export function partyToForm(
-  party: Partial<PartyFormValues> & { type: PartyType },
+  party: Partial<Record<keyof PartyFormValues, string | null>> & { type: PartyType },
 ): PartyFormValues {
-  return { ...emptyPartyForm, ...party };
+  return {
+    ...emptyPartyForm,
+    ...Object.fromEntries(Object.entries(party).map(([key, value]) => [key, value ?? ""])),
+    type: party.type,
+  } as PartyFormValues;
 }
 
 /** Field-keyed validation messages, resolved from the shared schema. */

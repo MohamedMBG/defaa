@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import type { SessionIdentity } from "@dossier-calm/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
@@ -15,13 +15,15 @@ import { SESSION_QUERY_KEY, SessionProvider, useSession } from "@/hooks/use-sess
 vi.mock("@/lib/api/session", () => ({
   fetchSession: vi.fn(),
   navigateToLogin: vi.fn(),
+  loginNative: vi.fn(),
   logout: vi.fn(),
 }));
 
-import { fetchSession, navigateToLogin, logout } from "@/lib/api/session";
+import { fetchSession, navigateToLogin, loginNative, logout } from "@/lib/api/session";
 
 const mockedFetchSession = vi.mocked(fetchSession);
 const mockedNavigateToLogin = vi.mocked(navigateToLogin);
+const mockedLoginNative = vi.mocked(loginNative);
 const mockedLogout = vi.mocked(logout);
 
 function identity(
@@ -104,14 +106,50 @@ describe("session status", () => {
     expect(screen.queryByTestId("app")).not.toBeInTheDocument();
   });
 
-  it("navigates the full browser (not fetch) to the login endpoint", async () => {
+  /**
+   * Sign-in is native email/password, not an OIDC redirect: the form posts the
+   * credentials and the session cookie comes back on the response. The legacy
+   * full-browser redirect is still exported for the optional OIDC path, and it
+   * must NOT fire for this form — that is the second half of this assertion.
+   */
+  it("signs in with the typed credentials instead of redirecting the browser", async () => {
     mockedFetchSession.mockResolvedValue(null);
+    mockedLoginNative.mockResolvedValue(undefined);
+    // A successful sign-in reloads so the session query refetches with the new
+    // cookie; jsdom has no navigation, so the call is only observed here.
+    // A successful sign-in calls window.location.reload() so the session query
+    // refetches with the new cookie. jsdom logs that navigation as unimplemented
+    // and does nothing, which is exactly the behaviour this test wants.
     renderApp();
 
-    const button = await screen.findByRole("button", { name: ar["auth.login.button"] });
-    button.click();
+    const email = await screen.findByLabelText(ar["auth.signup.email"]);
+    const password = screen.getByLabelText(ar["auth.signup.password"]);
+    fireEvent.change(email, { target: { value: "salma@example.ma" } });
+    fireEvent.change(password, { target: { value: "correct-horse-battery" } });
+    fireEvent.click(screen.getByRole("button", { name: ar["auth.login.button"] }));
 
-    expect(mockedNavigateToLogin).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(mockedLoginNative).toHaveBeenCalledWith("salma@example.ma", "correct-horse-battery"),
+    );
+    expect(mockedNavigateToLogin).not.toHaveBeenCalled();
+  });
+
+  it("keeps the member on the form and explains a rejected sign-in", async () => {
+    mockedFetchSession.mockResolvedValue(null);
+    mockedLoginNative.mockRejectedValue(
+      new ApiError({ status: 401, code: "AUTHENTICATION_REQUIRED", detail: "denied" }),
+    );
+    renderApp();
+
+    const email = await screen.findByLabelText(ar["auth.signup.email"]);
+    fireEvent.change(email, { target: { value: "salma@example.ma" } });
+    fireEvent.change(screen.getByLabelText(ar["auth.signup.password"]), {
+      target: { value: "wrong" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: ar["auth.login.button"] }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(ar["auth.login.error"]);
+    expect(screen.queryByTestId("app")).not.toBeInTheDocument();
   });
 
   it("renders the app shell for an authenticated, active membership", async () => {

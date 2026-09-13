@@ -48,6 +48,7 @@ import {
 import { taskUrgency, type DocumentSource } from "@dossier-calm/contracts";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InvoicesTab } from "@/components/invoices-tab";
+import { DossierAccessRulesPanel } from "@/components/dossier-access-rules-panel";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -109,6 +110,7 @@ export function DossierPage() {
   const canUploadDocuments = can("document.upload");
   const canDownloadDocuments = can("document.download");
   const canViewInvoices = can("invoice.view");
+  const canManageDossierAccess = can("dossier.manage_access");
 
   /** Source filter for the documents tab, read by the query below. */
   const [docSourceFilter, setDocSourceFilter] = useState<DocumentSource | "all">("all");
@@ -233,7 +235,7 @@ export function DossierPage() {
   if (query.isPending) {
     return (
       <AppLayout>
-        <div className="mx-auto max-w-[1400px] space-y-4">
+        <div className="app-page space-y-4">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-40 w-full" />
           <Skeleton className="h-64 w-full" />
@@ -271,7 +273,7 @@ export function DossierPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1400px]">
+      <div className="app-page">
         <Link
           to="/dossiers"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -408,6 +410,7 @@ export function DossierPage() {
               ...(canViewTasks ? [["tasks", t("dossier.tab.tasks")]] : []),
               ...(canViewInvoices ? [["invoices", t("dossier.tab.finance")]] : []),
               ["parties", t("dossier.tab.parties")],
+              ...(canManageDossierAccess ? [["access", t("dossier.tab.access")]] : []),
             ].map(([v, label]) => (
               <TabsTrigger
                 key={v}
@@ -593,6 +596,12 @@ export function DossierPage() {
               </div>
             </div>
           </TabsContent>
+
+          {canManageDossierAccess && (
+            <TabsContent value="access" className="mt-6">
+              <DossierAccessRulesPanel dossierId={d.id} />
+            </TabsContent>
+          )}
 
           <TabsContent value="timeline" className="mt-6">
             <Panel>

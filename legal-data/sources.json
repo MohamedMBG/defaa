@@ -1,0 +1,165 @@
+{
+  "$comment": "Official documents used to prepare the corpus. infra/scripts/legal-fetch.mjs downloads them and writes review candidates only under ignored .staging/<CODE>/. A person must compare and promote reviewed UTF-8 text into legislation/<CODE>/; the fetcher never writes the canonical corpus.",
+  "laws": [
+    {
+      "code": "DOC",
+      "articleKeyword": "الفصل",
+      "expectedArticles": 1250,
+      "sources": [
+        {
+          "file": "obligations-contracts-current.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2026/07/29/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%A8%D9%85%D8%AB%D8%A7%D8%A8%D8%A9%20%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%A7%D9%84%D8%A7%D9%84%D8%AA%D8%B2%D8%A7%D9%85%D8%A7%D8%AA%20%D9%88%D8%A7%D9%84%D8%B9%D9%82%D9%88%D8%AF%20%D8%B5%D9%8A%D8%BA%D8%A9%20%D9%85%D8%AD%D9%8A%D9%86%D8%A9-1785316295256.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "1913-08-12",
+          "versionLabel": "صيغة محينة منشورة على بوابة عدالة",
+          "outputFile": "obligations-contracts.md"
+        }
+      ]
+    },
+    {
+      "code": "CPC",
+      "articleKeyword": "المادة",
+      "expectedArticles": 644,
+      "sources": [
+        {
+          "file": "civil-procedure-58-25.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2026/03/10/%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%A7%D9%84%D9%85%D8%B3%D8%B7%D8%B1%D8%A9%20%D8%A7%D9%84%D9%85%D8%AF%D9%86%D9%8A%D8%A9%20-%20%D9%85%D8%B1%D8%A7%D8%AC%D8%B9%D8%A9%20%D8%B4%D8%A7%D9%85%D9%84%D8%A9%20%282%29%20%282%29-1773153826418.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "2026-02-23",
+          "effectiveFrom": "2026-08-23",
+          "versionLabel": "القانون رقم 58.25",
+          "outputFile": "civil-procedure.md"
+        }
+      ]
+    },
+    {
+      "code": "CP",
+      "articleKeyword": "الفصل",
+      "expectedArticles": 612,
+      "sources": [
+        {
+          "file": "criminal-code-current.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2025/03/14/%D8%B8%D9%80%D9%87%D9%8A%D8%B1%20%D8%B4%D9%80%D8%B1%D9%8A%D9%81%20%D8%B1%D9%82%D9%85%201.59.413%20%D8%A8%D8%A7%D9%84%D9%85%D8%B5%D8%A7%D8%AF%D9%82%D8%A9%20%D8%B9%D9%84%D9%89%20%D9%85%D8%AC%D9%85%D9%88%D8%B9%D8%A9%20%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%A7%D9%84%D8%AC%D9%86%D8%A7%D8%A6%D9%8A-1741952873602.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "1962-11-26",
+          "versionLabel": "صيغة محينة منشورة على بوابة عدالة",
+          "outputFile": "criminal-code.md"
+        }
+      ]
+    },
+    {
+      "code": "CPP",
+      "articleKeyword": "المادة",
+      "expectedArticles": 757,
+      "sources": [
+        {
+          "file": "criminal-procedure-current.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2025/12/03/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%20%D8%B1%D9%82%D9%85%201.02.255%20%D8%A8%D8%AA%D9%86%D9%81%D9%8A%D8%B0%20%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%B1%D9%82%D9%85%2022.01%20%D8%A7%D9%84%D9%85%D8%AA%D8%B9%D9%84%D9%82%20%D8%A8%D8%A7%D9%84%D9%85%D8%B3%D8%B7%D8%B1%D8%A9%20%D8%A7%D9%84%D8%AC%D9%86%D8%A7%D8%A6%D9%8A%D8%A9-1764773243438.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "2002-10-03",
+          "versionLabel": "صيغة محينة منشورة على بوابة عدالة",
+          "outputFile": "criminal-procedure.md"
+        }
+      ]
+    },
+    {
+      "code": "MOUDAWANA",
+      "articleKeyword": "المادة",
+      "expectedArticles": 400,
+      "sources": [
+        {
+          "file": "moudawana-2021.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2024/07/22/%D9%85%D8%AF%D9%88%D9%86%D8%A9%20%D8%A7%D9%84%D8%A3%D8%B3%D8%B1%D8%A9-1721646687560.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "2004-02-05",
+          "versionLabel": "صيغة محينة بتاريخ 29 يوليو 2021",
+          "outputFile": "moudawana.md"
+        }
+      ]
+    },
+    {
+      "code": "BAIL_HAB",
+      "articleKeyword": "المادة",
+      "expectedArticles": 75,
+      "sources": [
+        {
+          "file": "residential-professional-leases-67-12.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2026/04/15/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%20%D8%B1%D9%82%D9%85%201.13.111%20%D8%B5%D8%A7%D8%AF%D8%B1%20%D9%81%D9%8A-1776242288111.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "2013-11-28",
+          "versionLabel": "صيغة محينة بتاريخ 21 فبراير 2019",
+          "outputFile": "residential-professional-leases.md"
+        }
+      ]
+    },
+    {
+      "code": "BAIL_COM",
+      "articleKeyword": "المادة",
+      "expectedArticles": 38,
+      "sources": [
+        {
+          "file": "commercial-leases-49-16.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2024/02/07/%D9%83%D8%B1%D8%A7%D8%A1%20%D8%A7%D9%84%D8%B9%D9%82%D8%A7%D8%B1%D8%A7%D8%AA%20%D9%88%D8%A7%D9%84%D9%85%D8%AD%D9%84%D8%A7%D8%AA%20%D8%A7%D9%84%D9%85%D8%AE%D8%B5%D8%B5%D8%A9%20%D9%84%D9%84%D8%A7%D8%B3%D8%AA%D8%B9%D9%85%D8%A7%D9%84%20%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D9%8A%20%D8%A3%D9%88%20%D8%A7%D9%84%D8%B5%D9%86%D8%A7%D8%B9%D9%8A%20%D8%A3%D9%88%20%D8%A7%D9%84%D8%AD%D8%B1%D9%81%D9%8A-1707314492701.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "versionLabel": "القانون رقم 49.16",
+          "outputFile": "commercial-leases.md"
+        }
+      ]
+    },
+    {
+      "code": "DR",
+      "articleKeyword": "المادة",
+      "expectedArticles": 334,
+      "sources": [
+        {
+          "file": "real-rights-current.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2026/07/28/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%20%D8%B1%D9%82%D9%85%201.11.178%20%2039.08%20%D8%A7%D9%84%D9%85%D8%AA%D8%B9%D9%84%D9%82%20%D8%A8%D9%85%D8%AF%D9%88%D9%86%D8%A9%20%D8%A7%D9%84%D8%AD%D9%82%D9%88%D9%82%20%D8%A7%D9%84%D8%B9%D9%8A%D9%86%D9%8A%D8%A9-1785250244908.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "2011-11-22",
+          "versionLabel": "صيغة محينة منشورة على بوابة عدالة",
+          "outputFile": "real-rights.md"
+        }
+      ]
+    },
+    {
+      "code": "TF",
+      "articleKeyword": "الفصل",
+      "expectedArticles": 109,
+      "sources": [
+        {
+          "file": "land-registration-current.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2026/03/19/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%20%20%D8%A7%D9%84%D9%85%D8%AA%D8%B9%D9%84%D9%82%20%D8%A8%D8%A7%D9%84%D8%AA%D8%AD%D9%81%D9%8A%D8%B8%20%D8%A7%D9%84%D8%B9%D9%82%D8%A7%D8%B1%D9%8A-1773931844340.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "1913-08-12",
+          "versionLabel": "صيغة محينة منشورة على بوابة عدالة",
+          "outputFile": "land-registration.md"
+        }
+      ]
+    },
+    {
+      "code": "OJ",
+      "articleKeyword": "المادة",
+      "expectedArticles": 111,
+      "sources": [
+        {
+          "file": "judicial-organization-38-15.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2026/03/25/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%20%D8%B1%D9%82%D9%85%201.22.38%20%D8%A8%D8%AA%D9%86%D9%81%D9%8A%D8%B0%20%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%B1%D9%82%D9%85%2038.15-1774431886496.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "2022-07-14",
+          "versionLabel": "صيغة محينة بتاريخ 3 مارس 2025",
+          "outputFile": "judicial-organization.md"
+        }
+      ]
+    }
+  ]
+}

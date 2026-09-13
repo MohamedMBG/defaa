@@ -1,100 +1,130 @@
-import { useCallback, useEffect, useState } from "react";
+import type { LegalAnswer, LegalCitation } from "@dossier-calm/contracts";
 import { useLocation } from "@tanstack/react-router";
+import { useCallback, useRef, useState } from "react";
 
-type Message = {
+import { askLegalQuestion } from "@/lib/api/legal";
+import { isLegalReferenceOnlyRequest, isMoroccanLegalQuestion } from "@/lib/legal-assistant";
+import { useI18n } from "@/lib/i18n";
+
+/**
+ * Conversation state for the legal assistant.
+ *
+ * Two back-ends sit behind one chat box. A question about the application goes
+ * to `/assistant/chat`, which explains the software. A question about Moroccan
+ * law goes to `/legal/ask`, which answers only from the stored corpus and
+ * returns its citations as structured data.
+ *
+ * Citations are never parsed out of the answer text. They arrive as a separate
+ * list the server has already resolved and verified, so a reference the browser
+ * renders is a reference that exists — the interface has no way to invent one,
+ * and no need to interpret prose to find one.
+ */
+
+export type AssistantMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
   timestamp: number;
+  citations?: LegalCitation[];
+  /** Answered from retrieved legal sources rather than product guidance. */
+  grounded?: boolean;
+  /** The corpus could not support an answer. A valid outcome, not a failure. */
+  insufficientSources?: boolean;
+  confidence?: LegalAnswer["confidence"];
 };
 
-type AssistantContext = {
-  currentPage?: string;
-  currentFeature?: string;
-};
+const LEGAL_FEATURE_ROUTES: ReadonlyArray<[string, string]> = [
+  ["dossiers", "dossiers"],
+  ["clients", "clients"],
+  ["parties", "parties"],
+  ["deadlines", "deadlines"],
+  ["calendrier", "hearings"],
+  ["documents", "documents"],
+  ["equipe", "team"],
+  ["finances", "finances"],
+];
 
 export function useLegalAssistant() {
   const location = useLocation();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { t } = useI18n();
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Read inside the send handler rather than closed over, so `sendMessage`
+  // stays stable and the effect that scrolls the transcript is not re-created
+  // on every message.
+  const messagesRef = useRef<AssistantMessage[]>([]);
+  messagesRef.current = messages;
 
-  // Extract current feature from route
-  const getCurrentFeature = (): string => {
-    const pathname = location.pathname;
-    if (pathname.includes("dossiers")) return "dossiers";
-    if (pathname.includes("clients")) return "clients";
-    if (pathname.includes("parties")) return "parties";
-    if (pathname.includes("deadlines")) return "deadlines";
-    if (pathname.includes("calendrier")) return "hearings";
-    if (pathname.includes("documents")) return "documents";
-    if (pathname.includes("equipe")) return "team";
-    if (pathname.includes("finances")) return "finances";
-    return "general";
-  };
+  const currentFeature = featureFromPath(location.pathname);
+
+  const append = useCallback((message: AssistantMessage) => {
+    setMessages((previous) => [...previous, message]);
+  }, []);
 
   const sendMessage = useCallback(
     async (text: string) => {
-      if (!text.trim()) return;
+      const question = text.trim();
+      if (!question) return;
 
-      const userMessage: Message = {
-        id: `msg_${Date.now()}`,
-        role: "user",
-        text: text.trim(),
-        timestamp: Date.now(),
-      };
-
-      setMessages((prev) => [...prev, userMessage]);
+      append({ id: messageId(), role: "user", text: question, timestamp: Date.now() });
       setIsLoading(true);
       setError(null);
 
       try {
-        const response = await fetch("/api/v1/assistant/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            message: text.trim(),
-            context: {
-              currentFeature: getCurrentFeature(),
-            },
-          }),
-        });
+        if (isMoroccanLegalQuestion(question)) {
+          // «اعطني المرجع فقط» refers back to the previous legal answer. Its
+          // citations were already validated server-side, so they are re-shown
+          // as they are rather than asked for again — a second round trip could
+          // return a different set for what the user experiences as one answer.
+          if (isLegalReferenceOnlyRequest(question)) {
+            const previous = [...messagesRef.current]
+              .reverse()
+              .find((message) => message.role === "assistant" && message.citations?.length);
 
-        if (!response.ok) {
-          throw new Error("تعذّر الاتصال بالمساعد. حاول مرة أخرى بعد قليل.");
+            if (previous?.citations?.length) {
+              append({
+                id: messageId(),
+                role: "assistant",
+                text: t("legalAssistant.referenceOnlyAnswer"),
+                timestamp: Date.now(),
+                citations: previous.citations,
+                grounded: true,
+                insufficientSources: false,
+                ...(previous.confidence ? { confidence: previous.confidence } : {}),
+              });
+              return;
+            }
+          }
+
+          const answer = await askLegalQuestion(question);
+          append({
+            id: messageId(),
+            role: "assistant",
+            text: answer.answer,
+            timestamp: Date.now(),
+            citations: answer.citations,
+            grounded: answer.grounded,
+            insufficientSources: answer.insufficientSources,
+            confidence: answer.confidence,
+          });
+          return;
         }
 
-        const data = (await response.json()) as {
-          reply: string;
-        };
-
-        const assistantMessage: Message = {
-          id: `msg_${Date.now()}`,
-          role: "assistant",
-          text: data.reply,
-          timestamp: Date.now(),
-        };
-
-        setMessages((prev) => [...prev, assistantMessage]);
-      } catch (err) {
-        const errorMsg =
-          err instanceof Error ? err.message : "تعذّر الاتصال بالمساعد. حاول مرة أخرى بعد قليل.";
-        setError(errorMsg);
-
-        const errorMessage: Message = {
-          id: `msg_${Date.now()}`,
-          role: "assistant",
-          text: errorMsg,
-          timestamp: Date.now(),
-        };
-
-        setMessages((prev) => [...prev, errorMessage]);
+        const reply = await askProductAssistant(question, currentFeature);
+        append({ id: messageId(), role: "assistant", text: reply, timestamp: Date.now() });
+      } catch {
+        // One message for every failure mode. Which dependency was unavailable
+        // is an operational fact recorded server-side; a lawyer's only useful
+        // response to any of them is the same.
+        const message = t("legalAssistant.error");
+        setError(message);
+        append({ id: messageId(), role: "assistant", text: message, timestamp: Date.now() });
       } finally {
         setIsLoading(false);
       }
     },
-    [location.pathname],
+    [append, currentFeature, t],
   );
 
   const clearMessages = useCallback(() => {
@@ -102,12 +132,30 @@ export function useLegalAssistant() {
     setError(null);
   }, []);
 
-  return {
-    messages,
-    isLoading,
-    error,
-    sendMessage,
-    clearMessages,
-    currentFeature: getCurrentFeature(),
-  };
+  return { messages, isLoading, error, sendMessage, clearMessages, currentFeature };
+}
+
+function featureFromPath(pathname: string): string {
+  return LEGAL_FEATURE_ROUTES.find(([segment]) => pathname.includes(segment))?.[1] ?? "general";
+}
+
+function messageId(): string {
+  return `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+async function askProductAssistant(message: string, feature: string): Promise<string> {
+  const response = await fetch("/api/v1/assistant/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ message, context: { currentFeature: feature } }),
+  });
+
+  if (!response.ok) throw new Error("assistant unavailable");
+
+  const data = (await response.json()) as { reply?: unknown };
+  if (typeof data.reply !== "string" || !data.reply.trim()) {
+    throw new Error("assistant returned no reply");
+  }
+  return data.reply;
 }

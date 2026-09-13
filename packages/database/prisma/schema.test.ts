@@ -24,6 +24,8 @@ const EXPECTED_TABLES = [
   "users",
   "memberships",
   "permission_grants",
+  "custom_roles",
+  "custom_role_permissions",
   "dossier_access_rules",
   "sessions",
   "invitations",
@@ -39,6 +41,18 @@ const EXPECTED_TABLES = [
   "documents",
   "notifications",
   "dossier_notes",
+  "invoices",
+  "payments",
+  "legal_codes",
+  "legal_code_aliases",
+  "legal_chunks",
+  "legal_ingestion_runs",
+  "notification_files",
+  "notification_procedure_steps",
+  "notification_file_attachments",
+  "enforcement_files",
+  "enforcement_procedure_steps",
+  "enforcement_file_attachments",
 ];
 
 describe("prisma schema / migration parity", () => {
@@ -55,6 +69,8 @@ describe("prisma schema / migration parity", () => {
       "audit_events",
       "memberships",
       "permission_grants",
+      "custom_roles",
+      "custom_role_permissions",
       "dossier_access_rules",
       "sessions",
       "invitations",
@@ -69,6 +85,12 @@ describe("prisma schema / migration parity", () => {
       "tasks",
       "notifications",
       "dossier_notes",
+      "notification_files",
+      "notification_procedure_steps",
+      "notification_file_attachments",
+      "enforcement_files",
+      "enforcement_procedure_steps",
+      "enforcement_file_attachments",
     ]) {
       const create = migrationSql.match(new RegExp(`CREATE TABLE "${table}" \\(([\\s\\S]*?)\\);`));
       expect(create, `${table} missing`).not.toBeNull();
@@ -89,6 +111,14 @@ describe("prisma schema / migration parity", () => {
       "tasks",
       "notifications",
       "dossier_notes",
+      "custom_roles",
+      "custom_role_permissions",
+      "notification_files",
+      "notification_procedure_steps",
+      "notification_file_attachments",
+      "enforcement_files",
+      "enforcement_procedure_steps",
+      "enforcement_file_attachments",
     ]) {
       expect(migrationSql).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
       expect(migrationSql).toContain(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`);
@@ -229,8 +259,10 @@ describe("prisma schema / migration parity", () => {
 
   it("deleting a dossier can never erase its hearings, deadlines, or tasks", () => {
     // RESTRICT, matching case_parties: a file leaves service by being ARCHIVED.
+    // Bounded to the one statement: `[\s\S]*?` would run past the semicolon and
+    // report an unrelated table's legitimate CASCADE as this constraint's.
     expect(migrationSql).not.toMatch(
-      /"(hearings|deadlines|tasks)_dossier_id_cabinet_id_fkey"[\s\S]*?ON DELETE CASCADE/,
+      /"(hearings|deadlines|tasks)_dossier_id_cabinet_id_fkey"[^;]*?ON DELETE CASCADE/,
     );
   });
 
@@ -310,6 +342,104 @@ describe("prisma schema / migration parity", () => {
     const create = migrationSql.match(/CREATE TABLE "users" \(([\s\S]*?)\);/);
     expect(create).not.toBeNull();
     expect(create![1]).not.toContain("cabinet_id");
+  });
+
+  it("shared law belongs to no cabinet and private material must name one", () => {
+    // Getting this pairing wrong is how a firm's own material would leak into
+    // the corpus every other firm is answered from, so the database refuses it
+    // rather than trusting the writer.
+    expect(migrationSql).toContain(
+      'ALTER TABLE "legal_chunks" ADD CONSTRAINT "legal_chunks_domain_cabinet_check"',
+    );
+    expect(migrationSql).toMatch(/"knowledge_domain" = 'LEGAL_GLOBAL' AND "cabinet_id" IS NULL/);
+    expect(migrationSql).toMatch(
+      /"knowledge_domain" = 'CABINET_PRIVATE' AND "cabinet_id" IS NOT NULL/,
+    );
+  });
+
+  it("a cabinet reads shared law but can never write it", () => {
+    expect(migrationSql).toContain('ALTER TABLE "legal_chunks" ENABLE ROW LEVEL SECURITY');
+    expect(migrationSql).toContain('ALTER TABLE "legal_chunks" FORCE ROW LEVEL SECURITY');
+    expect(migrationSql).toContain('CREATE POLICY legal_chunk_read ON "legal_chunks" FOR SELECT');
+
+    // Every write policy is confined to the caller's own private material.
+    for (const policy of ["legal_chunk_write", "legal_chunk_update", "legal_chunk_delete"]) {
+      const statement = migrationSql.match(
+        new RegExp(`CREATE POLICY ${policy} ON "legal_chunks"[^;]*;`),
+      );
+      expect(statement, policy).not.toBeNull();
+      expect(statement![0], policy).toContain("'CABINET_PRIVATE'");
+      expect(statement![0], policy).toContain("app_current_cabinet_id()");
+    }
+  });
+
+  it("the law catalog is readable by every tenant and writable by none", () => {
+    for (const table of ["legal_codes", "legal_code_aliases"]) {
+      expect(migrationSql).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+      expect(migrationSql).toContain(`CREATE POLICY legal_catalog_read ON "${table}" FOR SELECT`);
+      // No WITH CHECK policy anywhere, so an application-role write is refused.
+      expect(migrationSql).not.toMatch(
+        new RegExp(`CREATE POLICY [a-z_]+ ON "${table}"[^;]*WITH CHECK`),
+      );
+    }
+  });
+
+  it("an alias cannot designate two laws", () => {
+    // Ambiguity here becomes a confident mis-citation at query time.
+    expect(migrationSql).toContain('CREATE UNIQUE INDEX "legal_code_aliases_alias_normalized_key"');
+  });
+
+  it("one row per law, article, version, and part — the key that makes ingestion idempotent", () => {
+    expect(migrationSql).toContain(
+      'CREATE UNIQUE INDEX "legal_chunks_scope_id_law_code_article_key_version_chunk_index_key"',
+    );
+    // scope_id exists only so that index works: PostgreSQL treats NULL
+    // cabinet_ids as distinct, which would let the same global article in twice.
+    expect(migrationSql).toContain(
+      'ALTER TABLE "legal_chunks" ADD CONSTRAINT "legal_chunks_scope_id_check"',
+    );
+  });
+
+  it("an amended law never overwrites the version it replaced", () => {
+    const create = migrationSql.match(/CREATE TABLE "legal_chunks" \(([\s\S]*?)\);/);
+    expect(create).not.toBeNull();
+    // Version, effective range, and current flag all live on the row, so a
+    // superseded text is retired rather than deleted.
+    for (const column of ["version", "is_current", "effective_from", "effective_until"]) {
+      expect(create![1], column).toContain(column);
+    }
+    expect(migrationSql).toContain(
+      'ALTER TABLE "legal_chunks" ADD CONSTRAINT "legal_chunks_effective_range_check"',
+    );
+  });
+
+  it("keeps the quotable text separate from the search form", () => {
+    const create = migrationSql.match(/CREATE TABLE "legal_chunks" \(([\s\S]*?)\);/);
+    // `content` is what gets quoted and is never normalized; the lossy form is
+    // a second column, and the tsvector is generated from that one.
+    expect(create![1]).toContain('"content" TEXT NOT NULL');
+    expect(create![1]).toContain('"content_normalized" TEXT NOT NULL');
+    expect(migrationSql).toMatch(
+      /"search_vector" tsvector GENERATED ALWAYS AS \([\s\S]*?"content_normalized"[\s\S]*?\) STORED/,
+    );
+    expect(migrationSql).not.toMatch(/GENERATED ALWAYS AS \([^)]*coalesce\("content",/);
+  });
+
+  it("declares the vector extension and an index the retriever can use", () => {
+    expect(migrationSql).toContain("CREATE EXTENSION IF NOT EXISTS vector");
+    expect(migrationSql).toContain('"embedding" vector(1024)');
+    expect(migrationSql).toContain(
+      'CREATE INDEX "legal_chunks_embedding_hnsw_idx"\n  ON "legal_chunks" USING hnsw ("embedding" vector_cosine_ops)',
+    );
+    expect(migrationSql).toContain(
+      'CREATE INDEX "legal_chunks_search_vector_idx" ON "legal_chunks" USING GIN ("search_vector")',
+    );
+  });
+
+  it("deleting a cabinet can never erase the legal corpus", () => {
+    expect(migrationSql).toContain(
+      'ALTER TABLE "legal_chunks" ADD CONSTRAINT "legal_chunks_cabinet_id_fkey"\n  FOREIGN KEY ("cabinet_id") REFERENCES "cabinets"("id")\n  ON DELETE RESTRICT',
+    );
   });
 
   it("membership is unique per (cabinet, user)", () => {

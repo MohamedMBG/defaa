@@ -1,5 +1,7 @@
 import {
   dossierAccessModeSchema,
+  type CustomRoleCreate,
+  type CustomRoleUpdate,
   functionalPermissionSchema,
   membershipStatusSchema,
   rolePresetSchema,
@@ -35,6 +37,12 @@ const membershipSummarySchema = z.object({
   rolePreset: rolePresetSchema,
   accessMode: dossierAccessModeSchema,
   language: z.string(),
+  /**
+   * The reusable cabinet role this member was configured from, or null. It is
+   * provenance, not authorization: `permissions` below is what the server
+   * evaluates, and attaching a role is what copied them there.
+   */
+  customRoleId: z.string().uuid().nullable(),
   // Grant names outside the current vocabulary are dropped rather than rejected,
   // exactly as `buildAuthzSubject` does server-side: a stale row must never
   // break the screen, and it must never widen what the UI offers either.
@@ -98,4 +106,59 @@ export async function createInvitation(data: InvitationCreate): Promise<Invitati
 export async function revokeInvitation(invitationId: string): Promise<InvitationSummary> {
   const body = await apiClient.post<unknown>(`/team/invitations/${invitationId}/revoke`, {});
   return invitationSummarySchema.parse(body);
+}
+
+/**
+ * Response shape for the `/team/custom-roles` endpoints. Pinned here for the
+ * same reason `membershipSummarySchema` is: contracts owns the REQUEST
+ * vocabulary (`customRoleCreateSchema`, `customRoleUpdateSchema`), and this
+ * file pins what the endpoint actually returns.
+ *
+ * Permission names outside the current vocabulary are dropped rather than
+ * rejected, exactly as the membership list does: a stale grant must not break
+ * the screen, and it must not widen what the editor offers either.
+ */
+const customRoleSummarySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  permissions: z.array(z.string()).transform((names) =>
+    names.filter((name): name is z.infer<typeof functionalPermissionSchema> => {
+      return functionalPermissionSchema.safeParse(name).success;
+    }),
+  ),
+  memberCount: z.number().int().nonnegative(),
+});
+
+export type CustomRoleSummary = z.infer<typeof customRoleSummarySchema>;
+
+const customRoleListSchema = z.array(customRoleSummarySchema);
+
+/** Every reusable role in the caller's cabinet. The API scopes it; there is no query. */
+export async function listCustomRoles(signal?: AbortSignal): Promise<CustomRoleSummary[]> {
+  const body = await apiClient.get<unknown>("/team/custom-roles", signal);
+  return customRoleListSchema.parse(body);
+}
+
+/** Create a reusable role. Server-side `canManageCustomRole` decides. */
+export async function createCustomRole(data: CustomRoleCreate): Promise<CustomRoleSummary> {
+  const body = await apiClient.post<unknown>("/team/custom-roles", data);
+  return customRoleSummarySchema.parse(body);
+}
+
+/**
+ * Apply a role change. Sending `permissions` rewrites the grants of every
+ * member holding the role, in one transaction on the server.
+ */
+export async function updateCustomRole(
+  roleId: string,
+  update: CustomRoleUpdate,
+): Promise<CustomRoleSummary> {
+  const body = await apiClient.patch<unknown>(`/team/custom-roles/${roleId}`, update);
+  return customRoleSummarySchema.parse(body);
+}
+
+/** Delete a role. The API answers 409 while any member still holds it. */
+export async function deleteCustomRole(roleId: string): Promise<void> {
+  await apiClient.delete<unknown>(`/team/custom-roles/${roleId}`);
 }

@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Dossier recovery point
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

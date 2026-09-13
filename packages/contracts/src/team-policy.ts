@@ -19,6 +19,14 @@ export const membershipAdminUpdateSchema = z
   .object({
     rolePreset: rolePresetSchema.optional(),
     permissions: z.array(functionalPermissionSchema).max(64).optional(),
+    /**
+     * Configure this member from a reusable cabinet role, or `null` to detach
+     * from one. Detaching keeps the grants the member already has; it only stops
+     * later edits of that role from rewriting them. Sending a role id copies the
+     * role's permissions into the member's own grants, so this is a permission
+     * update and `canManageCustomRole` gates the copied set server-side.
+     */
+    customRoleId: z.string().uuid().nullable().optional(),
     accessMode: dossierAccessModeSchema.optional(),
     status: membershipStatusUpdateSchema.optional(),
     language: membershipLanguageSchema.optional(),
@@ -53,7 +61,11 @@ export type TeamPolicyDecision =
   | { granted: false; reason: TeamPolicyDenyReason; missingPermission?: FunctionalPermission };
 
 function needsPermissionUpdate(update: MembershipAdminUpdate): boolean {
-  return update.rolePreset !== undefined || update.permissions !== undefined;
+  return (
+    update.rolePreset !== undefined ||
+    update.permissions !== undefined ||
+    update.customRoleId !== undefined
+  );
 }
 
 function needsAccessUpdate(update: MembershipAdminUpdate): boolean {

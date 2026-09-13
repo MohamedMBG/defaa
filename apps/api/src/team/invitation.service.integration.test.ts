@@ -18,6 +18,22 @@ describeDb("InvitationService", () => {
   const ownerUser = randomUUID();
   const invitedEmail = `invitee-${randomUUID()}@x.test`;
 
+  /**
+   * The users this suite created, so `afterAll` can delete exactly those.
+   * Matching the shared `@x.test` address pattern instead deleted users another
+   * suite had just created — the files run in parallel against one database, so
+   * a membership was inserted between the `memberships: { none: {} }` filter and
+   * the delete, and the cleanup failed on that suite's foreign key.
+   */
+  const createdUsers = new Set<string>();
+
+  async function createUser(id: string, email: string, displayName: string) {
+    await prisma.user.create({
+      data: { id, oidcSubject: `s-${id}`, email, displayName },
+    });
+    createdUsers.add(id);
+  }
+
   function subject(permissions: FunctionalPermission[]): AuthzSubject {
     return {
       membershipStatus: "ACTIVE",
@@ -36,14 +52,7 @@ describeDb("InvitationService", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await prisma.cabinet.create({ data: { id: cabinetId, name: "Inv" } });
-    await prisma.user.create({
-      data: {
-        id: ownerUser,
-        oidcSubject: `s-${ownerUser}`,
-        email: `${ownerUser}@x.test`,
-        displayName: "O",
-      },
-    });
+    await createUser(ownerUser, `${ownerUser}@x.test`, "O");
   });
 
   afterAll(async () => {
@@ -52,9 +61,7 @@ describeDb("InvitationService", () => {
     await prisma.session.deleteMany({ where: { cabinetId } });
     await prisma.invitation.deleteMany({ where: { cabinetId } });
     await prisma.membership.deleteMany({ where: { cabinetId } });
-    await prisma.user.deleteMany({
-      where: { email: { contains: "@x.test" }, memberships: { none: {} } },
-    });
+    await prisma.user.deleteMany({ where: { id: { in: [...createdUsers] } } });
     await prisma.cabinet.deleteMany({ where: { id: cabinetId } });
     await prisma.$disconnect();
   });
@@ -100,14 +107,7 @@ describeDb("InvitationService", () => {
 
   it("accepts the invitation on login, creating an active membership with grants", async () => {
     const invitedUser = randomUUID();
-    await prisma.user.create({
-      data: {
-        id: invitedUser,
-        oidcSubject: `s-${invitedUser}`,
-        email: invitedEmail,
-        displayName: "New",
-      },
-    });
+    await createUser(invitedUser, invitedEmail, "New");
 
     const membership = await invitations.acceptForLogin(invitedUser, invitedEmail, new Date());
     expect(membership).not.toBeNull();
@@ -163,9 +163,7 @@ describeDb("InvitationService", () => {
     expect(listed.map((i) => i.id)).not.toContain(created.invitation.id);
 
     const user = randomUUID();
-    await prisma.user.create({
-      data: { id: user, oidcSubject: `s-${user}`, email: revokeEmail, displayName: "R" },
-    });
+    await createUser(user, revokeEmail, "R");
     const accepted = await invitations.acceptForLogin(user, revokeEmail, new Date());
     expect(accepted).toBeNull();
 

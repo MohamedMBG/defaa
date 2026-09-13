@@ -12,9 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendrierRouteImport } from './routes/calendrier'
 import { Route as DocumentsRouteImport } from './routes/documents'
+import { Route as EnforcementFilesRouteImport } from './routes/enforcement-files'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as FinancesRouteImport } from './routes/finances'
 import { Route as LegalAssistantRouteImport } from './routes/legal-assistant'
+import { Route as NotificationFilesRouteImport } from './routes/notification-files'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TachesRouteImport } from './routes/taches'
@@ -40,6 +42,11 @@ const DocumentsRoute = DocumentsRouteImport.update({
   path: '/documents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnforcementFilesRoute = EnforcementFilesRouteImport.update({
+  id: '/enforcement-files',
+  path: '/enforcement-files',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EquipeRoute = EquipeRouteImport.update({
   id: '/equipe',
   path: '/equipe',
@@ -53,6 +60,11 @@ const FinancesRoute = FinancesRouteImport.update({
 const LegalAssistantRoute = LegalAssistantRouteImport.update({
   id: '/legal-assistant',
   path: '/legal-assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationFilesRoute = NotificationFilesRouteImport.update({
+  id: '/notification-files',
+  path: '/notification-files',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ParametresRoute = ParametresRouteImport.update({
@@ -105,9 +117,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calendrier': typeof CalendrierRoute
   '/documents': typeof DocumentsRoute
+  '/enforcement-files': typeof EnforcementFilesRoute
   '/equipe': typeof EquipeRoute
   '/finances': typeof FinancesRoute
   '/legal-assistant': typeof LegalAssistantRoute
+  '/notification-files': typeof NotificationFilesRoute
   '/parametres': typeof ParametresRoute
   '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
@@ -122,9 +136,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendrier': typeof CalendrierRoute
   '/documents': typeof DocumentsRoute
+  '/enforcement-files': typeof EnforcementFilesRoute
   '/equipe': typeof EquipeRoute
   '/finances': typeof FinancesRoute
   '/legal-assistant': typeof LegalAssistantRoute
+  '/notification-files': typeof NotificationFilesRoute
   '/parametres': typeof ParametresRoute
   '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
@@ -140,9 +156,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/calendrier': typeof CalendrierRoute
   '/documents': typeof DocumentsRoute
+  '/enforcement-files': typeof EnforcementFilesRoute
   '/equipe': typeof EquipeRoute
   '/finances': typeof FinancesRoute
   '/legal-assistant': typeof LegalAssistantRoute
+  '/notification-files': typeof NotificationFilesRoute
   '/parametres': typeof ParametresRoute
   '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
@@ -159,9 +177,11 @@ export interface FileRouteTypes {
     | '/'
     | '/calendrier'
     | '/documents'
+    | '/enforcement-files'
     | '/equipe'
     | '/finances'
     | '/legal-assistant'
+    | '/notification-files'
     | '/parametres'
     | '/signup'
     | '/taches'
@@ -176,9 +196,11 @@ export interface FileRouteTypes {
     | '/'
     | '/calendrier'
     | '/documents'
+    | '/enforcement-files'
     | '/equipe'
     | '/finances'
     | '/legal-assistant'
+    | '/notification-files'
     | '/parametres'
     | '/signup'
     | '/taches'
@@ -193,9 +215,11 @@ export interface FileRouteTypes {
     | '/'
     | '/calendrier'
     | '/documents'
+    | '/enforcement-files'
     | '/equipe'
     | '/finances'
     | '/legal-assistant'
+    | '/notification-files'
     | '/parametres'
     | '/signup'
     | '/taches'
@@ -211,9 +235,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalendrierRoute: typeof CalendrierRoute
   DocumentsRoute: typeof DocumentsRoute
+  EnforcementFilesRoute: typeof EnforcementFilesRoute
   EquipeRoute: typeof EquipeRoute
   FinancesRoute: typeof FinancesRoute
   LegalAssistantRoute: typeof LegalAssistantRoute
+  NotificationFilesRoute: typeof NotificationFilesRoute
   ParametresRoute: typeof ParametresRoute
   SignupRoute: typeof SignupRoute
   TachesRoute: typeof TachesRoute
@@ -248,6 +274,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocumentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/enforcement-files': {
+      id: '/enforcement-files'
+      path: '/enforcement-files'
+      fullPath: '/enforcement-files'
+      preLoaderRoute: typeof EnforcementFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/equipe': {
       id: '/equipe'
       path: '/equipe'
@@ -267,6 +300,13 @@ declare module '@tanstack/react-router' {
       path: '/legal-assistant'
       fullPath: '/legal-assistant'
       preLoaderRoute: typeof LegalAssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notification-files': {
+      id: '/notification-files'
+      path: '/notification-files'
+      fullPath: '/notification-files'
+      preLoaderRoute: typeof NotificationFilesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/parametres': {
@@ -339,9 +379,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalendrierRoute: CalendrierRoute,
   DocumentsRoute: DocumentsRoute,
+  EnforcementFilesRoute: EnforcementFilesRoute,
   EquipeRoute: EquipeRoute,
   FinancesRoute: FinancesRoute,
   LegalAssistantRoute: LegalAssistantRoute,
+  NotificationFilesRoute: NotificationFilesRoute,
   ParametresRoute: ParametresRoute,
   SignupRoute: SignupRoute,
   TachesRoute: TachesRoute,

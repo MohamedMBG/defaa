@@ -18,7 +18,7 @@ import { ar, I18nProvider } from "@/lib/i18n";
 
 vi.mock("@/lib/api/parties", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/parties")>("@/lib/api/parties");
-  return { ...actual, getParty: vi.fn() };
+  return { ...actual, getParty: vi.fn(), updateParty: vi.fn() };
 });
 
 vi.mock("@/hooks/use-session", () => ({
@@ -35,11 +35,12 @@ vi.mock("@/lib/session", async () => {
   return { ...actual, can: vi.fn() };
 });
 
-import { getParty, type PartyDetail } from "@/lib/api/parties";
+import { getParty, type PartyDetail, updateParty } from "@/lib/api/parties";
 import { can } from "@/lib/session";
 import { PartyDetailPage } from "./parties.$id";
 
 const mockedGetParty = vi.mocked(getParty);
+const mockedUpdateParty = vi.mocked(updateParty);
 const mockedCan = vi.mocked(can);
 
 const PARTY_ID = "44444444-4444-4444-4444-444444444444";
@@ -223,14 +224,15 @@ describe("not-found and error states", () => {
   });
 });
 
-describe("no fake mutation behaviour", () => {
-  it("renders the edit control disabled with no active edit flow", async () => {
+describe("party editing", () => {
+  it("opens the persisted edit form for members who can manage parties", async () => {
     mockedGetParty.mockResolvedValue(partyDetail());
+    mockedUpdateParty.mockResolvedValue(partyDetail({ displayName: "فاطمة الجديدة" }));
     renderPage(true, true);
 
     const editButton = await screen.findByRole("button", { name: ar["common.edit"] });
-    expect(editButton).toBeDisabled();
     fireEvent.click(editButton);
-    expect(screen.queryByText(ar["party.dialog.edit"])).not.toBeInTheDocument();
+    expect(await screen.findByText(ar["party.dialog.edit"])).toBeInTheDocument();
+    expect(screen.getByDisplayValue("فاطمة الزهراء")).toBeInTheDocument();
   });
 });

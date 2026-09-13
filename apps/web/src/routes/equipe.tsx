@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Info, Loader2, Plus, Trash2, UserCog } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, Info, Loader2, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppLayout } from "@/components/app-layout";
+import { CustomRolesDialog, CUSTOM_ROLES_QUERY_KEY } from "@/components/custom-roles-dialog";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +37,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/hooks/use-session";
 import { ApiError, messageKeyFor } from "@/lib/api/errors";
 import {
+  listCustomRoles,
   listMemberships,
   updateMembership,
   listInvitations,
@@ -49,11 +52,14 @@ import {
   accessModeKey,
   ASSIGNABLE_STATUSES,
   DOSSIER_ACCESS_MODES,
+  FUNCTIONAL_PERMISSIONS,
+  functionalPermissionKey,
   membershipStatusKey,
   membershipStatusTone,
   rolePresetKey,
   ROLE_PRESETS,
   type DossierAccessMode,
+  type FunctionalPermission,
   type MembershipStatus,
   type RolePreset,
 } from "@/lib/team-labels";
@@ -77,6 +83,13 @@ export const Route = createFileRoute("/equipe")({
 type TFn = ReturnType<typeof useI18n>["t"];
 
 export const TEAM_QUERY_KEY = ["team", "memberships"] as const;
+
+/**
+ * Sentinel for "configured from no role" in the role picker. A Select item
+ * cannot carry an empty value, and null is what the API expects, so the value
+ * is translated at the edge rather than stored.
+ */
+const NO_CUSTOM_ROLE = "__none__";
 export const INVITATIONS_QUERY_KEY = ["team", "invitations"] as const;
 
 /** First letter of each of the first two words, e.g. "أحمد المرابط" -> "أم". */
@@ -143,9 +156,7 @@ function InvitationRow({
           <span className="font-medium text-foreground">{invitation.email}</span>
         </div>
       </td>
-      <td className="px-4 py-3 text-muted-foreground">
-        {t(rolePresetKey(invitation.rolePreset))}
-      </td>
+      <td className="px-4 py-3 text-muted-foreground">{t(rolePresetKey(invitation.rolePreset))}</td>
       <td className="px-4 py-3">
         <StatusChip tone="navy">{t("team.status.INVITED")}</StatusChip>
       </td>
@@ -227,7 +238,7 @@ function AddAssistantDialog({
             <Input
               id="email"
               type="email"
-              placeholder="user@example.com"
+              placeholder={t("assistants.add.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={mutation.isPending}
@@ -237,7 +248,11 @@ function AddAssistantDialog({
 
           <div>
             <Label htmlFor="role">{t("assistants.add.role")}</Label>
-            <Select value={rolePreset} disabled={mutation.isPending} onValueChange={(value) => setRolePreset(value as RolePreset)}>
+            <Select
+              value={rolePreset}
+              disabled={mutation.isPending}
+              onValueChange={(value) => setRolePreset(value as RolePreset)}
+            >
               <SelectTrigger id="role">
                 <SelectValue />
               </SelectTrigger>
@@ -262,7 +277,11 @@ function AddAssistantDialog({
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={mutation.isPending} className="flex-1">
-              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              {mutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
               {t("assistants.add.submit")}
             </Button>
           </div>
@@ -296,6 +315,29 @@ function MemberPanel({
   const canManageRoles = can("team.manage_roles");
   const canManageAccess = can("team.manage_access");
   const editable = !isSelf && (canManageRoles || canManageAccess);
+  // Only fetched for someone who can act on it; the list is the same one the
+  // roles dialog shows, so they share a query key and one save refreshes both.
+  const customRoles = useQuery({
+    queryKey: CUSTOM_ROLES_QUERY_KEY,
+    queryFn: ({ signal }) => listCustomRoles(signal),
+    enabled: !isSelf && canManageRoles,
+  });
+  const [permissions, setPermissions] = useState<FunctionalPermission[]>(member.permissions);
+
+  // A membership's permissions are the source of truth. Reset local checkbox
+  // state when a server response replaces the member after a save.
+  useEffect(() => setPermissions(member.permissions), [member.permissions]);
+
+  const canEditPermissionSet =
+    !isSelf && canManageRoles && member.permissions.every((permission) => can(permission));
+
+  function togglePermission(permission: FunctionalPermission, checked: boolean) {
+    setPermissions((current) =>
+      checked
+        ? [...new Set([...current, permission])]
+        : current.filter((entry) => entry !== permission),
+    );
+  }
 
   return (
     <>
@@ -339,6 +381,34 @@ function MemberPanel({
             <p className="text-sm text-foreground">{t(rolePresetKey(member.rolePreset))}</p>
           )}
         </div>
+
+        {!isSelf && canManageRoles && (
+          <div>
+            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t("customRoles.title")}
+            </h4>
+            <Select
+              value={member.customRoleId ?? NO_CUSTOM_ROLE}
+              disabled={isSaving || customRoles.isPending}
+              onValueChange={(value) =>
+                onUpdate({ customRoleId: value === NO_CUSTOM_ROLE ? null : value })
+              }
+            >
+              <SelectTrigger aria-label={t("customRoles.title")}>
+                <SelectValue placeholder={t("customRoles.none")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_CUSTOM_ROLE}>{t("customRoles.none")}</SelectItem>
+                {(customRoles.data ?? []).map((role) => (
+                  <SelectItem key={role.id} value={role.id}>
+                    {role.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="mt-2 text-xs text-muted-foreground">{t("customRoles.applyHint")}</p>
+          </div>
+        )}
 
         <div>
           <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -403,17 +473,62 @@ function MemberPanel({
           <p className="mb-3 text-xs text-muted-foreground">
             {t("assistants.panel.permissionsNote")}
           </p>
-          {member.permissions.length === 0 ? (
+          {!isSelf && canManageRoles ? (
+            <fieldset disabled={isSaving || !canEditPermissionSet}>
+              <legend className="sr-only">{t("assistants.panel.permissions")}</legend>
+              {!canEditPermissionSet && (
+                <p className="mb-3 text-xs text-muted-foreground">
+                  {t("assistants.panel.permissionsRestricted")}
+                </p>
+              )}
+              <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto rounded-md border border-border p-3 sm:grid-cols-2">
+                {FUNCTIONAL_PERMISSIONS.map((permission) => {
+                  const inputId = `member-${member.id}-${permission}`;
+                  return (
+                    <label
+                      key={permission}
+                      htmlFor={inputId}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <Checkbox
+                        id={inputId}
+                        checked={permissions.includes(permission)}
+                        onCheckedChange={(checked) =>
+                          togglePermission(permission, checked === true)
+                        }
+                        disabled={!can(permission)}
+                      />
+                      {t(functionalPermissionKey(permission))}
+                    </label>
+                  );
+                })}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                className="mt-3"
+                disabled={
+                  isSaving ||
+                  !canEditPermissionSet ||
+                  (permissions.length === member.permissions.length &&
+                    permissions.every((permission) => member.permissions.includes(permission)))
+                }
+                onClick={() => onUpdate({ permissions })}
+              >
+                {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {t("assistants.panel.savePermissions")}
+              </Button>
+            </fieldset>
+          ) : member.permissions.length === 0 ? (
             <p className="text-sm text-muted-foreground">—</p>
           ) : (
             <ul className="flex flex-wrap gap-1.5">
               {member.permissions.map((permission) => (
                 <li
                   key={permission}
-                  dir="ltr"
-                  className="rounded border border-border bg-surface px-2 py-1 font-mono text-[11px] text-muted-foreground"
+                  className="rounded border border-border bg-surface px-2 py-1 text-[11px] text-muted-foreground"
                 >
-                  {permission}
+                  {t(functionalPermissionKey(permission))}
                 </li>
               ))}
             </ul>
@@ -430,8 +545,10 @@ export function TeamPage() {
   const { identity } = useSession();
   const canView = can("team.view");
   const canInvite = can("team.invite");
+  const canManageRoles = can("team.manage_roles");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [rolesDialogOpen, setRolesDialogOpen] = useState(false);
 
   const query = useQuery({
     queryKey: TEAM_QUERY_KEY,
@@ -492,7 +609,7 @@ export function TeamPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1200px]">
+      <div className="app-page-content">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-display text-3xl text-foreground md:text-4xl">
@@ -503,6 +620,12 @@ export function TeamPage() {
           <div className="flex items-center gap-2">
             {(mutation.isPending || revokeMutation.isPending) && (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+            )}
+            {canManageRoles && (
+              <Button size="sm" variant="outline" onClick={() => setRolesDialogOpen(true)}>
+                <ShieldCheck className="h-4 w-4" />
+                {t("customRoles.title")}
+              </Button>
             )}
             {canInvite && (
               <Button size="sm" onClick={() => setAddDialogOpen(true)}>
@@ -580,16 +703,19 @@ export function TeamPage() {
                   />
                 ))}
 
-              {!isInitialLoading && !query.isError && members.length === 0 && invitations.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-16 text-center">
-                    <UserCog className="mx-auto h-8 w-8 text-muted-foreground" />
-                    <div className="mt-3 text-sm text-muted-foreground">
-                      {t("assistants.empty")}
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {!isInitialLoading &&
+                !query.isError &&
+                members.length === 0 &&
+                invitations.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-16 text-center">
+                      <UserCog className="mx-auto h-8 w-8 text-muted-foreground" />
+                      <div className="mt-3 text-sm text-muted-foreground">
+                        {t("assistants.empty")}
+                      </div>
+                    </td>
+                  </tr>
+                )}
             </tbody>
           </table>
         </div>
@@ -618,6 +744,8 @@ export function TeamPage() {
         onSuccess={() => queryClient.invalidateQueries({ queryKey: INVITATIONS_QUERY_KEY })}
         t={t}
       />
+
+      <CustomRolesDialog open={rolesDialogOpen} onOpenChange={setRolesDialogOpen} />
     </AppLayout>
   );
 }

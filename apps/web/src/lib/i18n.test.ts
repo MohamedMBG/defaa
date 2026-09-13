@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { INVOICE_STATUSES, PAYMENT_METHODS } from "@dossier-calm/contracts";
 import { ar, interpolate } from "./i18n";
 
 describe("interpolate", () => {
@@ -41,6 +42,15 @@ describe("Arabic catalogue", () => {
       "documents.dialog.error.type",
       "document.error.fileType",
       "documents.dialog.namePlaceholder",
+      // PDF is a file format, rendered verbatim like DOCX and JPG above.
+      "finance.downloadPdf",
+      "assistants.add.emailPlaceholder",
+      // Export format labels: PDF is a file format and Word is the product
+      // name, both rendered verbatim on the export buttons.
+      "enforcementFiles.pdf",
+      "enforcementFiles.word",
+      "notificationFiles.pdf",
+      "notificationFiles.word",
     ]);
     const latin = keys.filter(
       (k) => !allowed.has(k) && /[A-Za-z]/.test(ar[k].replace(/\{\w+\}/g, "")),
@@ -50,6 +60,18 @@ describe("Arabic catalogue", () => {
 
   it("uses موكل rather than عميل for the firm's clients", () => {
     expect(keys.filter((k) => ar[k].includes("عميل") || ar[k].includes("العملاء"))).toEqual([]);
+  });
+
+  it("localizes finance enums without falling back to technical values", () => {
+    for (const status of INVOICE_STATUSES) {
+      expect(ar[`finance.invoice.status.${status}`]).toMatch(/\S/);
+      expect(ar[`finance.invoice.status.${status}`]).not.toContain(status);
+    }
+
+    for (const method of PAYMENT_METHODS) {
+      expect(ar[`finance.payment.method.${method}`]).toMatch(/\S/);
+      expect(ar[`finance.payment.method.${method}`]).not.toContain(method);
+    }
   });
 
   /**
@@ -80,17 +102,22 @@ describe("Arabic catalogue", () => {
 
     it("never calls the firm's client a طرف on the client screens", () => {
       const clientKeys = keys.filter((k) => k.startsWith("clients.") || k.startsWith("client."));
-      // Registering a client is the one flow where both words belong: a client
-      // is a relationship pointing at a party identity (ADR 0013), so its copy
-      // has to name the party being registered. Nothing else on the client
-      // screens may call the firm's client a طرف.
-      const registrationFlow = new Set([
+      // A client is a relationship pointing at a party identity (ADR 0013), so
+      // the copy that explains exactly that split has to name both. These are
+      // the only keys allowed to: registering a client, editing a client (which
+      // says the identity is corrected on the party card), and unlinking one
+      // (which says the party and the dossier both survive). Everywhere else on
+      // the client screens, calling the firm's client a طرف is the bug this
+      // assertion exists to catch.
+      const identityBoundaryCopy = new Set([
         "client.error.alreadyClient",
         "client.error.partyRequired",
+        "client.edit.subtitle",
+        "client.dossier.unlink.description",
       ]);
       const conflated = clientKeys.filter(
         (k) =>
-          !k.startsWith("client.new.") && !registrationFlow.has(k) && /طرف|الأطراف/.test(ar[k]),
+          !k.startsWith("client.new.") && !identityBoundaryCopy.has(k) && /طرف|الأطراف/.test(ar[k]),
       );
       expect(conflated).toEqual([]);
     });

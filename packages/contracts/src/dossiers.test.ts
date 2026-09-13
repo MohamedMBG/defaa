@@ -170,7 +170,11 @@ describe("dossierCreateSchema", () => {
   });
 
   it("allows both references to be omitted when creating a dossier", () => {
-    const withoutReferences = { ...minimal, internalReference: undefined, courtReference: undefined };
+    const withoutReferences = {
+      ...minimal,
+      internalReference: undefined,
+      courtReference: undefined,
+    };
     expect(dossierCreateSchema.safeParse(withoutReferences).success).toBe(true);
   });
 });

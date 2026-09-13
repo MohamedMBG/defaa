@@ -1,8 +1,10 @@
 import {
   DOSSIER_ACCESS_MODES,
+  FUNCTIONAL_PERMISSIONS,
   MEMBERSHIP_STATUSES,
   ROLE_PRESETS,
   type DossierAccessMode,
+  type FunctionalPermission,
   type MembershipStatus,
   type RolePreset,
 } from "@dossier-calm/contracts";
@@ -15,6 +17,8 @@ import {
 export const rolePresetKey = (preset: RolePreset): string => `team.role.${preset}`;
 export const membershipStatusKey = (status: MembershipStatus): string => `team.status.${status}`;
 export const accessModeKey = (mode: DossierAccessMode): string => `team.access.${mode}`;
+export const functionalPermissionKey = (permission: FunctionalPermission): string =>
+  `permission.${permission}`;
 
 export function membershipStatusTone(
   status: MembershipStatus,
@@ -41,5 +45,5 @@ export const ASSIGNABLE_STATUSES = MEMBERSHIP_STATUSES.filter(
   (status): status is Exclude<MembershipStatus, "INVITED"> => status !== "INVITED",
 );
 
-export { DOSSIER_ACCESS_MODES, ROLE_PRESETS };
-export type { DossierAccessMode, MembershipStatus, RolePreset };
+export { DOSSIER_ACCESS_MODES, FUNCTIONAL_PERMISSIONS, ROLE_PRESETS };
+export type { DossierAccessMode, FunctionalPermission, MembershipStatus, RolePreset };

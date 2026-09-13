@@ -99,7 +99,7 @@ function SectionHeader({
 
 function Row({ children, dossierId }: { children: ReactNode; dossierId?: string }) {
   const cls =
-    "group flex items-center gap-3 sm:gap-4 px-3 sm:px-4 py-3 sm:py-3.5 transition-colors hover:bg-accent/60 active:bg-accent/80 focus-visible:bg-accent/60 focus-visible:outline-none -mx-3 sm:mx-0 px-3 sm:px-4";
+    "group flex items-center gap-3 sm:gap-4 px-3 sm:px-4 py-3 sm:py-4 rounded-md transition-colors hover:bg-accent/60 active:bg-accent/80 focus-visible:bg-accent/60 focus-visible:outline-none";
   if (dossierId) {
     return (
       <Link to="/dossiers/$id" params={{ id: dossierId }} className={cls}>
@@ -292,7 +292,7 @@ function TaskRow({
   const urgency = taskUrgency(task, now, CABINET_DEFAULT_TIME_ZONE);
   const overdue = urgency === "OVERDUE";
   return (
-    <div className="flex items-start gap-3 sm:gap-4 px-3 sm:px-4 py-3 sm:py-3.5 transition-colors hover:bg-accent/60 active:bg-accent/80 -mx-3 sm:mx-0 px-3 sm:px-4">
+    <div className="flex items-start gap-3 sm:gap-4 px-3 sm:px-4 py-3 sm:py-4 rounded-md transition-colors hover:bg-accent/60 active:bg-accent/80">
       {isCompleting ? (
         <Skeleton className="h-5 w-5 shrink-0 rounded-sm mt-0.5" />
       ) : (
@@ -433,7 +433,7 @@ export function DashboardPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1400px]">
+      <div className="app-page">
         {/* Header */}
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-wrap md:flex-row md:items-center">
           <div className="w-full sm:w-auto">

@@ -369,7 +369,7 @@ export function CalendarPage() {
   if (!canViewHearings && !canViewDeadlines) {
     return (
       <AppLayout>
-        <div className="mx-auto max-w-[1400px]">
+        <div className="app-page">
           {header}
           <div className="mx-auto max-w-lg py-16 text-center">
             <ShieldAlert className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
@@ -382,7 +382,7 @@ export function CalendarPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1400px]">
+      <div className="app-page">
         {header}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

@@ -75,4 +75,41 @@ describeDb("PrismaService.withTenant", () => {
       "withTenant requires a UUID cabinetId",
     );
   });
+
+  // PostgreSQL aborts the whole transaction on any error, so a service that
+  // catches a constraint violation inside `withTenant` and then reads on gets
+  // `25P02 current transaction is aborted` — the recovery path fails exactly
+  // when it is needed, which is what broke the concurrent break-glass recovery
+  // in DossierAccessRuleService. A savepoint is the scope that makes the
+  // recovery possible, and this pins that it still is.
+  it("keeps the transaction usable after a constraint violation behind a savepoint", async () => {
+    const duplicate = () =>
+      prisma.membership.create({ data: { cabinetId: cabinetA, userId: userA, status: "ACTIVE" } });
+
+    // Without the savepoint this read is the statement that fails.
+    const seen = await prisma.withTenant(cabinetA, async (tx) => {
+      await tx.$executeRawUnsafe("SAVEPOINT probe");
+      await expect(
+        tx.membership.create({ data: { cabinetId: cabinetA, userId: userA, status: "ACTIVE" } }),
+      ).rejects.toThrow();
+      await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT probe");
+
+      return tx.membership.findMany({ select: { cabinetId: true } });
+    });
+    expect(seen.map((m) => m.cabinetId)).toEqual([cabinetA]);
+
+    // And the same violation without one leaves nothing readable.
+    await expect(
+      prisma.withTenant(cabinetA, async (tx) => {
+        await expect(
+          tx.membership.create({ data: { cabinetId: cabinetA, userId: userA, status: "ACTIVE" } }),
+        ).rejects.toThrow();
+
+        return tx.membership.findMany({ select: { cabinetId: true } });
+      }),
+    ).rejects.toThrow(/25P02|current transaction is aborted/);
+
+    // The seeded row is untouched by either attempt.
+    await expect(duplicate()).rejects.toThrow();
+  });
 });

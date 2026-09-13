@@ -24,6 +24,43 @@ The API is a NestJS REST service. API routes are versioned under `/api/v1`.
 All settings, notifications, and notes are tenant-scoped server-side. A dossier
 the caller cannot access is returned as `404`, not a distinguishable denial.
 
+### Notification files — ملف التبليغ
+
+| Method | Path                                                     | Permission                                       | Purpose                                                                      |
+| ------ | -------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| GET    | `/api/v1/notification-files`                             | `notification_file.view`                         | List only notification files on dossiers visible to the member               |
+| GET    | `/api/v1/notification-files/:id`                         | `notification_file.view`                         | Read one internal notification workflow                                      |
+| POST   | `/api/v1/notification-files`                             | `notification_file.manage`                       | Create a prepared workflow with linked dossier, client, recipient, and steps |
+| PATCH  | `/api/v1/notification-files/:id`                         | `notification_file.manage`                       | Update metadata or advance/cancel its status                                 |
+| PATCH  | `/api/v1/notification-files/:id/steps/:stepId`           | `notification_file.manage`                       | Update one procedural follow-up step                                         |
+| POST   | `/api/v1/notification-files/:id/attachments/:documentId` | `notification_file.manage` + document visibility | Attach an existing document from the same dossier                            |
+| DELETE | `/api/v1/notification-files/:id/attachments/:documentId` | `notification_file.manage`                       | Remove a document attachment                                                 |
+| GET    | `/api/v1/notification-files/:id/pdf`                     | `notification_file.view`                         | Download an audited PDF export                                               |
+| GET    | `/api/v1/notification-files/:id/word`                    | `notification_file.view`                         | Download an audited Word-compatible export                                   |
+
+These are internal cabinet records only. They do not send a notification to the
+recipient or expose a client-facing channel. Dossier access is resolved before
+listing or reading, and inaccessible records are indistinguishable from missing
+records. The migration is `20260907010000_notification_files`.
+
+### Enforcement files — ملف التنفيذ
+
+| Method | Path                                                    | Permission                                 | Purpose                                                                      |
+| ------ | ------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| GET    | `/api/v1/enforcement-files`                             | `enforcement.view`                         | List files on accessible dossiers                                            |
+| GET    | `/api/v1/enforcement-files/:id`                         | `enforcement.view`                         | Read one internal enforcement workflow                                       |
+| POST   | `/api/v1/enforcement-files`                             | `enforcement.manage`                       | Create a workflow linked to an originating dossier, client, and debtor party |
+| PATCH  | `/api/v1/enforcement-files/:id`                         | `enforcement.manage`                       | Update metadata or advance, suspend, or cancel status                        |
+| PATCH  | `/api/v1/enforcement-files/:id/steps/:stepId`           | `enforcement.manage`                       | Update one enforcement procedure step                                        |
+| POST   | `/api/v1/enforcement-files/:id/attachments/:documentId` | `enforcement.manage` + document visibility | Attach an existing document from the same dossier                            |
+| DELETE | `/api/v1/enforcement-files/:id/attachments/:documentId` | `enforcement.manage`                       | Remove a document attachment                                                 |
+| GET    | `/api/v1/enforcement-files/:id/pdf`                     | `enforcement.view`                         | Download an audited PDF export                                               |
+| GET    | `/api/v1/enforcement-files/:id/word`                    | `enforcement.view`                         | Download an audited Word-compatible export                                   |
+
+The workflow is internal and sends no message to the debtor. The migration is
+`20260907020000_enforcement_files`; inaccessible dossiers return the same 404 as
+missing records.
+
 ### Internal assistant
 
 | Method | Path                     | Permission     | Purpose                                      |
@@ -36,6 +73,90 @@ client, dossier, document, or conversation identifier is accepted. The route
 uses `GROQ_API_KEY` and `GROQ_MODEL` (default `openai/gpt-oss-20b`), rate-limits
 requests per membership, and writes an audit event without prompt or reply text.
 It is product-use guidance, not legal advice or a search across cabinet records.
+
+Questions about Moroccan law are answered by the legal knowledge base below, not
+here.
+
+### قاعدة المعرفة القانونية — Moroccan legal knowledge base
+
+| Method | Path                  | Permission     | Purpose                                                         |
+| ------ | --------------------- | -------------- | --------------------------------------------------------------- |
+| POST   | `/api/v1/legal/ask`   | `dossier.view` | Grounded answer over the stored Moroccan legal corpus           |
+| GET    | `/api/v1/legal/codes` | `dossier.view` | Catalog of covered laws with stored and verified passage counts |
+
+The database, not the language model, is the source of truth for Moroccan law.
+A question is answered by detecting any explicit citation, retrieving candidates
+from the corpus by exact reference, full-text, and vector similarity, reranking
+them, and validating that they actually support an answer. Only then does Groq
+see them — labelled `SOURCE_1`, `SOURCE_2`, … — and it may cite nothing else.
+The backend resolves those handles back to stored rows, so every law name,
+article number, publisher, and URL a lawyer reads comes from the database rather
+than from generated text. See ADR 0016 and
+`docs/architecture/moroccan-legal-knowledge-base.md`.
+
+`POST /api/v1/legal/ask` accepts:
+
+```json
+{ "question": "…", "includeHistorical": false, "asOfDate": "2019-06-01" }
+```
+
+`question` is 3–1200 characters. `includeHistorical` and `asOfDate` are
+optional: retrieval prefers texts in force, and these ask instead for the law as
+it stood at a past date — which is what governs a dispute over earlier facts.
+No cabinet, dossier, or client may be named; both are read from the session.
+
+The response carries the answer and its citations as separate structured fields,
+so the interface never parses metadata out of prose:
+
+```json
+{
+  "answer": "…متن الجواب مع الإحالات [1]",
+  "citations": [
+    {
+      "id": "…",
+      "marker": 1,
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "lawCode": "DOC",
+      "lawName": "قانون الالتزامات والعقود",
+      "articleNumber": "230",
+      "excerpt": "…",
+      "sourceName": "الأمانة العامة للحكومة",
+      "sourceUrl": "https://…",
+      "officialSource": true,
+      "verification": "OFFICIAL_VERIFIED",
+      "isCurrent": true,
+      "version": 1,
+      "language": "AR",
+      "score": 0.91
+    }
+  ],
+  "grounded": true,
+  "insufficientSources": false,
+  "confidence": "high",
+  "detectedReferences": [{ "referenceType": "article", "articleNumber": "230", "lawCode": "DOC" }]
+}
+```
+
+`marker` matches the `[1]`, `[2]` markers in `answer`. A citation the model made
+up resolves to no passage, is discarded, and is removed from the answer text.
+Embeddings and internal scoring features are never exposed.
+
+When the corpus cannot support an answer — the cited article is not stored, or
+nothing retrieved is relevant enough — the response is `200` with
+`grounded: false`, `insufficientSources: true`, no citations, and a professional
+Arabic statement that the knowledge base does not contain sufficient verified
+references. That is a legitimate answer, not an error: the internal reason is
+logged, never shown. `503` means the capability itself is unavailable
+(no credential, provider failure, or a model response outside the schema).
+
+Both routes are rate-limited per membership and audit only ids and counts —
+never the question, the answer, or a retrieved passage.
+
+Legislation is shared reference data readable by every cabinet. A firm's private
+legal material is confined to that cabinet by row-level security, and no tenant
+connection can write the shared corpus. Ingestion is a command
+(`pnpm legal:ingest`), not an endpoint.
 
 ### Authentication
 
@@ -699,6 +820,9 @@ request.
 | GET    | `/api/v1/dossiers/:dossierId/documents` | `document.view`     |
 | POST   | `/api/v1/dossiers/:dossierId/documents` | `document.upload`   |
 | PATCH  | `/api/v1/documents/:id`                 | `document.upload`   |
+| POST   | `/api/v1/documents/:id/review`          | `document.review`   |
+| POST   | `/api/v1/documents/:id/approve`         | `document.approve`  |
+| POST   | `/api/v1/documents/:id/submit`          | `document.submit`   |
 | DELETE | `/api/v1/documents/:id`                 | `document.upload`   |
 
 The bytes live in S3-compatible object storage, never in the database. The row
@@ -708,7 +832,10 @@ another tenant's prefix by crafting a filename. The key is not part of any
 response: the browser addresses a document only by id.
 
 Upload is `multipart/form-data` with one `file` part plus optional `name`,
-`source`, and `isInternal` fields. The content type is determined from the
+`source`, `isInternal`, and `previousDocumentId` fields. Supplying
+`previousDocumentId` creates a new Draft version in the same immutable lineage;
+the previous version is never overwritten, including when it is approved or
+submitted. The content type is determined from the
 bytes' own signature (`content-type.ts`), not from the declared part type or the
 filename, because both are attacker-controlled and documents here arrive from
 opposing parties. Accepted: PDF, Word (`.doc`/`.docx`), JPEG, PNG, at most
@@ -732,7 +859,10 @@ stored object is left in place, because a firm may still have to produce the
 filing. Removing an already-removed document answers `404`, since it is no
 longer visible to the caller.
 
-Object storage is optional configuration. With `S3_ENDPOINT`, `S3_BUCKET`,
+Uploads are scanned by ClamAV before object storage. An infected file is
+rejected and a scanner outage returns `503`; no unscanned bytes are stored.
+Production requires `CLAMAV_HOST` and `CLAMAV_PORT`. Object storage is optional
+configuration. With `S3_ENDPOINT`, `S3_BUCKET`,
 `S3_ACCESS_KEY_ID`, or `S3_SECRET_ACCESS_KEY` absent, the upload and download
 routes answer `503 SERVICE_UNAVAILABLE` rather than failing inside the S3
 client; listing still works, because the rows are in the database.

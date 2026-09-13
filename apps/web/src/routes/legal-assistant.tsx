@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, Bot, Loader2, Send, Sparkles } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, Bot, Library, Loader2, Send, Sparkles } from "lucide-react";
 import { useRef, useEffect, useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
+import { LegalCitations } from "@/components/legal-citations";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { fetchLegalCodes } from "@/lib/api/legal";
 import { useI18n } from "@/lib/i18n";
 import { useLegalAssistant } from "@/hooks/use-legal-assistant";
 
@@ -13,6 +16,77 @@ export const Route = createFileRoute("/legal-assistant")({
   head: () => ({ meta: [{ title: "المساعد القانوني — موكل" }] }),
   component: LegalAssistantPage,
 });
+
+/**
+ * What the corpus actually contains, in the lawyer's own view.
+ *
+ * The retrieval pipeline answers only from ingested text and reports a gap
+ * rather than inventing one. That is the right behaviour, and it is also
+ * indistinguishable from a broken assistant unless the coverage is visible: a
+ * run of "no sufficient source" answers over an empty corpus has to read as an
+ * un-ingested knowledge base, not as a system that cannot answer.
+ */
+function CorpusCoverage() {
+  const { t } = useI18n();
+  const codes = useQuery({
+    queryKey: ["legal", "codes"],
+    queryFn: ({ signal }) => fetchLegalCodes(signal),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const laws = codes.data ?? [];
+  const indexed = laws.filter((law) => law.chunkCount > 0);
+  const totalPassages = laws.reduce((sum, law) => sum + law.chunkCount, 0);
+
+  return (
+    <Card className="h-fit">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Library className="h-4 w-4 text-teal" />
+          {t("legalAssistant.corpus.title")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm text-muted-foreground">
+        {codes.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+
+        {codes.isError && <p className="text-xs">{t("legalAssistant.corpus.unavailable")}</p>}
+
+        {!codes.isPending && !codes.isError && totalPassages === 0 && (
+          <div className="rounded-lg border border-warning/30 bg-warning/5 p-3">
+            <p className="text-xs font-medium text-foreground">
+              {t("legalAssistant.corpus.emptyTitle")}
+            </p>
+            <p className="mt-1 text-xs">{t("legalAssistant.corpus.emptyBody")}</p>
+          </div>
+        )}
+
+        {totalPassages > 0 && (
+          <>
+            <p className="text-xs">
+              {t("legalAssistant.corpus.summary", {
+                laws: indexed.length,
+                passages: totalPassages,
+              })}
+            </p>
+            <ul className="space-y-2">
+              {indexed.map((law) => (
+                <li key={law.code} className="rounded-md border border-border p-2">
+                  <p className="text-xs font-medium text-foreground">{law.nameAr}</p>
+                  <p className="mt-1 text-[11px]">
+                    {t("legalAssistant.corpus.lawCounts", {
+                      passages: law.chunkCount,
+                      verified: law.verifiedChunkCount,
+                    })}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 function LegalAssistantPage() {
   const { t } = useI18n();
@@ -40,7 +114,7 @@ function LegalAssistantPage() {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-[1180px]">
+      <div className="app-page-content">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-teal/10 px-3 py-1 text-xs font-medium text-teal">
@@ -101,14 +175,33 @@ function LegalAssistantPage() {
                             <Bot className="h-4 w-4 text-teal" />
                           </div>
                         )}
-                        <div
-                          className={`max-w-xs rounded-lg px-4 py-3 text-sm lg:max-w-md ${
-                            message.role === "user"
-                              ? "bg-navy text-navy-foreground"
-                              : "border border-border bg-surface text-foreground"
-                          }`}
-                        >
-                          {message.text}
+                        <div className="max-w-[85%] lg:max-w-2xl">
+                          <div
+                            className={`rounded-lg px-4 py-3 text-sm whitespace-pre-wrap ${
+                              message.role === "user"
+                                ? "bg-navy text-navy-foreground"
+                                : message.insufficientSources
+                                  ? // A corpus gap is a professional answer, not
+                                    // a failure. It is styled as a considered
+                                    // response rather than an error banner,
+                                    // because presenting it as breakage would
+                                    // push a lawyer toward an unsourced one.
+                                    "border border-warning/30 bg-warning/5 text-foreground"
+                                  : "border border-border bg-surface text-foreground"
+                            }`}
+                          >
+                            {message.text}
+                          </div>
+
+                          {message.grounded && message.confidence === "low" && (
+                            <p className="mt-1.5 text-xs text-muted-foreground">
+                              {t("legalAssistant.lowConfidence")}
+                            </p>
+                          )}
+
+                          {message.citations && message.citations.length > 0 && (
+                            <LegalCitations citations={message.citations} />
+                          )}
                         </div>
                       </div>
                     ))}
@@ -162,33 +255,37 @@ function LegalAssistantPage() {
             </CardContent>
           </Card>
 
-          <Card className="h-fit">
-            <CardHeader>
-              <CardTitle className="text-base">{t("legalAssistant.guardrailsTitle")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm text-muted-foreground">
-              <div>
-                <p className="font-semibold text-foreground mb-1">تنبيهات الاستخدام:</p>
-                <ul className="space-y-1 text-xs">
-                  <li>✓ {t("legalAssistant.guardrail1")}</li>
-                  <li>✓ {t("legalAssistant.guardrail2")}</li>
-                  <li>✓ {t("legalAssistant.guardrail3")}</li>
-                </ul>
-              </div>
-              <div>
-                <p className="font-semibold text-foreground mb-1">السياق الحالي:</p>
-                <p className="text-xs">
-                  {currentFeature === "general"
-                    ? "عام — أساعدك في استخدام النظام"
-                    : "سأركز على الميزة المفتوحة الآن"}
-                </p>
-              </div>
-              <div className="rounded-lg bg-teal/5 p-3 border border-teal/20">
-                <p className="text-xs text-teal font-medium">💡 نصيحة:</p>
-                <p className="text-xs mt-1">كن محدداً في أسئلتك للحصول على إجابات أفضل</p>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="space-y-6">
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle className="text-base">{t("legalAssistant.guardrailsTitle")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm text-muted-foreground">
+                <div>
+                  <p className="font-semibold text-foreground mb-1">تنبيهات الاستخدام:</p>
+                  <ul className="space-y-1 text-xs">
+                    <li>✓ {t("legalAssistant.guardrail1")}</li>
+                    <li>✓ {t("legalAssistant.guardrail2")}</li>
+                    <li>✓ {t("legalAssistant.guardrail3")}</li>
+                  </ul>
+                </div>
+                <div>
+                  <p className="font-semibold text-foreground mb-1">السياق الحالي:</p>
+                  <p className="text-xs">
+                    {currentFeature === "general"
+                      ? "عام — أساعدك في استعمال النظام والمراجع القانونية المفهرسة"
+                      : "سأركز على الميزة المفتوحة الآن والمراجع القانونية المفهرسة"}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-teal/5 p-3 border border-teal/20">
+                  <p className="text-xs text-teal font-medium">💡 نصيحة:</p>
+                  <p className="text-xs mt-1">كن محدداً في أسئلتك للحصول على إجابات أفضل</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <CorpusCoverage />
+          </div>
         </div>
       </div>
     </AppLayout>

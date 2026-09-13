@@ -22,6 +22,14 @@ and the callback redirects back to the login screen with
 Use placeholder `.env.example` values for local development only. Do not put
 real credentials, client information, or case data in `.env`.
 
+### Previewing a production build
+
+The web build targets a Cloudflare Worker. After `pnpm --filter
+@dossier-calm/web build`, run `pnpm --filter @dossier-calm/web preview` to serve
+the generated worker locally through Wrangler. `vite preview` is not compatible
+with this deployment target. The preview serves the web shell; run the API and
+infrastructure as well when testing authenticated workflows.
+
 ## Development Seed
 
 `pnpm db:seed` creates the one cabinet a fresh database needs to be usable by
@@ -193,6 +201,37 @@ not pick the change up. When sessions are enabled, runtime validation requires:
 
 Production session configuration must use HTTPS for `APP_BASE_URL` and
 `OIDC_ISSUER_URL`, and cannot set `SESSION_COOKIE_SECURE=false`.
+
+## Running the Tests
+
+`pnpm test` runs everything. The integration and row-level-security suites are
+gated on `DATABASE_URL`: without it they skip themselves, so an offline run is
+green while proving nothing about the database.
+
+Point them at a **dedicated, empty test database**, not the development one:
+
+```sh
+docker compose --env-file .env -f infra/docker/docker-compose.yml up -d postgres
+docker compose --env-file .env -f infra/docker/docker-compose.yml exec postgres   psql -U dossier_calm -d postgres -c "CREATE DATABASE dossier_calm_test OWNER dossier_calm;"
+DATABASE_URL=postgresql://dossier_calm:<password>@localhost:5432/dossier_calm_test   pnpm --filter @dossier-calm/database prisma:deploy
+DATABASE_URL=postgresql://dossier_calm:<password>@localhost:5432/dossier_calm_test pnpm test
+```
+
+On Windows, write `127.0.0.1` and not `localhost` in `DATABASE_URL`. `localhost`
+resolves to `::1` first, and the container publishes on IPv4 only, so every
+connection pays a failed IPv6 attempt: the concurrency tests then fail with
+`Unable to start a transaction in the given time` while the same run passes on
+`127.0.0.1`. That is the connection address, not a defect in the code.
+
+The browser suite is separate and is not part of `pnpm test`. It needs its own
+migrated database, because it registers cabinets: `pnpm test:e2e`, with the
+prerequisites in `apps/e2e/README.md`.
+
+The suites clean up after themselves, but the legal knowledge suite ranks its
+fixture corpus against whatever else is stored: if the development database has
+had `pnpm legal:ingest` run against it, the ingested articles outrank the
+fixtures and the suite stops with an explicit message instead of failing on
+ranking. Re-apply migrations on the test database after pulling new ones.
 
 ## Useful Commands
 

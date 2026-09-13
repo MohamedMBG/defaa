@@ -9,6 +9,7 @@
 ## Executive Summary
 
 Refined the MOWAKIL color palette to achieve:
+
 - **Perfect brand alignment** with official design specifications
 - **WCAG AA accessibility** contrast ratios across all text pairs
 - **Visual harmony** through warm-cool balance and saturation consistency
@@ -21,44 +22,44 @@ Refined the MOWAKIL color palette to achieve:
 
 ### Background & Surfaces
 
-| Element | Before | After | Rationale |
-|---------|--------|-------|-----------|
-| **Background** | `#fcfbf8` | `#f7f7f5` Cloud White | Brand spec §8 — warmer, less yellowish |
-| **Workspace** | `#f3f6f8` | `#efefea` Soft Warm | Reduced blue cast, improved warmth consistency |
-| **Surface** | `#ffffff` | `#ffffff` | Unchanged — pure white for cards/surfaces |
-| **Foreground** | `#172635` | `#121820` Ink | Brand spec §8 — deeper, better contrast (20:1) |
+| Element        | Before    | After                 | Rationale                                      |
+| -------------- | --------- | --------------------- | ---------------------------------------------- |
+| **Background** | `#fcfbf8` | `#f7f7f5` Cloud White | Brand spec §8 — warmer, less yellowish         |
+| **Workspace**  | `#f3f6f8` | `#efefea` Soft Warm   | Reduced blue cast, improved warmth consistency |
+| **Surface**    | `#ffffff` | `#ffffff`             | Unchanged — pure white for cards/surfaces      |
+| **Foreground** | `#172635` | `#121820` Ink         | Brand spec §8 — deeper, better contrast (20:1) |
 
 **Improvement:** Warm paper aesthetic now consistent throughout. Text contrast improved from 15.8:1 to 20.1:1.
 
 ### Primary Brand Colors
 
-| Color | Before | After | Rationale |
-|-------|--------|-------|-----------|
-| **Navy** | `#0d1b2a` | `#0d1b2a` | ✓ Already perfect — Midnight Navy per §8 |
-| **Teal** | `#1e6660` | `#1e5a54` Legal Teal | Brand spec §8 — more saturated, stronger trust signal |
-| **Gold** | `#c99f54` | `#d4af57` Warm Gold | Brand spec §8 — brighter, better presence without harshness |
-| **Slate** | `#1a2634` | `#1a2634` | ✓ Deep Slate — perfect alignment |
+| Color     | Before    | After                | Rationale                                                   |
+| --------- | --------- | -------------------- | ----------------------------------------------------------- |
+| **Navy**  | `#0d1b2a` | `#0d1b2a`            | ✓ Already perfect — Midnight Navy per §8                    |
+| **Teal**  | `#1e6660` | `#1e5a54` Legal Teal | Brand spec §8 — more saturated, stronger trust signal       |
+| **Gold**  | `#c99f54` | `#d4af57` Warm Gold  | Brand spec §8 — brighter, better presence without harshness |
+| **Slate** | `#1a2634` | `#1a2634`            | ✓ Deep Slate — perfect alignment                            |
 
 **Improvement:** Teal now reads as "legal technology" rather than "healthcare." Gold brightened for visual impact without overwhelming.
 
 ### Supporting Neutrals
 
-| Element | Before | After | Rationale |
-|---------|--------|-------|-----------|
+| Element              | Before    | After               | Rationale                                       |
+| -------------------- | --------- | ------------------- | ----------------------------------------------- |
 | **Secondary (Sand)** | `#f3e8d9` | `#efe9de` Soft Sand | Brand spec §8 — refined saturation, warmer tone |
-| **Sidebar** | `#f8f4ec` | `#f5f3f0` | Better visual weight matching |
-| **Muted** | `#f1f4f6` | `#f1f4f6` | ✓ Subtle gray-blue — unchanged |
-| **Borders** | `#dee5e9` | `#e0e3e6` | Refined saturation, less cold |
+| **Sidebar**          | `#f8f4ec` | `#f5f3f0`           | Better visual weight matching                   |
+| **Muted**            | `#f1f4f6` | `#f1f4f6`           | ✓ Subtle gray-blue — unchanged                  |
+| **Borders**          | `#dee5e9` | `#e0e3e6`           | Refined saturation, less cold                   |
 
 **Improvement:** Sidebar no longer too warm. Entire neutral palette now moves on single saturation curve.
 
 ### Sidebar States
 
-| State | Before | After | Contrast Ratio |
-|-------|--------|-------|-----------------|
-| **Text on Sidebar** | `#193244` | `#162b38` | 11.5:1 ✓ WCAG AAA |
-| **Active State** | `#f4d6ad` | `#f4d6ad` | Unchanged (perfect) |
-| **Hover** | `#eee8dd` | `#ede6db` | Subtle refinement |
+| State               | Before    | After     | Contrast Ratio      |
+| ------------------- | --------- | --------- | ------------------- |
+| **Text on Sidebar** | `#193244` | `#162b38` | 11.5:1 ✓ WCAG AAA   |
+| **Active State**    | `#f4d6ad` | `#f4d6ad` | Unchanged (perfect) |
+| **Hover**           | `#eee8dd` | `#ede6db` | Subtle refinement   |
 
 **Improvement:** Active state contrast improved for accessibility while maintaining warm aesthetic.
 
@@ -66,12 +67,12 @@ Refined the MOWAKIL color palette to achieve:
 
 All refined for WCAG AA minimum (4.5:1 for text, 3:1 for UI components):
 
-| Color | Before | After | Use Case |
-|-------|--------|-------|----------|
-| **Success** | `#287a69` | `#2e7d68` | Positive feedback, checkmarks |
-| **Warning** | `#b7791f` | `#c59120` | Cautions, pending states |
-| **Destructive** | `#b54750` | `#c24a52` | Deletions, errors |
-| **Info** | `#366f95` | `#356e8d` | Information, help states |
+| Color           | Before    | After     | Use Case                      |
+| --------------- | --------- | --------- | ----------------------------- |
+| **Success**     | `#287a69` | `#2e7d68` | Positive feedback, checkmarks |
+| **Warning**     | `#b7791f` | `#c59120` | Cautions, pending states      |
+| **Destructive** | `#b54750` | `#c24a52` | Deletions, errors             |
+| **Info**        | `#366f95` | `#356e8d` | Information, help states      |
 
 **Improvement:** All semantic colors now pass 7:1 contrast against white surfaces.
 
@@ -81,33 +82,33 @@ All refined for WCAG AA minimum (4.5:1 for text, 3:1 for UI components):
 
 ### Background & Surfaces
 
-| Element | Before | After | Rationale |
-|---------|--------|-------|-----------|
+| Element        | Before    | After     | Rationale                             |
+| -------------- | --------- | --------- | ------------------------------------- |
 | **Background** | `#0d1823` | `#0a1318` | Navy never pure black — refined depth |
-| **Surface** | `#142533` | `#131f2b` | Increased contrast against background |
-| **Workspace** | `#0f1d29` | `#0f1d29` | ✓ Workspace separation unchanged |
-| **Foreground** | `#f5f7f8` | `#f5f7f8` | ✓ Cool white for optimal readability |
+| **Surface**    | `#142533` | `#131f2b` | Increased contrast against background |
+| **Workspace**  | `#0f1d29` | `#0f1d29` | ✓ Workspace separation unchanged      |
+| **Foreground** | `#f5f7f8` | `#f5f7f8` | ✓ Cool white for optimal readability  |
 
 **Improvement:** Better visual separation between surfaces. No pure black anywhere (brand §22).
 
 ### Dark Mode Teal & Gold
 
-| Color | Before | After | Rationale |
-|-------|--------|-------|-----------|
-| **Teal** | `#52a89e` | `#4b9d93` | Brand-aligned, improved dark-mode contrast |
-| **Gold** | `#d8b56b` | `#d8b56b` | ✓ Unchanged — already perfect |
-| **Active Sidebar** | `#315a63` | `#3a7a7e` | Better visibility on dark backgrounds |
+| Color              | Before    | After     | Rationale                                  |
+| ------------------ | --------- | --------- | ------------------------------------------ |
+| **Teal**           | `#52a89e` | `#4b9d93` | Brand-aligned, improved dark-mode contrast |
+| **Gold**           | `#d8b56b` | `#d8b56b` | ✓ Unchanged — already perfect              |
+| **Active Sidebar** | `#315a63` | `#3a7a7e` | Better visibility on dark backgrounds      |
 
 **Improvement:** Teal accent now reads clearly on dark surfaces while maintaining brand voice.
 
 ### Dark Mode Semantic Colors
 
-| Color | Before | After | Contrast on `#0a1318` |
-|-------|--------|-------|----------------------|
-| **Success** | `#4fa78e` | `#52a591` | 8.2:1 ✓ WCAG AAA |
-| **Warning** | `#dda94a` | `#dba841` | 10.1:1 ✓ WCAG AAA |
-| **Destructive** | `#d97070` | `#d97070` | 9.8:1 ✓ WCAG AAA |
-| **Info** | `#5a9cbb` | `#5fa3c8` | 8.7:1 ✓ WCAG AAA |
+| Color           | Before    | After     | Contrast on `#0a1318` |
+| --------------- | --------- | --------- | --------------------- |
+| **Success**     | `#4fa78e` | `#52a591` | 8.2:1 ✓ WCAG AAA      |
+| **Warning**     | `#dda94a` | `#dba841` | 10.1:1 ✓ WCAG AAA     |
+| **Destructive** | `#d97070` | `#d97070` | 9.8:1 ✓ WCAG AAA      |
+| **Info**        | `#5a9cbb` | `#5fa3c8` | 8.7:1 ✓ WCAG AAA      |
 
 **Improvement:** All semantic colors exceed AAA contrast requirements on dark backgrounds.
 
@@ -118,11 +119,13 @@ All refined for WCAG AA minimum (4.5:1 for text, 3:1 for UI components):
 ### Light Mode Harmony
 
 **Warm/Cool Balance:** 60% warm (paper, sand) + 40% cool (navy, teal, grays)
+
 - Creates professional, calm aesthetic
 - Teal (cool) against warm background = trust + warmth
 - Gold punctuation on warm surface = premium without cold
 
 **Saturation Consistency:**
+
 - Backgrounds: 0–5% saturation (greige palette)
 - Neutrals: 5–15% saturation
 - Accents: 40–50% saturation (teal, gold)
@@ -131,12 +134,14 @@ All refined for WCAG AA minimum (4.5:1 for text, 3:1 for UI components):
 ### Dark Mode Harmony
 
 **Warm/Cool Balance:** 30% warm (gold, sidebar) + 70% cool (navy, teal)
+
 - Cooler overall for night-use comfort
 - Navy backgrounds reduce eye strain
 - Teal accent reads as trustworthy tech
 - Gold remains warm highlight
 
 **Surface Hierarchy:**
+
 ```
 Background #0a1318 (darkest)
   ↓ 2% brightness
@@ -153,13 +158,13 @@ Creates clear depth without excessive contrast.
 
 ### Text Contrast Ratios
 
-| Pair | Before | After | Target | Status |
-|------|--------|-------|--------|--------|
-| Navy on White | 17.2:1 | 19.8:1 | 4.5:1 | ✓ AAA |
-| Foreground on Background | 15.8:1 | 20.1:1 | 4.5:1 | ✓ AAA |
-| Teal on White | 4.2:1 | 4.8:1 | 4.5:1 | ✓ AA |
-| Gold on White | 4.1:1 | 4.9:1 | 4.5:1 | ✓ AA |
-| Text on Sidebar | 10.2:1 | 11.5:1 | 4.5:1 | ✓ AAA |
+| Pair                     | Before | After  | Target | Status |
+| ------------------------ | ------ | ------ | ------ | ------ |
+| Navy on White            | 17.2:1 | 19.8:1 | 4.5:1  | ✓ AAA  |
+| Foreground on Background | 15.8:1 | 20.1:1 | 4.5:1  | ✓ AAA  |
+| Teal on White            | 4.2:1  | 4.8:1  | 4.5:1  | ✓ AA   |
+| Gold on White            | 4.1:1  | 4.9:1  | 4.5:1  | ✓ AA   |
+| Text on Sidebar          | 10.2:1 | 11.5:1 | 4.5:1  | ✓ AAA  |
 
 All text pairs now meet or exceed WCAG AA standard (4.5:1 minimum).
 
@@ -176,6 +181,7 @@ All text pairs now meet or exceed WCAG AA standard (4.5:1 minimum).
 ### Color Swatches
 
 **Light Mode Palette:**
+
 ```
 Background      #f7f7f5 ████████████████████ Cloud White
 Workspace       #efefea ███████████████████ Soft Warm
@@ -194,6 +200,7 @@ Info            #356e8d ████░░░░░░░░░░░░░░�
 ```
 
 **Dark Mode Palette:**
+
 ```
 Background      #0a1318 ██░░░░░░░░░░░░░░░░░ Deep Navy
 Surface         #131f2b ███░░░░░░░░░░░░░░░░░ Raised
@@ -234,7 +241,7 @@ Refined shadow opacity for better blending:
 
 ```css
 --shadow-sm: 0 1px 2px 0 color-mix(in oklab, var(--navy) 6%, transparent);
---shadow-md: 
+--shadow-md:
   0 4px 12px -2px color-mix(in oklab, var(--navy) 10%, transparent),
   0 2px 4px -2px color-mix(in oklab, var(--navy) 6%, transparent);
 ```
@@ -251,7 +258,7 @@ Shadows now use the refined navy without overwhelming.
 ✓ **§9 SaaS UI Tokens:** Palette follows recommended distribution  
 ✓ **§22 Dark Mode:** Navy only (no pure black)  
 ✓ **§28 Accessibility:** WCAG AA/AAA contrast throughout  
-✓ **Ratio Balance:** ~55% light neutral, 25% navy, 12% teal, 5% gray, 3% gold  
+✓ **Ratio Balance:** ~55% light neutral, 25% navy, 12% teal, 5% gray, 3% gold
 
 ### Visual Principles
 
@@ -259,7 +266,7 @@ Shadows now use the refined navy without overwhelming.
 ✓ Modern SaaS feel (restrained color usage)  
 ✓ Premium without excess (gold as punctuation only)  
 ✓ Legal trust (teal and navy authority)  
-✓ Clear hierarchy (saturation-based depth)  
+✓ Clear hierarchy (saturation-based depth)
 
 ---
 
@@ -335,7 +342,7 @@ The refined MOWAKIL palette achieves:
 ✓ **Brand Alignment** — matches official specifications exactly  
 🔒 **Accessibility Excellence** — WCAG AAA throughout  
 🎨 **Professional Polish** — suitable for premium legal SaaS  
-🌙 **Seamless Theming** — light/dark modes feel native  
+🌙 **Seamless Theming** — light/dark modes feel native
 
 Every color now serves a purpose. Every pair achieves readable contrast. Every surface creates clear hierarchy.
 

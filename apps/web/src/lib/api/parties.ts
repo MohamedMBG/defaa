@@ -174,6 +174,12 @@ export async function createParty(input: PartyCreate): Promise<PartySummary> {
   return createPartyResultSchema.parse(body).party;
 }
 
+/** Updates party identity fields. The API keeps the party type immutable. */
+export async function updateParty(id: string, input: PartyUpdate): Promise<PartySummary> {
+  const body = await apiClient.patch<unknown>(`/parties/${id}`, input);
+  return partySummarySchema.parse(body);
+}
+
 /**
  * Links an existing party to a dossier with a case-specific role — الطرف, not
  * الموكل. The party must already exist: identity is `createParty`, involvement

@@ -252,6 +252,41 @@ enum NotificationType {
   SYSTEM
 }
 
+enum NotificationFileType {
+  JUDICIAL
+  EXTRAJUDICIAL
+  FORMAL_NOTICE
+  OTHER
+}
+
+enum NotificationFileStatus {
+  DRAFT
+  PREPARED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationStepStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum EnforcementFileStatus {
+  DRAFT
+  IN_PROGRESS
+  SUSPENDED
+  COMPLETED
+  CANCELLED
+}
+
+enum EnforcementStepStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
 model Cabinet {
   id          String        @id @default(uuid()) @db.Uuid
   name        String
@@ -263,6 +298,8 @@ model Cabinet {
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   invoiceNumberSequence Int @default(0) @map("invoice_number_sequence")
+  licenseToken String? @map("license_token")
+  licenseIssuedAt DateTime? @map("license_issued_at") @db.Timestamptz(6)
   audit       AuditEvent[]
   memberships Membership[]
   invitations Invitation[]
@@ -278,6 +315,14 @@ model Cabinet {
   dossierNotes DossierNote[]
   invoices    Invoice[]
   payments    Payment[]
+  legalChunks LegalChunk[]
+  customRoles CustomRole[]
+  notificationFiles NotificationFile[]
+  notificationSteps NotificationProcedureStep[]
+  notificationAttachments NotificationFileAttachment[]
+  enforcementFiles EnforcementFile[]
+  enforcementSteps EnforcementProcedureStep[]
+  enforcementAttachments EnforcementFileAttachment[]
 
   @@map("cabinets")
 }
@@ -330,6 +375,7 @@ model Membership {
   notifDeadline Boolean             @default(true) @map("notif_deadline")
   notifAssignment Boolean           @default(false) @map("notif_assignment")
   accessVersion Int                 @default(1) @map("access_version")
+  customRoleId  String?             @map("custom_role_id") @db.Uuid
   invitedAt     DateTime            @default(now()) @map("invited_at") @db.Timestamptz(6)
   activatedAt   DateTime?           @map("activated_at") @db.Timestamptz(6)
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -353,6 +399,13 @@ model Membership {
   /// unassigned task belongs to the dossier team.
   tasks         Task[]
   notifications Notification[]
+  notificationFiles NotificationFile[]
+  enforcementFiles EnforcementFile[]
+  /// The reusable cabinet role this membership was configured from, if any. It
+  /// is a provenance link, not the authorization source: request-time checks
+  /// read `permissions` (PermissionGrant), which CustomRoleService rewrites in
+  /// the same transaction whenever the role's permission set changes.
+  customRole    CustomRole?         @relation(fields: [customRoleId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
 
   @@unique([cabinetId, userId])
   /// Not an identity rule — `id` is already the primary key. This composite key
@@ -360,8 +413,54 @@ model Membership {
   /// foreign key, which makes a deadline assigned to another cabinet's member
   /// impossible in the database rather than only under RLS.
   @@unique([id, cabinetId])
-  @@index([cabinetId, status])
+  @@index([cabinetId, customRoleId])
   @@map("memberships")
+}
+
+/// A reusable, cabinet-owned set of functional permissions. Never a global role
+/// catalogue: every row belongs to one cabinet and is invisible to the others
+/// under RLS. Assigning a role copies its permissions into the member's own
+/// PermissionGrant rows, so authorization never has to join through here.
+model CustomRole {
+  id          String                 @id @default(uuid()) @db.Uuid
+  cabinetId   String                 @map("cabinet_id") @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   String?                @map("created_by") @db.Uuid
+  updatedBy   String?                @map("updated_by") @db.Uuid
+  version     Int                    @default(1)
+  cabinet     Cabinet                @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  permissions CustomRolePermission[]
+  /// Memberships configured from this role. A role in use cannot be deleted
+  /// (Restrict); the service reports IN_USE rather than orphaning a member.
+  memberships Membership[]
+
+  @@unique([cabinetId, name])
+  /// Not an identity rule — `id` is already the primary key. This composite key
+  /// carries the cabinet into the foreign keys below, so a membership or a
+  /// permission row can never point at another cabinet's role.
+  @@unique([id, cabinetId])
+  @@index([cabinetId, createdAt])
+  @@map("custom_roles")
+}
+
+/// One functional permission held by a custom role. Stored as text for the same
+/// reason PermissionGrant does: the vocabulary is owned by
+/// `@dossier-calm/contracts`, and an unknown name must be droppable at read
+/// time rather than break a migration.
+model CustomRolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  cabinetId    String     @map("cabinet_id") @db.Uuid
+  customRoleId String     @map("custom_role_id") @db.Uuid
+  permission   String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  customRole   CustomRole @relation(fields: [customRoleId, cabinetId], references: [id, cabinetId], onDelete: Cascade)
+
+  @@unique([customRoleId, permission])
+  @@index([cabinetId, customRoleId])
+  @@map("custom_role_permissions")
 }
 
 /// An authenticated session scoped to one membership (one cabinet). The signed
@@ -508,6 +607,8 @@ model Party {
   /// party belongs to exactly one cabinet. Modelled as a list because the
   /// uniqueness lives on the composite key, which Prisma cannot express as 1-1.
   clients             Client[]
+  notificationRecipientFiles NotificationFile[] @relation("NotificationRecipient")
+  enforcementDebtorFiles EnforcementFile[] @relation("EnforcementDebtor")
 
   /// Not an identity rule — `id` is already the primary key. This composite key
   /// exists so `clients` can carry a (party_id, cabinet_id) foreign key, which
@@ -623,12 +724,15 @@ model Client {
   /// itself, not only by RLS. Migrations and seeds run as a superuser and bypass
   /// RLS; a foreign key binds them too.
   party       Party        @relation(fields: [partyId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  notificationFiles NotificationFile[]
+  enforcementFiles EnforcementFile[]
 
   /// One client per party per cabinet — registering the same party twice is a
   /// duplicate, not a second relationship. Archiving does NOT free the slot:
   /// re-registering an archived client revives that row, so the relationship
   /// keeps one continuous history instead of stacking tombstones.
   @@unique([cabinetId, partyId])
+  @@unique([id, cabinetId])
   @@unique([cabinetId, reference])
   @@index([cabinetId, status])
   @@map("clients")
@@ -695,6 +799,8 @@ model Dossier {
   documents         Document[]
   activityNotes     DossierNote[]
   invoices          Invoice[]
+  notificationFiles NotificationFile[]
+  enforcementFiles  EnforcementFile[]
 
   @@unique([cabinetId, internalReference])
   /// Not an identity rule — `id` is already the primary key. This composite key
@@ -979,6 +1085,13 @@ enum DocumentSource {
   INTERNAL
 }
 
+enum DocumentStatus {
+  DRAFT
+  REVIEWED
+  APPROVED
+  SUBMITTED
+}
+
 /// الوثيقة — a file stored against one dossier.
 ///
 /// The bytes live in object storage, never in the database: `storageKey` is the
@@ -998,6 +1111,8 @@ model Document {
   /// renamed it. Never used to build `storageKey`.
   name           String
   source         DocumentSource @default(CABINET)
+  /// Workflow state. A transition never mutates the bytes or erases history.
+  status         DocumentStatus @default(DRAFT)
   /// Object storage key, server-assigned. Unique per cabinet so a retried
   /// upload cannot overwrite an unrelated object.
   storageKey     String         @map("storage_key")
@@ -1014,14 +1129,25 @@ model Document {
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy      String?        @map("updated_by") @db.Uuid
   version        Int            @default(1)
+  /// Stable lineage identifier shared by all versions of one logical filing.
+  versionGroupId String         @map("version_group_id") @db.Uuid
+  /// Immediate predecessor in the immutable version chain, if any.
+  supersedesId   String?        @map("supersedes_id") @db.Uuid
   deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(6)
   deletedBy      String?        @map("deleted_by") @db.Uuid
   cabinet        Cabinet        @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
   dossier        Dossier        @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  notificationAttachments NotificationFileAttachment[]
+  enforcementAttachments EnforcementFileAttachment[]
+  supersedes     Document?      @relation("DocumentVersions", fields: [supersedesId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  nextVersions   Document[]     @relation("DocumentVersions")
 
   @@unique([cabinetId, storageKey])
+  @@unique([id, cabinetId])
   @@index([cabinetId, dossierId, uploadedAt])
   @@index([cabinetId, source])
+  @@index([cabinetId, versionGroupId, version])
+  @@index([cabinetId, status])
   @@map("documents")
 }
 
@@ -1107,6 +1233,152 @@ model Notification {
   @@map("notifications")
 }
 
+/// ملف التبليغ — an internal, dossier-owned workflow for preparing and
+/// following up a notification. It never contacts the notified party.
+model NotificationFile {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  cabinetId             String                  @map("cabinet_id") @db.Uuid
+  dossierId             String                  @map("dossier_id") @db.Uuid
+  clientId              String                  @map("client_id") @db.Uuid
+  partyToNotifyId       String                  @map("party_to_notify_id") @db.Uuid
+  address               String
+  type                  NotificationFileType
+  subject               String
+  court                 String
+  templateText          String?                 @map("template_text")
+  notes                 String?
+  status                NotificationFileStatus  @default(DRAFT)
+  responsibleMembershipId String?                @map("responsible_membership_id") @db.Uuid
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy             String?                 @map("created_by") @db.Uuid
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy             String?                 @map("updated_by") @db.Uuid
+  version               Int                     @default(1)
+  cabinet               Cabinet                 @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier               Dossier                 @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  client                Client                  @relation(fields: [clientId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  partyToNotify         Party                   @relation("NotificationRecipient", fields: [partyToNotifyId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  responsibleMembership Membership?             @relation(fields: [responsibleMembershipId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  steps                 NotificationProcedureStep[]
+  attachments           NotificationFileAttachment[]
+
+  @@unique([id, cabinetId])
+  @@index([cabinetId, dossierId, status])
+  @@index([cabinetId, responsibleMembershipId, status])
+  @@map("notification_files")
+}
+
+model NotificationProcedureStep {
+  id                 String                @id @default(uuid()) @db.Uuid
+  cabinetId          String                @map("cabinet_id") @db.Uuid
+  notificationFileId String                @map("notification_file_id") @db.Uuid
+  sequence           Int
+  label              String
+  status             NotificationStepStatus @default(PENDING)
+  dueAt              DateTime?             @map("due_at") @db.Timestamptz(6)
+  completedAt        DateTime?             @map("completed_at") @db.Timestamptz(6)
+  completedBy        String?               @map("completed_by") @db.Uuid
+  notes              String?
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  cabinet            Cabinet               @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  notificationFile   NotificationFile      @relation(fields: [notificationFileId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@unique([notificationFileId, sequence])
+  @@unique([id, cabinetId])
+  @@index([cabinetId, notificationFileId, status, dueAt])
+  @@map("notification_procedure_steps")
+}
+
+model NotificationFileAttachment {
+  id                 String           @id @default(uuid()) @db.Uuid
+  cabinetId          String           @map("cabinet_id") @db.Uuid
+  notificationFileId String           @map("notification_file_id") @db.Uuid
+  documentId         String           @map("document_id") @db.Uuid
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy          String?          @map("created_by") @db.Uuid
+  cabinet            Cabinet          @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  notificationFile   NotificationFile @relation(fields: [notificationFileId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  document           Document         @relation(fields: [documentId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@unique([notificationFileId, documentId])
+  @@index([cabinetId, notificationFileId])
+  @@map("notification_file_attachments")
+}
+
+/// ملف التنفيذ — internal follow-up of a judgment or decision linked to its
+/// originating dossier. It never contacts the debtor or any external party.
+model EnforcementFile {
+  id                    String                @id @default(uuid()) @db.Uuid
+  cabinetId             String                @map("cabinet_id") @db.Uuid
+  dossierId             String                @map("dossier_id") @db.Uuid
+  clientId              String                @map("client_id") @db.Uuid
+  debtorPartyId         String                @map("debtor_party_id") @db.Uuid
+  enforcementNumber     String?              @map("enforcement_number")
+  court                 String
+  judgmentReference     String                @map("judgment_reference")
+  judgmentDate          DateTime              @map("judgment_date") @db.Timestamptz(6)
+  subject               String
+  amountMad             Decimal?              @map("amount_mad") @db.Decimal(12, 2)
+  responsibleMembershipId String?             @map("responsible_membership_id") @db.Uuid
+  status                EnforcementFileStatus @default(DRAFT)
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy             String?               @map("created_by") @db.Uuid
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy             String?               @map("updated_by") @db.Uuid
+  version               Int                   @default(1)
+  cabinet               Cabinet               @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  dossier               Dossier               @relation(fields: [dossierId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  client                Client                @relation(fields: [clientId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  debtorParty           Party                 @relation("EnforcementDebtor", fields: [debtorPartyId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  responsibleMembership Membership?           @relation(fields: [responsibleMembershipId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  steps                 EnforcementProcedureStep[]
+  attachments           EnforcementFileAttachment[]
+
+  @@unique([id, cabinetId])
+  @@index([cabinetId, dossierId, status])
+  @@index([cabinetId, responsibleMembershipId, status])
+  @@map("enforcement_files")
+}
+
+model EnforcementProcedureStep {
+  id                String                  @id @default(uuid()) @db.Uuid
+  cabinetId         String                  @map("cabinet_id") @db.Uuid
+  enforcementFileId String                  @map("enforcement_file_id") @db.Uuid
+  sequence          Int
+  label             String
+  status            EnforcementStepStatus   @default(PENDING)
+  dueAt             DateTime?               @map("due_at") @db.Timestamptz(6)
+  completedAt       DateTime?               @map("completed_at") @db.Timestamptz(6)
+  completedBy       String?                 @map("completed_by") @db.Uuid
+  notes             String?
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  cabinet           Cabinet                 @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  enforcementFile   EnforcementFile         @relation(fields: [enforcementFileId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@unique([enforcementFileId, sequence])
+  @@unique([id, cabinetId])
+  @@index([cabinetId, enforcementFileId, status, dueAt])
+  @@map("enforcement_procedure_steps")
+}
+
+model EnforcementFileAttachment {
+  id                String          @id @default(uuid()) @db.Uuid
+  cabinetId         String          @map("cabinet_id") @db.Uuid
+  enforcementFileId String          @map("enforcement_file_id") @db.Uuid
+  documentId        String          @map("document_id") @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?         @map("created_by") @db.Uuid
+  cabinet           Cabinet         @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  enforcementFile   EnforcementFile @relation(fields: [enforcementFileId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+  document          Document        @relation(fields: [documentId, cabinetId], references: [id, cabinetId], onDelete: Restrict)
+
+  @@unique([enforcementFileId, documentId])
+  @@index([cabinetId, enforcementFileId])
+  @@map("enforcement_file_attachments")
+}
+
 /// A free-form internal note in a dossier's immutable activity history.
 model DossierNote {
   id         String   @id @default(uuid()) @db.Uuid
@@ -1120,4 +1392,248 @@ model DossierNote {
 
   @@index([cabinetId, dossierId, createdAt])
   @@map("dossier_notes")
+}
+
+// ---------------------------------------------------------------------------
+// قاعدة المعرفة القانونية — Moroccan legal knowledge base
+//
+// The database, not the language model, is the source of truth for Moroccan
+// law. Every article a lawyer is shown comes from a row here, transcribed from
+// an identified source and carrying its provenance, its version, and the dates
+// between which it was in force. Nothing in this section may be produced by a
+// model: an article that is not stored is a gap in the corpus, and the correct
+// answer to a question about it is that the corpus does not cover it.
+//
+// Vocabulary mirrors legal-knowledge.ts in @dossier-calm/contracts.
+// ---------------------------------------------------------------------------
+
+/// The kind of document a passage was taken from.
+enum LegalSourceType {
+  LEGISLATION
+  JURISPRUDENCE
+  REGULATION
+  DOCTRINE
+  PROCEDURE
+  TEMPLATE
+}
+
+/// Position in the Moroccan hierarchy of norms, used for ranking. Deliberately
+/// finer than LegalSourceType: an enacted text outranks commentary about it,
+/// and a Cour de cassation ruling outranks a first-instance one.
+enum LegalAuthorityLevel {
+  CONSTITUTION
+  ORGANIC_LAW
+  LEGISLATION
+  REGULATION
+  CASSATION_JURISPRUDENCE
+  LOWER_JURISPRUDENCE
+  ADMINISTRATIVE_GUIDANCE
+  DOCTRINE
+}
+
+/// Which corpus a passage belongs to. LEGAL_GLOBAL is shared reference law with
+/// no cabinet; CABINET_PRIVATE is one firm's own material, confined to that
+/// cabinet by row-level security. A check constraint on `legal_chunks` makes
+/// the pairing of domain and cabinet_id impossible to get wrong.
+enum LegalKnowledgeDomain {
+  LEGAL_GLOBAL
+  CABINET_PRIVATE
+}
+
+/// Provenance state. TEST_FIXTURE is sample material for automated tests and is
+/// excluded from retrieval unless fixtures are explicitly enabled, which the
+/// runtime configuration refuses in production.
+enum LegalVerification {
+  OFFICIAL_VERIFIED
+  IMPORTED_UNVERIFIED
+  TEST_FIXTURE
+}
+
+enum LegalLanguage {
+  AR
+  FR
+}
+
+enum LegalAliasKind {
+  FULL_TITLE_AR
+  ABBREVIATION_AR
+  FULL_TITLE_FR
+  ABBREVIATION_FR
+  INTERNAL_CODE
+}
+
+enum LegalIngestionStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+/// One canonical Moroccan law, code, or corpus of rulings. `code` is the stable
+/// internal identifier used everywhere else (DOC, CPC, CP, MOUDAWANA…), so a
+/// law can be renamed or retitled without rewriting every stored passage.
+model LegalCode {
+  id                 String              @id @default(uuid()) @db.Uuid
+  /// Stable internal identifier. Never shown to a lawyer; aliases carry the
+  /// wording a person would actually type.
+  code               String              @unique
+  nameAr             String              @map("name_ar")
+  nameFr             String?             @map("name_fr")
+  sourceType         LegalSourceType     @default(LEGISLATION) @map("source_type")
+  authorityLevel     LegalAuthorityLevel @default(LEGISLATION) @map("authority_level")
+  /// Publisher of the authoritative text, e.g. الأمانة العامة للحكومة.
+  officialSourceName String              @map("official_source_name")
+  officialSourceUrl  String?             @map("official_source_url")
+  /// Dahir or law number of the enacting text, where the code has one.
+  officialReference  String?             @map("official_reference")
+  description        String?
+  /// A law removed from the catalog stops matching new questions without
+  /// deleting the passages already cited in past work.
+  isActive           Boolean             @default(true) @map("is_active")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  aliases            LegalCodeAlias[]
+  chunks             LegalChunk[]
+
+  @@index([isActive])
+  @@map("legal_codes")
+}
+
+/// The wordings a lawyer may use for one law: the full Arabic title, the common
+/// Arabic abbreviation, the French title, its abbreviation, and the internal
+/// code. Aliases live here rather than in code so a new spelling is a data
+/// change, not a deployment.
+model LegalCodeAlias {
+  id              String         @id @default(uuid()) @db.Uuid
+  legalCodeId     String         @map("legal_code_id") @db.Uuid
+  /// The alias as written, preserved for display and for auditing the catalog.
+  alias           String
+  /// Search form produced by the shared Arabic normalizer. Unique across the
+  /// whole catalog: an alias that could mean two laws is not an alias, and the
+  /// unique index makes that ambiguity a load-time failure instead of a silent
+  /// mis-citation at query time.
+  aliasNormalized String         @map("alias_normalized")
+  kind            LegalAliasKind
+  language        LegalLanguage  @default(AR)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  legalCode       LegalCode      @relation(fields: [legalCodeId], references: [id], onDelete: Cascade)
+
+  @@unique([aliasNormalized])
+  @@index([legalCodeId])
+  @@map("legal_code_aliases")
+}
+
+/// One retrievable passage of legal material — normally a single article.
+///
+/// VERSIONING. A row is never overwritten when the law changes. An amendment
+/// creates a new row with the next `version` for the same scope, law, and
+/// article; the superseded row keeps its text with `isCurrent` false and an
+/// `effectiveUntil` date. Retrieval prefers current rows unless the caller asks
+/// about the law as it stood at a past date. A lawyer arguing about facts from
+/// 2019 needs the 2019 wording, and destroying it to save a row would make that
+/// argument unanswerable.
+///
+/// SEARCH. `content` is the canonical text and is never modified — it is what
+/// gets quoted. `contentNormalized` is a lossy search-only form (diacritics,
+/// alef variants, tatweel, punctuation) and `searchVector` is generated from it
+/// by the database. Both exist so matching can be forgiving without ever
+/// altering the official wording a lawyer reads.
+model LegalChunk {
+  id                String               @id @default(uuid()) @db.Uuid
+  knowledgeDomain   LegalKnowledgeDomain @default(LEGAL_GLOBAL) @map("knowledge_domain")
+  /// Null for shared law. Required — and enforced by a check constraint — for
+  /// a cabinet's private material.
+  cabinetId         String?              @map("cabinet_id") @db.Uuid
+  /// cabinet_id for private rows, the nil UUID for global ones. Exists only so
+  /// the natural-key unique index below works: PostgreSQL treats NULLs as
+  /// distinct, which would let the same global article be inserted twice.
+  scopeId           String               @map("scope_id") @db.Uuid
+  legalCodeId       String?              @map("legal_code_id") @db.Uuid
+  sourceType        LegalSourceType      @default(LEGISLATION) @map("source_type")
+  authorityLevel    LegalAuthorityLevel  @default(LEGISLATION) @map("authority_level")
+  /// Denormalized from LegalCode so a citation renders and a retrieval ranks
+  /// without a join, and so a passage keeps the law's identity even if the
+  /// catalog row is later reorganised.
+  lawCode           String               @map("law_code")
+  lawNameAr         String               @map("law_name_ar")
+  lawNameFr         String?              @map("law_name_fr")
+  /// Article number as printed, e.g. 230. Null for material that is not
+  /// organised by article, such as a ruling.
+  articleNumber     String?              @map("article_number")
+  /// Non-null key used by the natural-key index: the normalized article number,
+  /// or a derived key for passages with no article.
+  articleKey        String               @map("article_key")
+  articleTitle      String?              @map("article_title")
+  /// Canonical legal wording, exactly as transcribed from the source.
+  content           String
+  /// Search-only normalization of `content`. Never displayed, never quoted.
+  contentNormalized String               @map("content_normalized")
+  language          LegalLanguage        @default(AR)
+  sourceName        String               @map("source_name")
+  sourceUrl         String?              @map("source_url")
+  /// True only when the publisher is an official Moroccan source.
+  officialSource    Boolean              @default(false) @map("official_source")
+  verification      LegalVerification    @default(IMPORTED_UNVERIFIED)
+  publicationDate   DateTime?            @map("publication_date") @db.Date
+  effectiveFrom     DateTime?            @map("effective_from") @db.Date
+  effectiveUntil    DateTime?            @map("effective_until") @db.Date
+  version           Int                  @default(1)
+  /// Human label for the version, e.g. نسخة 2022.
+  versionLabel      String?              @map("version_label")
+  isCurrent         Boolean              @default(true) @map("is_current")
+  /// Position within an article too long for one passage. Article metadata is
+  /// repeated on every part, so a subdivided article still cites correctly.
+  chunkIndex        Int                  @default(0) @map("chunk_index")
+  chunkCount        Int                  @default(1) @map("chunk_count")
+  /// Structured provenance: manifest path, section and chapter headings,
+  /// gazette issue. Never legal text and never personal data.
+  metadata          Json?
+  /// SHA-256 over the identity-bearing fields plus the canonical text. Lets a
+  /// repeated import recognise unchanged material and skip it, which is what
+  /// makes ingestion idempotent.
+  contentHash       String               @map("content_hash")
+  /// pgvector column. Written by raw SQL because Prisma cannot bind the type;
+  /// its width is fixed by the migration and must equal EMBEDDING_DIMENSIONS.
+  embedding         Unsupported("vector(1024)")?
+  embeddingModel    String?              @map("embedding_model")
+  embeddedAt        DateTime?            @map("embedded_at") @db.Timestamptz(6)
+  /// Generated by PostgreSQL from the normalized text; never written by Prisma.
+  searchVector      Unsupported("tsvector")? @map("search_vector")
+  ingestionRunId    String?              @map("ingestion_run_id") @db.Uuid
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  cabinet           Cabinet?             @relation(fields: [cabinetId], references: [id], onDelete: Restrict)
+  legalCode         LegalCode?           @relation(fields: [legalCodeId], references: [id], onDelete: Restrict)
+  ingestionRun      LegalIngestionRun?   @relation(fields: [ingestionRunId], references: [id], onDelete: SetNull)
+
+  /// Natural key. One row per scope, law, article, version, and part — which is
+  /// exactly what makes re-running an import an update rather than a duplicate.
+  @@unique([scopeId, lawCode, articleKey, version, chunkIndex])
+  @@index([lawCode, articleKey, isCurrent])
+  @@index([knowledgeDomain, cabinetId])
+  @@index([lawCode, isCurrent, verification])
+  @@index([contentHash])
+  @@map("legal_chunks")
+}
+
+/// One execution of the ingestion pipeline, kept so an import can be audited
+/// and a bad batch traced back to the rows it wrote.
+model LegalIngestionRun {
+  id                  String               @id @default(uuid()) @db.Uuid
+  /// Manifest or directory the run read, relative to the repository.
+  source              String
+  status              LegalIngestionStatus @default(RUNNING)
+  documentsProcessed  Int                  @default(0) @map("documents_processed")
+  articlesCreated     Int                  @default(0) @map("articles_created")
+  articlesUpdated     Int                  @default(0) @map("articles_updated")
+  duplicatesSkipped   Int                  @default(0) @map("duplicates_skipped")
+  embeddingsGenerated Int                  @default(0) @map("embeddings_generated")
+  errorCount          Int                  @default(0) @map("error_count")
+  /// Error messages and per-document counters. Contains no legal text.
+  details             Json?
+  startedAt           DateTime             @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt          DateTime?            @map("finished_at") @db.Timestamptz(6)
+  chunks              LegalChunk[]
+
+  @@index([startedAt])
+  @@map("legal_ingestion_runs")
 }

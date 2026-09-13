@@ -6,6 +6,7 @@ import type {
   DossierAccessMode,
   FunctionalPermission,
 } from "@dossier-calm/contracts";
+import { deadlineCreateSchema } from "@dossier-calm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AuditService } from "../audit/audit.service.js";
@@ -141,13 +142,17 @@ describeDb("deadlines", () => {
     overrides: Record<string, unknown> = {},
     context = lawyerContextA(),
   ): Promise<string> {
-    const outcome = await deadlines.create(context, dossierId, {
+    // Parsed exactly as the controller parses a request body. Normalisation —
+    // lower-casing an address, dropping a duplicate — belongs to the contract,
+    // so a helper that skipped it would assert behaviour no real request has.
+    const input = deadlineCreateSchema.parse({
       title: "أجل الاستئناف",
       kind: "APPEAL",
       dueAt: new Date(dueAt),
       isCritical: false,
       ...overrides,
-    } as never);
+    });
+    const outcome = await deadlines.create(context, dossierId, input);
     if (outcome.status !== "OK") throw new Error(`create failed: ${outcome.status}`);
     return outcome.deadline.id;
   }

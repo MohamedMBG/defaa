@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Dossier processes, reminders, backups, disk and licence
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

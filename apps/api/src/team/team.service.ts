@@ -1,9 +1,11 @@
 import {
   type AuthzSubject,
+  type FunctionalPermission,
   type MembershipAdminUpdate,
   type RolePreset,
   type TeamPolicyDecision,
   canAdministerMembershipUpdate,
+  canManageCustomRole,
 } from "@dossier-calm/contracts";
 import { Injectable } from "@nestjs/common";
 
@@ -25,6 +27,8 @@ export interface MembershipSummary {
   accessMode: string;
   language: string;
   permissions: string[];
+  /** The reusable cabinet role this member was configured from, if any. */
+  customRoleId: string | null;
 }
 
 export interface AdminContext {
@@ -76,6 +80,7 @@ export class TeamService {
           rolePreset: true,
           accessMode: true,
           language: true,
+          customRoleId: true,
           permissions: { select: { permission: true } },
         },
         orderBy: { createdAt: "asc" },
@@ -127,6 +132,25 @@ export class TeamService {
       );
       if (!decision.granted) return { status: "DENIED", decision } as const;
 
+      // Attaching a role copies its permissions into the member's own grants,
+      // which is exactly the escalation `canManageCustomRole` guards: an actor
+      // without `cabinet.manage` must not hand out a permission they do not
+      // hold, whether they type it or reach it through a role.
+      let permissionsFromRole: FunctionalPermission[] | undefined;
+      if (update.customRoleId !== undefined && update.customRoleId !== null) {
+        const role = await tx.customRole.findFirst({
+          where: { id: update.customRoleId },
+          select: { permissions: { select: { permission: true } } },
+        });
+        if (!role) return { status: "NOT_FOUND" } as const;
+
+        permissionsFromRole = role.permissions.map(
+          (grant) => grant.permission as FunctionalPermission,
+        );
+        const roleDecision = canManageCustomRole(context.actorSubject, permissionsFromRole);
+        if (!roleDecision.granted) return { status: "DENIED", decision: roleDecision } as const;
+      }
+
       await tx.membership.update({
         where: { id: targetId },
         data: {
@@ -134,17 +158,21 @@ export class TeamService {
           accessMode: update.accessMode,
           status: update.status,
           language: update.language,
+          ...(update.customRoleId !== undefined ? { customRoleId: update.customRoleId } : {}),
           accessVersion: { increment: 1 },
           version: { increment: 1 },
           updatedBy: context.actorUserId,
         },
       });
 
-      if (update.permissions !== undefined) {
+      // An explicit permission list always wins over the role's: the caller
+      // named the exact grants, and the role stays attached only as provenance.
+      const nextPermissions = update.permissions ?? permissionsFromRole;
+      if (nextPermissions !== undefined) {
         await tx.permissionGrant.deleteMany({ where: { membershipId: targetId } });
-        if (update.permissions.length > 0) {
+        if (nextPermissions.length > 0) {
           await tx.permissionGrant.createMany({
-            data: update.permissions.map((permission) => ({
+            data: nextPermissions.map((permission) => ({
               cabinetId: context.cabinetId,
               membershipId: targetId,
               permission,
@@ -163,6 +191,7 @@ export class TeamService {
           rolePreset: true,
           accessMode: true,
           language: true,
+          customRoleId: true,
           permissions: { select: { permission: true } },
         },
       });

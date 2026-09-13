@@ -3,16 +3,20 @@ import {
   type AuthzSubject,
   type DocumentListQuery,
   type DocumentRename,
+  type DocumentStatus,
+  type DocumentStatusUpdate,
   type DocumentSource,
   type DocumentUpload,
 } from "@dossier-calm/contracts";
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 
 import { AuditService } from "../audit/audit.service.js";
 import { DossierAccessResolver } from "../parties/dossier-access.resolver.js";
 import { PrismaService } from "../prisma.service.js";
 import { StorageService } from "./storage.service.js";
+import { ClamAvScanner, type MalwareScanResult, type MalwareScanner } from "./malware-scanner.js";
 
 export interface DocumentContext {
   cabinetId: string;
@@ -32,6 +36,7 @@ export interface DocumentSummary {
   dossierId: string;
   name: string;
   source: DocumentSource;
+  status: DocumentStatus;
   contentType: string;
   sizeBytes: number;
   checksumSha256: string;
@@ -57,12 +62,19 @@ export interface DocumentContent {
 export type UploadDocumentOutcome =
   | { status: "OK"; document: DocumentSummary }
   | { status: "DOSSIER_NOT_FOUND" }
-  | { status: "INTERNAL_NOT_PERMITTED" };
+  | { status: "INTERNAL_NOT_PERMITTED" }
+  | { status: "MALWARE_DETECTED" }
+  | { status: "SCANNER_UNAVAILABLE" };
 
 export type UpdateDocumentOutcome =
   | { status: "OK"; document: DocumentSummary }
   | { status: "NOT_FOUND" }
   | { status: "INTERNAL_NOT_PERMITTED" };
+
+export type TransitionDocumentOutcome =
+  | { status: "OK"; document: DocumentSummary }
+  | { status: "NOT_FOUND" }
+  | { status: "INVALID_TRANSITION"; current: DocumentStatus };
 
 export type DeleteDocumentOutcome = { status: "OK" } | { status: "NOT_FOUND" };
 
@@ -75,6 +87,7 @@ const DOCUMENT_SELECT = {
   dossierId: true,
   name: true,
   source: true,
+  status: true,
   contentType: true,
   sizeBytes: true,
   checksumSha256: true,
@@ -98,6 +111,7 @@ export class DocumentService {
     private readonly audit: AuditService,
     private readonly dossierAccess: DossierAccessResolver,
     private readonly storage: StorageService,
+    @Inject(ClamAvScanner) private readonly malware: MalwareScanner = { scan: async () => "CLEAN" },
   ) {}
 
   get storageEnabled(): boolean {
@@ -128,6 +142,25 @@ export class DocumentService {
     );
     if (!accessible) return { status: "DOSSIER_NOT_FOUND" };
 
+    const scan: MalwareScanResult = await this.malware.scan(file.bytes);
+    if (scan === "INFECTED") return { status: "MALWARE_DETECTED" };
+    if (scan === "UNAVAILABLE") return { status: "SCANNER_UNAVAILABLE" };
+
+    const previous = input.previousDocumentId
+      ? await this.prisma.withTenant(context.cabinetId, async (tx) => {
+          const row = await tx.document.findFirst({
+            where: {
+              id: input.previousDocumentId,
+              dossierId,
+              deletedAt: null,
+            },
+            select: { id: true, version: true, versionGroupId: true },
+          });
+          return row;
+        })
+      : null;
+    if (input.previousDocumentId && !previous) return { status: "DOSSIER_NOT_FOUND" };
+
     const stored = await this.storage.put(
       context.cabinetId,
       dossierId,
@@ -142,6 +175,7 @@ export class DocumentService {
           dossierId,
           name: input.name ?? file.originalName,
           source: input.source,
+          status: "DRAFT",
           storageKey: stored.storageKey,
           contentType: file.contentType,
           sizeBytes: stored.sizeBytes,
@@ -150,6 +184,9 @@ export class DocumentService {
           uploadedBy: context.actorUserId,
           createdBy: context.actorUserId,
           updatedBy: context.actorUserId,
+          version: previous ? previous.version + 1 : 1,
+          versionGroupId: previous?.versionGroupId ?? randomUUID(),
+          supersedesId: previous?.id,
         },
         select: DOCUMENT_SELECT,
       }),
@@ -263,7 +300,6 @@ export class DocumentService {
       if (!existing) return { status: "NOT_FOUND" } as const;
 
       const data: Prisma.DocumentUncheckedUpdateManyInput = {
-        version: { increment: 1 },
         updatedBy: context.actorUserId,
       };
       if (update.name !== undefined) data.name = update.name;
@@ -294,6 +330,49 @@ export class DocumentService {
     return outcome;
   }
 
+  /** Advances one immutable filing through its review workflow. */
+  async transition(
+    context: DocumentContext,
+    documentId: string,
+    next: Exclude<DocumentStatus, "DRAFT">,
+    permission: "document.review" | "document.approve" | "document.submit",
+    _input: DocumentStatusUpdate,
+  ): Promise<TransitionDocumentOutcome> {
+    if (!hasPermission(context.actorSubject, permission)) {
+      return { status: "NOT_FOUND" };
+    }
+
+    const expected: Record<Exclude<DocumentStatus, "DRAFT">, DocumentStatus> = {
+      REVIEWED: "DRAFT",
+      APPROVED: "REVIEWED",
+      SUBMITTED: "APPROVED",
+    };
+    const outcome = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      const existing = await this.load(tx, context, documentId);
+      if (!existing) return { status: "NOT_FOUND" } as const;
+      if (existing.status !== expected[next]) {
+        return { status: "INVALID_TRANSITION", current: existing.status } as const;
+      }
+      const document = await tx.document.update({
+        where: { id: documentId },
+        data: { status: next, updatedBy: context.actorUserId },
+        select: DOCUMENT_SELECT,
+      });
+      return { status: "OK", document } as const;
+    });
+
+    if (outcome.status === "OK") {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: `document.${next.toLowerCase()}`,
+        requestId: context.requestId,
+        metadata: { documentId, dossierId: outcome.document.dossierId, status: next },
+      });
+    }
+    return outcome;
+  }
+
   /**
    * Soft-removes a document. A firm does not destroy a filing it may have to
    * produce, so the row is hidden and the stored object is left in place — the
@@ -308,7 +387,6 @@ export class DocumentService {
         data: {
           deletedAt: new Date(),
           deletedBy: context.actorUserId,
-          version: { increment: 1 },
           updatedBy: context.actorUserId,
         },
       });

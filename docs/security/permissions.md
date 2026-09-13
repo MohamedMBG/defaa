@@ -12,22 +12,47 @@ Authorization is enforced on the server in this order:
 Steps 2–4 are implemented as pure, testable evaluation in
 `@dossier-calm/contracts` (`packages/contracts/src/permissions.ts`). Team
 membership administration policy is implemented in
-`packages/contracts/src/team-policy.ts`. Steps 1, 5, and 6 arrive with later
-Milestone 1/document slices (sessions, documents). No prototype UI control is a
-security boundary; the API must call these same functions server-side on every
-request.
+`packages/contracts/src/team-policy.ts`. No prototype UI control is a security
+boundary; the API must call these same functions server-side on every request.
 
-OIDC/session runtime configuration is implemented in `@dossier-calm/config`,
-but sessions remain disabled by default until login/callback/logout endpoints
-are implemented. When `AUTH_SESSIONS_ENABLED=true`, startup validation requires
-OIDC issuer/client settings and a session secret, and production requires HTTPS
-issuer/app URLs plus secure cookies.
+All six steps are now enforced on the server:
+
+- Step 1 is `AuthContextMiddleware` resolving the signed session cookie against
+  the `Session` table (see [Session store and authentication
+  middleware](#session-store-and-authentication-middleware-implemented)).
+- Step 5 is `document.view_internal`, checked by `DocumentService` and by the
+  notification- and enforcement-file services before an internal document is
+  listed, opened, or downloaded.
+- Step 6 exists as distinct action permissions — `document.review`,
+  `document.approve`, `document.submit`, `hearing.record_result`,
+  `deadline.verify`, `task.complete` — so recording an outcome is a grant of its
+  own, separate from editing the record. There is no field-level masking: a
+  caller who may read a record reads all of its fields.
+
+Sessions are configuration-gated. `AUTH_SESSIONS_ENABLED` defaults to **false**,
+which is a deliberate default for a local workspace and not a statement about
+what is implemented; production Compose sets it to `true`, and with it off every
+protected route answers 401. `NATIVE_AUTH_ENABLED` defaults to true: email and
+password is the delivered sign-in path, and OIDC is the optional legacy one.
+When `AUTH_SESSIONS_ENABLED=true`, startup validation requires `APP_BASE_URL` and
+`SESSION_SECRET`, and in production requires the ClamAV endpoint and an `https`
+`APP_BASE_URL`. `OIDC_ISSUER_URL` and the client settings are optional — they are
+only validated as `https` when they are set — because a native-auth deployment
+does not have a provider.
 
 API authorization-denial helpers are implemented in `apps/api/src/authorization.ts`.
 They use the shared permission engine and map dossier-access denials to a
 non-disclosing `404 RESOURCE_NOT_FOUND` problem-details response. Functional
 denials remain `403 AUTHORIZATION_DENIED`, and missing authentication is
 `401 AUTHENTICATION_REQUIRED`.
+
+The notification-file workflow adds two functional permissions:
+`notification_file.view` and `notification_file.manage`. Every notification
+file read is filtered by the caller's accessible dossier set, and every write
+re-checks both the permission and dossier access. The API returns a non-
+disclosing `404` for an inaccessible file. Status and procedural-step changes
+write audit events; the recipient is stored only as an internal party link and
+the feature sends no external communication.
 
 ## Row-Level Security (implemented, defence in depth)
 
@@ -69,32 +94,32 @@ the exact deny path and a denial can map to a non-disclosing response.
 The product describes assistant capabilities in Arabic (`AGENTS.md` §2). This is
 how those map onto `FUNCTIONAL_PERMISSIONS` today.
 
-| Arabic capability       | Permission            | Status                                   |
-| ----------------------- | --------------------- | ---------------------------------------- |
-| مشاهدة الموكلين         | `client.view`         | implemented                              |
-| إضافة موكل              | `client.create`       | implemented                              |
-| تعديل بيانات الموكل     | `client.update`       | implemented                              |
-| أرشفة الموكل            | `client.archive`      | implemented                              |
-| الاطلاع على الملفات     | `dossier.view`        | implemented                              |
-| إضافة ملف               | `dossier.create`      | implemented                              |
-| تعديل ملف               | `dossier.update`      | implemented                              |
-| الاطلاع على الأطراف     | `party.view`          | implemented                              |
-| إدارة الأطراف           | `party.manage`        | implemented                              |
-| رفع الوثائق             | `document.upload`     | implemented                              |
-| تحميل الوثائق           | `document.download`   | implemented                              |
-| إدارة الجلسات           | `hearing.manage`      | implemented                              |
-| إدارة المهام            | `task.manage`         | implemented                              |
-| إنشاء الوثائق           | `document.generate`   | **not in the vocabulary yet**            |
-| إدارة المواعيد          | `appointment.manage`  | **not in the vocabulary yet**            |
-| الاطلاع على ملف التبليغ | `notification.view`   | **not in the vocabulary yet**            |
-| تعديل ملف التبليغ       | `notification.manage` | **not in the vocabulary yet**            |
-| الاطلاع على ملف التنفيذ | `enforcement.view`    | **not in the vocabulary yet**            |
-| تعديل ملف التنفيذ       | `enforcement.manage`  | **not in the vocabulary yet**            |
-| إدارة المصاريف          | `finance.manage`      | implemented, not yet split from fees     |
-| الاطلاع على الأتعاب     | `finance.view`        | implemented, not yet split from expenses |
+| Arabic capability       | Permission                 | Status                                   |
+| ----------------------- | -------------------------- | ---------------------------------------- |
+| مشاهدة الموكلين         | `client.view`              | implemented                              |
+| إضافة موكل              | `client.create`            | implemented                              |
+| تعديل بيانات الموكل     | `client.update`            | implemented                              |
+| أرشفة الموكل            | `client.archive`           | implemented                              |
+| الاطلاع على الملفات     | `dossier.view`             | implemented                              |
+| إضافة ملف               | `dossier.create`           | implemented                              |
+| تعديل ملف               | `dossier.update`           | implemented                              |
+| الاطلاع على الأطراف     | `party.view`               | implemented                              |
+| إدارة الأطراف           | `party.manage`             | implemented                              |
+| رفع الوثائق             | `document.upload`          | implemented                              |
+| تحميل الوثائق           | `document.download`        | implemented                              |
+| إدارة الجلسات           | `hearing.manage`           | implemented                              |
+| إدارة المهام            | `task.manage`              | implemented                              |
+| إنشاء الوثائق           | `document.generate`        | **not in the vocabulary yet**            |
+| إدارة المواعيد          | `appointment.manage`       | **not in the vocabulary yet**            |
+| الاطلاع على ملف التبليغ | `notification_file.view`   | implemented                              |
+| تعديل ملف التبليغ       | `notification_file.manage` | implemented                              |
+| الاطلاع على ملف التنفيذ | `enforcement.view`         | implemented                              |
+| تعديل ملف التنفيذ       | `enforcement.manage`       | implemented                              |
+| إدارة المصاريف          | `finance.manage`           | implemented, not yet split from fees     |
+| الاطلاع على الأتعاب     | `finance.view`             | implemented, not yet split from expenses |
 
-The missing names are planned additions and land with the dossier, notification,
-enforcement, appointment, and template slices. Adding a permission is additive —
+The remaining missing names are planned additions and land with the appointment
+and template slices. Adding a permission is additive —
 existing grants stay valid — but each new name must also be seeded into
 `ROLE_PRESET_PERMISSIONS`, and `CUSTOM` must keep starting empty.
 
@@ -393,6 +418,17 @@ never keep granting access.
 The rule's `reason` is stored for review and never enters the audit trail;
 metadata is ids, the effect, and whether a window was set.
 
+### Per-dossier access rules (Arabic workspace)
+
+The dossier workspace renders **الوصول إلى الملف** only for a viewer with
+`dossier.manage_access`. The panel reads the existing rules, then creates,
+changes, or revokes one by calling the API above; it deliberately does not
+calculate effective access locally. A new rule requires a selected cabinet
+member, `ALLOW` or `DENY`, and a non-empty reason. Revocation asks for explicit
+confirmation because it restores the member's broader access-mode behaviour.
+The panel lists only dossier records the caller already reached, and all changes
+remain server-authorized and audited.
+
 Behaviour is pinned by
 `apps/api/src/dossiers/access-rule.service.integration.test.ts` (authorization,
 tenancy, duplicates, windows, DENY precedence, the restriction guarantee, and the
@@ -437,11 +473,13 @@ The pure decisions above are enforced on every HTTP request by the NestJS API:
   responses: `401 AUTHENTICATION_REQUIRED` when no subject is resolved, and
   `403 AUTHORIZATION_DENIED` for an inactive membership or a missing permission.
 
-The authenticated subject (`request.authzSubject`) is populated by the OIDC
-session layer, delivered in a separate slice; until then protected routes
-correctly answer 401. Database-connection tenant scoping — connecting as the
-non-superuser `dossier_app` role and setting `app.current_cabinet_id` per
-request so RLS is actually enforced at runtime — is likewise a separate slice.
+The authenticated subject (`request.authzSubject`) is populated by
+`AuthContextMiddleware` from the session cookie, and database-connection tenant
+scoping — connecting as the non-superuser `dossier_app` role and setting
+`app.current_cabinet_id` per request so RLS is enforced at runtime — is
+`PrismaService.withTenant`. Both are described below. With
+`AUTH_SESSIONS_ENABLED=false` no subject is resolved and protected routes answer
+401, which is the correct answer, not a gap.
 
 Behaviour is pinned by `apps/api/src/permissions.guard.test.ts` and
 `apps/api/src/request-context.test.ts`.
@@ -467,8 +505,8 @@ write rejection, non-UUID rejection), which runs against the CI Postgres service
 and skips when no `DATABASE_URL` is configured.
 
 Deciding which cabinet a request is scoped to — reading it from the caller's
-resolved membership — is the OIDC session layer's job and lands with that slice;
-`withTenant` is the mechanism it will call.
+resolved membership — is `AuthContextMiddleware`'s job; `withTenant` is the
+mechanism it calls.
 
 ## OIDC authentication (protocol core)
 

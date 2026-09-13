@@ -3,9 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuditService } from "../audit/audit.service.js";
 import { AssistantService, AssistantUnavailableError } from "./assistant.service.js";
 
+// Product-use guidance only. Moroccan legal questions are answered by
+// LegalKnowledgeModule against the stored corpus, and are covered by that
+// module's tests — this service must not grow a second, ungrounded path back.
+
 const actor = {
   cabinetId: "cabinet-1",
-  userId: "user-1",
+  actorUserId: "user-1",
   membershipId: "membership-1",
   requestId: "request-1",
 };
@@ -52,7 +56,9 @@ describe("AssistantService", () => {
         metadata: { feature: "clients", membershipId: "membership-1" },
       }),
     );
-    expect(JSON.stringify(audit.record.mock.calls)).not.toContain("كيف أضيف موكلاً؟");
+    expect(JSON.stringify((audit.record as ReturnType<typeof vi.fn>).mock.calls)).not.toContain(
+      "كيف أضيف موكلاً؟",
+    );
   });
 
   it("does not call Groq when no API key is configured", async () => {
@@ -73,5 +79,16 @@ describe("AssistantService", () => {
     await expect(
       subject.chat({ message: "اختبار", feature: "general", ...actor }),
     ).rejects.toBeInstanceOf(AssistantUnavailableError);
+  });
+
+  it("has no path that answers a legal question from model memory", () => {
+    // The guidance assistant is not a legal research tool. Any method here that
+    // took a legal question would bypass the retrieval, relevance, and citation
+    // gates that make a legal answer verifiable.
+    expect(
+      Object.getOwnPropertyNames(AssistantService.prototype).filter((name) =>
+        /legal|research|law/i.test(name),
+      ),
+    ).toEqual([]);
   });
 });

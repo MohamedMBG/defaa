@@ -83,7 +83,7 @@ export function RecordPaymentDialog({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["invoices", dossierId] });
       onOpenChange(false);
-      toast.success("Payment recorded");
+      toast.success(t("finance.payment.recorded"));
     },
     onError: (error) => {
       if (error instanceof ApiError) {
@@ -97,7 +97,7 @@ export function RecordPaymentDialog({
           toast.error(t(messageKeyFor(error)));
         }
       } else {
-        toast.error("An error occurred");
+        toast.error(t("api.error.network"));
       }
     },
   });
@@ -106,18 +106,20 @@ export function RecordPaymentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Record Payment</DialogTitle>
+          <DialogTitle>{t("finance.payment.recordTitle")}</DialogTitle>
         </DialogHeader>
 
         <div className="bg-muted p-3 rounded-lg mb-4">
-          <div className="text-sm text-muted-foreground">Remaining Balance</div>
+          <div className="text-sm text-muted-foreground">
+            {t("finance.payment.remainingBalance")}
+          </div>
           <div className="text-2xl font-semibold">{invoice.remainingBalance.toFixed(2)}</div>
         </div>
 
         <div className="space-y-4">
           <div>
             <Label htmlFor="payment-amount">
-              Amount <span className="text-destructive">*</span>
+              {t("finance.payment.amount")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="payment-amount"
@@ -137,7 +139,7 @@ export function RecordPaymentDialog({
 
           <div>
             <Label htmlFor="payment-method">
-              Payment Method <span className="text-destructive">*</span>
+              {t("finance.payment.method")} <span className="text-destructive">*</span>
             </Label>
             <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
               <SelectTrigger id="payment-method">
@@ -146,7 +148,7 @@ export function RecordPaymentDialog({
               <SelectContent>
                 {PAYMENT_METHODS.map((m) => (
                   <SelectItem key={m} value={m}>
-                    {m.replace(/_/g, " ")}
+                    {t(`finance.payment.method.${m}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -158,7 +160,7 @@ export function RecordPaymentDialog({
 
           <div>
             <Label htmlFor="payment-date">
-              Payment Date <span className="text-destructive">*</span>
+              {t("finance.payment.date")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="payment-date"
@@ -173,12 +175,12 @@ export function RecordPaymentDialog({
           </div>
 
           <div>
-            <Label htmlFor="payment-reference">Reference (e.g., Check #, Transfer ID)</Label>
+            <Label htmlFor="payment-reference">{t("finance.payment.reference")}</Label>
             <Input
               id="payment-reference"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
-              placeholder="CHK-001 or TRF-123456"
+              placeholder={t("finance.payment.referencePlaceholder")}
             />
             {fieldErrors.reference && (
               <p className="text-sm text-destructive mt-1">{fieldErrors.reference}</p>
@@ -186,12 +188,12 @@ export function RecordPaymentDialog({
           </div>
 
           <div>
-            <Label htmlFor="payment-notes">Notes</Label>
+            <Label htmlFor="payment-notes">{t("finance.payment.notes")}</Label>
             <Textarea
               id="payment-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Additional notes..."
+              placeholder={t("finance.payment.notesPlaceholder")}
               rows={2}
             />
             {fieldErrors.notes && (
@@ -202,11 +204,11 @@ export function RecordPaymentDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
             {mutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Record Payment
+            {t("finance.payment.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

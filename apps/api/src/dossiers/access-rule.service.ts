@@ -122,6 +122,12 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
+/**
+ * A fixed identifier, never interpolated from input: a savepoint name cannot be
+ * a bound parameter, so the only safe name is a constant one.
+ */
+const EMERGENCY_ACCESS_SAVEPOINT = "emergency_access_rule_insert";
+
 @Injectable()
 export class DossierAccessRuleService {
   constructor(
@@ -429,6 +435,13 @@ export class DossierAccessRuleService {
         } as const;
       }
 
+      // PostgreSQL aborts the entire transaction on any error, so the losing
+      // side of the race cannot simply catch the unique violation and read on:
+      // every later statement answers `25P02 current transaction is aborted`,
+      // including the read that recovers from it. The insert therefore runs
+      // behind a savepoint, which is the only scope an error can be undone to
+      // without discarding the transaction.
+      await tx.$executeRawUnsafe(`SAVEPOINT ${EMERGENCY_ACCESS_SAVEPOINT}`);
       try {
         const rule = await tx.dossierAccessRule.create({
           data: {
@@ -441,6 +454,7 @@ export class DossierAccessRuleService {
           },
           select: RULE_SELECT,
         });
+        await tx.$executeRawUnsafe(`RELEASE SAVEPOINT ${EMERGENCY_ACCESS_SAVEPOINT}`);
         return {
           status: "OK",
           rule: this.toSummary(rule, now),
@@ -448,6 +462,7 @@ export class DossierAccessRuleService {
           decisionReason: decision.reason,
         } as const;
       } catch (error) {
+        await tx.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${EMERGENCY_ACCESS_SAVEPOINT}`);
         // Another administrator recovered the same dossier a moment ago. The
         // unique constraint held; report the existing rule rather than failing.
         if (!isUniqueViolation(error)) throw error;

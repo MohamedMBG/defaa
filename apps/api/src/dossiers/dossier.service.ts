@@ -227,7 +227,8 @@ export class DossierService {
             // requires every dossier to have a unique internal reference. A
             // server-generated value preserves that invariant until a lawyer
             // assigns their own reference later.
-            internalReference: input.internalReference ?? `D/${new Date().getUTCFullYear()}/${randomUUID()}`,
+            internalReference:
+              input.internalReference ?? `D/${new Date().getUTCFullYear()}/${randomUUID()}`,
             courtReference: input.courtReference,
             title: input.title,
             category: input.category,

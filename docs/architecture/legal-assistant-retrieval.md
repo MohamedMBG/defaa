@@ -1,77 +1,49 @@
 # Legal Assistant Retrieval and Answer Safety
 
-Status: implemented local deterministic pipeline; semantic/vector retrieval and
-LLM generation remain future integrations.
+Status: superseded. Retrieval, relevance, and citation validation now live in
+the backend and run against the stored Moroccan legal corpus.
 
-## Current end-to-end flow
+**See [`moroccan-legal-knowledge-base.md`](moroccan-legal-knowledge-base.md) and
+[ADR 0016](decisions/0016-retrieval-grounded-moroccan-legal-answers.md).**
 
-The `/legal-assistant` route calls `generateLegalAnswer()` in
-`apps/web/src/lib/legal-assistant.ts`:
+## What this document used to describe
 
-1. The original Arabic question is preserved for display. `normalizeArabic()`
-   creates a matching-only form: NFKC, lower case, Alef variants (`أ`, `إ`,
-   `آ`, `ٱ`, `ا`), Ya/Alef Maqsura (`ي`, `ى`), Taa Marbuta/Haa (`ة`, `ه`),
-   diacritics, tatweel, Arabic-Indic and Persian numerals, punctuation, and
-   whitespace are normalized.
-2. `analyzeLegalQuery()` classifies intent and one or more legal domains. It
-   recognizes contract validity, debt recovery, appeal deadlines, auction
-   increases, source lookup, and a general legal question. Domain signals are
-   ranking features, not an exclusive filter.
-3. Query rewriting is deterministic concept expansion. For example, an
-   acknowledgment of debt expands to debt proof, maturity, notice, order for
-   payment, payment action, and enforcement terms. Contract validity and appeal
-   deadline questions have their own expansions.
-4. `retrieveLegalSources()` scores the current verified source index using title,
-   keyword, summary/answer, phrase, law-number, and domain evidence. There is
-   currently no embedding generation, vector store, full-text database, or
-   external reranker in this repository. The score is therefore an explicit
-   lexical baseline rather than a claimed hybrid search implementation.
-5. Metadata gates require Moroccan jurisdiction and exclude a source whose
-   effective date is after an event date extracted from the question. A domain
-   mismatch is rejected even when a few words overlap. Relevant results need
-   positive evidence and a score of at least `5`; confidence is `high` at `12`,
-   `medium` at `7`, and `low` otherwise.
-6. Only `relevantHits` become citation cards or answer context. Rejected hits
-   remain available in the internal retrieval result for deterministic tests and
-   diagnostics, never for answer generation.
-7. `generateLegalAnswer()` uses a source's verified answer only when its source
-   passed relevance and metadata gates. Otherwise it returns a bounded,
-   intent-specific fallback: debt questions receive the material facts to
-   verify; deadline questions do not receive an invented date; missing contract
-   provisions produce a precise knowledge gap rather than unrelated procedure.
-8. The final validator rejects empty answers, non-Moroccan or future-effective
-   citations, omitted retrieved citations, auction material in contract answers,
-   and an asserted deadline when the question lacks the required facts. A failed
-   validation returns a no-source safety response.
+A deterministic pipeline in `apps/web/src/lib/legal-assistant.ts`: a small
+hard-coded index of Moroccan legal sources, lexical scoring over it, metadata
+gates, and a bounded fallback answer when nothing matched. It was explicit that
+there was no embedding, no vector store, no full-text database, and no external
+reranker — the score was "an explicit lexical baseline rather than a claimed
+hybrid search implementation" — and it set out what a future retrieval
+integration would have to preserve.
 
-## Source and citation contract
+## What replaced it, and why
 
-Every indexed source carries its title, law number, source type, Moroccan
-jurisdiction, publication information, official URL, legal domains, and optional
-effective dates/article numbers. The display card preserves this metadata. A
-source is not a citation merely because it was retrieved: it must pass the
-relevance gate and appear in the generated answer's source set.
+That index is removed. It was a copy of Moroccan law shipped in a JavaScript
+bundle and maintained separately from everything else, which could only ever
+disagree with the corpus in the database. Two sources of truth for the law, with
+no way for a reader to tell which one answered, is worse than one incomplete
+source.
 
-Official legislation is preferred. Jurisprudence, administrative guidance, and
-commentary are separate source types and must not be presented as legislation.
-The current starter index is intentionally incomplete; it does not contain a
-verified Code of Obligations and Contracts contract-validity passage, a debt
-recovery passage, or a sufficiently detailed appeal-deadline passage.
+The contracts it defined were kept, and every one of them is now enforced
+server-side against stored law:
 
-## Future retrieval integration
+| Old contract                                                     | Where it lives now                                                                                   |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Arabic normalization for matching only, canonical text preserved | `arabic-text.ts`; `content` vs `content_normalized` columns                                          |
+| Query analysis and reference detection                           | `legal-reference.parser.ts`, with a database-backed alias catalog                                    |
+| Semantic candidates fused with keyword candidates                | `legal-chunk.repository.ts` — exact, `to_tsquery`, pgvector                                          |
+| Reranked with domain and source metadata                         | `legal-reranker.ts` — rank fusion plus authority, currency, and overlap features                     |
+| An embedding score alone is never sufficient evidence            | `legal-relevance.ts` — a vector-only match with no shared vocabulary is rejected                     |
+| Effective dates compared against the event date                  | `effective_from` / `effective_until` filters, `asOfDate` on the API                                  |
+| A missing source is a precise knowledge gap, not a nearby answer | Insufficient-sources response; a cited article the corpus lacks is never answered with its neighbour |
+| Official legislation preferred over commentary                   | `authority_level` and `LEGAL_AUTHORITY_WEIGHT`                                                       |
+| A source is not a citation merely because it was retrieved       | Citations come only from passages that passed relevance _and_ were cited by handle                   |
 
-When a vector/full-text service is introduced, it must implement the same
-`QueryAnalysis`, `RetrievalHit`, metadata gates, and final validation contracts.
-Semantic candidates must be fused with keyword candidates, reranked with domain
-and source metadata, and then passed through the same relevance threshold. An
-embedding score alone is never sufficient evidence. Effective dates must be
-compared with the event/rule date, and a missing source must remain a precise
-knowledge gap.
+Two things the old pipeline could not do are now possible: the answer text is
+written by a model rather than assembled from templates, and it is safe to let
+it be, because the model can cite only opaque handles for passages it was
+actually given.
 
-## Tests
-
-`apps/web/src/lib/legal-assistant.test.ts` covers normalization, classification,
-concept-aware retrieval, domain mismatch rejection, future-effective exclusion,
-the three reported questions, safe fallbacks, and unrelated-query gaps. These
-tests assert pipeline objects and safety properties rather than snapshots of
-LLM prose.
+`apps/web/src/lib/legal-assistant.ts` still exists, reduced to the routing
+decision between product help and the legal knowledge base. That is a UI concern
+and belongs in the browser.

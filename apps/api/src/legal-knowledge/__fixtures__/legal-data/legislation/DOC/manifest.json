@@ -1,0 +1,13 @@
+{
+  "lawCode": "DOC",
+  "sourceType": "LEGISLATION",
+  "authorityLevel": "LEGISLATION",
+  "language": "AR",
+  "sourceName": "مادة اختبار — لم تُستخرج من مصدر رسمي",
+  "officialSource": false,
+  "verification": "TEST_FIXTURE",
+  "version": 1,
+  "versionLabel": "نسخة اختبار",
+  "isCurrent": true,
+  "documents": [{ "file": "obligations.md", "metadata": { "fixture": true } }]
+}

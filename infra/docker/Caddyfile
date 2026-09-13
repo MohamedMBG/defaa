@@ -1,0 +1,29 @@
+# The single public entry point. Two rules and nothing else:
+#
+#   /api/v1/*  -> the API
+#   everything -> the Arabic web application
+#
+# This split is why the API needs no CORS: the browser only ever sees one
+# origin. It is also why the API sets `trust proxy` in production — the client
+# address it rate-limits on arrives in the headers Caddy sets here.
+#
+# Caddy obtains and renews the certificate itself from the address below, so
+# PUBLIC_HOSTNAME must be a real name pointing at this host. Use
+# `localhost` for a local production rehearsal, which issues a local
+# certificate instead.
+{$PUBLIC_HOSTNAME} {
+	encode zstd gzip
+
+	handle /api/v1/* {
+		reverse_proxy api:3001
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

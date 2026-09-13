@@ -1,0 +1,252 @@
+{
+  "codes": [
+    {
+      "code": "DOC",
+      "nameAr": "قانون الالتزامات والعقود",
+      "nameFr": "Code des obligations et des contrats",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "ظهير 9 رمضان 1331 (12 غشت 1913)",
+      "description": "القواعد العامة للالتزامات والعقود في القانون المدني المغربي.",
+      "aliases": [
+        { "alias": "ق.ل.ع", "kind": "ABBREVIATION_AR" },
+        { "alias": "قانون الالتزامات و العقود", "kind": "FULL_TITLE_AR" },
+        { "alias": "DOC", "kind": "ABBREVIATION_FR", "language": "FR" },
+        { "alias": "COC", "kind": "ABBREVIATION_FR", "language": "FR" }
+      ]
+    },
+    {
+      "code": "CPC",
+      "nameAr": "قانون المسطرة المدنية",
+      "nameFr": "Code de procédure civile",
+      "sourceType": "PROCEDURE",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 58.25 الصادر بتنفيذه الظهير الشريف رقم 1.26.07 (11 فبراير 2026)",
+      "description": "قواعد التقاضي والإجراءات أمام المحاكم المدنية وطرق الطعن والتنفيذ.",
+      "aliases": [
+        { "alias": "ق.م.م", "kind": "ABBREVIATION_AR" },
+        { "alias": "المسطرة المدنية", "kind": "ABBREVIATION_AR" },
+        { "alias": "CPC", "kind": "ABBREVIATION_FR", "language": "FR" }
+      ]
+    },
+    {
+      "code": "CP",
+      "nameAr": "القانون الجنائي",
+      "nameFr": "Code pénal",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "ظهير شريف رقم 1.59.413 (26 نونبر 1962)",
+      "description": "تعريف الجرائم والعقوبات في القانون المغربي.",
+      "aliases": [
+        { "alias": "ق.ج", "kind": "ABBREVIATION_AR" },
+        { "alias": "مجموعة القانون الجنائي", "kind": "FULL_TITLE_AR" },
+        { "alias": "Code penal", "kind": "FULL_TITLE_FR", "language": "FR" }
+      ]
+    },
+    {
+      "code": "CPP",
+      "nameAr": "قانون المسطرة الجنائية",
+      "nameFr": "Code de procédure pénale",
+      "sourceType": "PROCEDURE",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 22.01 الصادر بتنفيذه الظهير الشريف رقم 1.02.255 (3 أكتوبر 2002)",
+      "description": "قواعد البحث والتحقيق والمحاكمة وطرق الطعن في المادة الجنائية.",
+      "aliases": [
+        { "alias": "ق.م.ج", "kind": "ABBREVIATION_AR" },
+        { "alias": "المسطرة الجنائية", "kind": "ABBREVIATION_AR" },
+        { "alias": "CPP", "kind": "ABBREVIATION_FR", "language": "FR" }
+      ]
+    },
+    {
+      "code": "CCOM",
+      "nameAr": "مدونة التجارة",
+      "nameFr": "Code de commerce",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 15.95 الصادر بتنفيذه الظهير الشريف رقم 1.96.83 (فاتح غشت 1996)",
+      "description": "التاجر والأصل التجاري والعقود التجارية وصعوبات المقاولة.",
+      "aliases": [
+        { "alias": "القانون التجاري", "kind": "ABBREVIATION_AR" },
+        { "alias": "القانون رقم 15.95", "kind": "INTERNAL_CODE" }
+      ]
+    },
+    {
+      "code": "MOUDAWANA",
+      "nameAr": "مدونة الأسرة",
+      "nameFr": "Code de la famille",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 70.03 الصادر بتنفيذه الظهير الشريف رقم 1.04.22 (3 فبراير 2004)",
+      "description": "الزواج والطلاق والنسب والنفقة والولاية والإرث.",
+      "aliases": [
+        { "alias": "مدونة الأسرة المغربية", "kind": "FULL_TITLE_AR" },
+        { "alias": "القانون رقم 70.03", "kind": "INTERNAL_CODE" },
+        { "alias": "Moudawana", "kind": "ABBREVIATION_FR", "language": "FR" }
+      ]
+    },
+    {
+      "code": "CTRAV",
+      "nameAr": "مدونة الشغل",
+      "nameFr": "Code du travail",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 65.99 الصادر بتنفيذه الظهير الشريف رقم 1.03.194 (11 شتنبر 2003)",
+      "description": "عقد الشغل وشروط العمل والفصل والتعويضات ونزاعات الشغل.",
+      "aliases": [
+        { "alias": "قانون الشغل", "kind": "ABBREVIATION_AR" },
+        { "alias": "القانون رقم 65.99", "kind": "INTERNAL_CODE" }
+      ]
+    },
+    {
+      "code": "SA",
+      "nameAr": "قانون شركات المساهمة",
+      "nameFr": "Loi relative aux sociétés anonymes",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 17.95",
+      "description": "تأسيس شركات المساهمة وأجهزتها ورأسمالها وتحولها وحلها.",
+      "aliases": [
+        { "alias": "القانون رقم 17.95", "kind": "INTERNAL_CODE" },
+        { "alias": "قانون شركة المساهمة", "kind": "FULL_TITLE_AR" }
+      ]
+    },
+    {
+      "code": "SARL",
+      "nameAr": "قانون باقي الشركات التجارية",
+      "nameFr": "Loi relative aux autres sociétés commerciales",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 5.96",
+      "description": "شركة التضامن والتوصية والشركة ذات المسؤولية المحدودة وشركة المحاصة.",
+      "aliases": [
+        { "alias": "القانون رقم 5.96", "kind": "INTERNAL_CODE" },
+        { "alias": "قانون الشركة ذات المسؤولية المحدودة", "kind": "ABBREVIATION_AR" },
+        { "alias": "SARL", "kind": "ABBREVIATION_FR", "language": "FR" }
+      ]
+    },
+    {
+      "code": "BAIL_HAB",
+      "nameAr": "قانون كراء المحلات السكنية والمهنية",
+      "nameFr": "Loi sur le bail à usage d'habitation ou professionnel",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 67.12",
+      "description": "تنظيم العلاقات التعاقدية بين المكري والمكتري في المحلات المعدة للسكنى أو للاستعمال المهني.",
+      "aliases": [
+        { "alias": "القانون رقم 67.12", "kind": "INTERNAL_CODE" },
+        { "alias": "قانون الكراء السكني", "kind": "ABBREVIATION_AR" }
+      ]
+    },
+    {
+      "code": "BAIL_COM",
+      "nameAr": "قانون الكراء التجاري",
+      "nameFr": "Loi sur les baux commerciaux",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 49.16",
+      "description": "كراء العقارات أو المحلات المخصصة للاستعمال التجاري أو الصناعي أو الحرفي.",
+      "aliases": [
+        { "alias": "القانون رقم 49.16", "kind": "INTERNAL_CODE" },
+        { "alias": "كراء المحلات التجارية", "kind": "ABBREVIATION_AR" }
+      ]
+    },
+    {
+      "code": "DR",
+      "nameAr": "مدونة الحقوق العينية",
+      "nameFr": "Code des droits réels",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 39.08 الصادر بتنفيذه الظهير الشريف رقم 1.11.178 (22 نونبر 2011)",
+      "description": "الملكية العقارية والحقوق العينية الأصلية والتبعية.",
+      "aliases": [
+        { "alias": "القانون رقم 39.08", "kind": "INTERNAL_CODE" },
+        { "alias": "الحقوق العينية", "kind": "ABBREVIATION_AR" }
+      ]
+    },
+    {
+      "code": "TF",
+      "nameAr": "قانون التحفيظ العقاري",
+      "nameFr": "Loi sur l'immatriculation foncière",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "ظهير 12 غشت 1913 كما تم تغييره وتتميمه بالقانون رقم 14.07",
+      "description": "مسطرة التحفيظ العقاري والرسوم العقارية والتعرضات.",
+      "aliases": [
+        { "alias": "القانون رقم 14.07", "kind": "INTERNAL_CODE" },
+        { "alias": "التحفيظ العقاري", "kind": "ABBREVIATION_AR" }
+      ]
+    },
+    {
+      "code": "TC",
+      "nameAr": "قانون إحداث المحاكم التجارية",
+      "nameFr": "Loi instituant les juridictions de commerce",
+      "sourceType": "PROCEDURE",
+      "authorityLevel": "LEGISLATION",
+      "isActive": false,
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 53.95",
+      "description": "نُسخ ابتداء من 23 غشت 2026 بمقتضى المادة 644 من القانون رقم 58.25 المتعلق بالمسطرة المدنية، ويحتفظ به مرجعا تاريخيا فقط.",
+      "aliases": [
+        { "alias": "القانون رقم 53.95", "kind": "INTERNAL_CODE" },
+        { "alias": "قانون المحاكم التجارية", "kind": "ABBREVIATION_AR" }
+      ]
+    },
+    {
+      "code": "OJ",
+      "nameAr": "قانون التنظيم القضائي",
+      "nameFr": "Loi relative à l'organisation judiciaire",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "ORGANIC_LAW",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 38.15",
+      "description": "تنظيم المحاكم ودرجات التقاضي وتشكيل الهيئات القضائية.",
+      "aliases": [
+        { "alias": "القانون رقم 38.15", "kind": "INTERNAL_CODE" },
+        { "alias": "التنظيم القضائي", "kind": "ABBREVIATION_AR" }
+      ]
+    },
+    {
+      "code": "AVOCAT",
+      "nameAr": "قانون مهنة المحاماة",
+      "nameFr": "Loi organisant la profession d'avocat",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 28.08",
+      "description": "شروط ممارسة مهنة المحاماة وواجبات المحامي والتأديب.",
+      "aliases": [
+        { "alias": "القانون رقم 28.08", "kind": "INTERNAL_CODE" },
+        { "alias": "قانون المحاماة", "kind": "ABBREVIATION_AR" }
+      ]
+    }
+  ]
+}

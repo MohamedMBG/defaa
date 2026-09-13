@@ -168,7 +168,9 @@ export function DossierClientPanel({ dossierId }: { dossierId: string }) {
           })}
         </ul>
       )}
-      {canAttachClient && <AttachClientDialog dossierId={dossierId} open={attachOpen} onOpenChange={setAttachOpen} />}
+      {canAttachClient && (
+        <AttachClientDialog dossierId={dossierId} open={attachOpen} onOpenChange={setAttachOpen} />
+      )}
     </section>
   );
 }

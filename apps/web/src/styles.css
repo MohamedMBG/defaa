@@ -82,6 +82,16 @@
 :root {
   --radius: 0.5rem;
 
+  /*
+   * Shared workspace rhythm. Page gutters, page width and surface padding all
+   * derive from these values so every module starts and ends on the same edge.
+   */
+  --page-gutter: 1rem;
+  --page-block: 1.5rem;
+  --page-max-width: 87.5rem;
+  --page-content-width: 75rem;
+  --page-detail-width: 68.75rem;
+
   /* Light Mode Palette — warm, professional, readable */
   --background: #f7f7f5; /* Cloud White — main light background per brand §8 */
   --workspace: #efefea; /* Soft warm neutral — subtle workspace separation */
@@ -142,6 +152,12 @@
   --border-strong: #c9d5db;
   --input: #e0e3e6;
   --ring: #1e5a54;
+
+  /* Scrollbar chrome — applied in the base layer further down. */
+  --scrollbar-size: 10px;
+  --scrollbar-thumb: color-mix(in oklab, var(--navy) 14%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklab, var(--navy) 26%, transparent);
+  --scrollbar-thumb-active: color-mix(in oklab, var(--navy) 38%, transparent);
 }
 
 /*
@@ -207,6 +223,43 @@
   --border-strong: #3b4f5f;
   --input: #263541;
   --ring: #4b9d93;
+
+  /* Dark mode lifts the thumb off the navy rather than darkening it further. */
+  --scrollbar-thumb: color-mix(in oklab, #f5f7f8 16%, transparent);
+  --scrollbar-thumb-hover: color-mix(in oklab, #f5f7f8 28%, transparent);
+  --scrollbar-thumb-active: color-mix(in oklab, #f5f7f8 40%, transparent);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --page-gutter: 1.5rem;
+    --page-block: 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --page-gutter: 2rem;
+    --page-block: 2.25rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  :root {
+    --page-gutter: 2.5rem;
+    --page-block: 2.5rem;
+  }
+}
+
+/* App shell alignment is shared by the top bar, workspace and footer. */
+.app-shell-header,
+.app-shell-main,
+.app-shell-footer {
+  padding-inline: var(--page-gutter);
+}
+
+.app-shell-main {
+  padding-block: var(--page-block);
 }
 
 @layer base {
@@ -215,6 +268,8 @@
   }
 
   html {
+    /* Reserve the gutter so a page gaining a scrollbar does not shift sideways. */
+    scrollbar-gutter: stable;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -257,9 +312,86 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+
+  /*
+   * Scrollbars are chrome, not content: a thin rounded thumb floating on a
+   * transparent track, quiet at rest and only reaching full contrast while the
+   * pointer is on the surface it scrolls. The transparent border plus
+   * background-clip is what keeps the thumb reading as a narrow pill instead of
+   * a full-width groove.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 9999px;
+    transition: background-color 150ms ease;
+  }
+
+  *:hover::-webkit-scrollbar-thumb,
+  *:focus-within::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-thumb:hover,
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+  }
+
+  /*
+   * Touch surfaces draw their own overlay scrollbars, so ours would only double
+   * up along the same edge.
+   */
+  @media (pointer: coarse) {
+    * {
+      scrollbar-width: none;
+    }
+
+    *::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+    }
+  }
 }
 
 @layer utilities {
+  /*
+   * Common route shells. These deliberately use logical properties so the
+   * Arabic RTL layout keeps its intended start/end alignment.
+   */
+  .app-page {
+    width: 100%;
+    max-width: var(--page-max-width);
+    margin-inline: auto;
+  }
+
+  .app-page-content {
+    width: 100%;
+    max-width: var(--page-content-width);
+    margin-inline: auto;
+  }
+
+  .app-page-detail {
+    width: 100%;
+    max-width: var(--page-detail-width);
+    margin-inline: auto;
+  }
+
   /*
    * Brand display type. No decorative serif inside the product (brand §11) —
    * hierarchy comes from weight and tracking instead.
@@ -277,6 +409,39 @@
     font-weight: 500;
     letter-spacing: 0.28em;
     text-transform: uppercase;
+  }
+
+  /*
+   * Opt-out for surfaces that scroll but need no track at all — chip rows, tab
+   * strips, carousels — where the content itself signals there is more.
+   */
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  /* Full overlay behaviour: the thumb exists only while the surface is hovered. */
+  .scrollbar-ghost {
+    scrollbar-color: transparent transparent;
+  }
+
+  .scrollbar-ghost:hover,
+  .scrollbar-ghost:focus-within {
+    scrollbar-color: var(--scrollbar-thumb-hover) transparent;
+  }
+
+  .scrollbar-ghost::-webkit-scrollbar-thumb {
+    background-color: transparent;
+  }
+
+  .scrollbar-ghost:hover::-webkit-scrollbar-thumb,
+  .scrollbar-ghost:focus-within::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-hover);
   }
 
   /* Pleat motif from the robe — a restrained divider/edge accent (brand §15). */

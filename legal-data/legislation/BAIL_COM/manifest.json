@@ -1,0 +1,23 @@
+{
+  "lawCode": "BAIL_COM",
+  "sourceType": "LEGISLATION",
+  "authorityLevel": "LEGISLATION",
+  "language": "AR",
+  "sourceName": "بوابة عدالة — وزارة العدل",
+  "sourceUrl": "https://adala.justice.gov.ma/api/uploads/2024/02/07/%D9%83%D8%B1%D8%A7%D8%A1%20%D8%A7%D9%84%D8%B9%D9%82%D8%A7%D8%B1%D8%A7%D8%AA%20%D9%88%D8%A7%D9%84%D9%85%D8%AD%D9%84%D8%A7%D8%AA%20%D8%A7%D9%84%D9%85%D8%AE%D8%B5%D8%B5%D8%A9%20%D9%84%D9%84%D8%A7%D8%B3%D8%AA%D8%B9%D9%85%D8%A7%D9%84%20%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D9%8A%20%D8%A3%D9%88%20%D8%A7%D9%84%D8%B5%D9%86%D8%A7%D8%B9%D9%8A%20%D8%A3%D9%88%20%D8%A7%D9%84%D8%AD%D8%B1%D9%81%D9%8A-1707314492701.pdf",
+  "officialSource": true,
+  "verification": "IMPORTED_UNVERIFIED",
+  "version": 1,
+  "versionLabel": "القانون رقم 49.16",
+  "isCurrent": true,
+  "documents": [
+    {
+      "file": "commercial-leases.md",
+      "metadata": {
+        "extractedWith": "pdftotext -enc UTF-8 -nopgbrk",
+        "extractedArticles": 38,
+        "sourceSha256": "c28946a3f0d093a00e9424949cc652afeca60690f7cfbc96f7a90cd7a7821c60"
+      }
+    }
+  ]
+}

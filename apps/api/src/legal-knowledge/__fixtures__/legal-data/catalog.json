@@ -1,0 +1,29 @@
+{
+  "codes": [
+    {
+      "code": "DOC",
+      "nameAr": "قانون الالتزامات والعقود",
+      "nameFr": "Code des obligations et des contrats",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "ظهير 9 رمضان 1331 (12 غشت 1913)",
+      "aliases": [
+        { "alias": "ق.ل.ع", "kind": "ABBREVIATION_AR" },
+        { "alias": "DOC", "kind": "ABBREVIATION_FR", "language": "FR" }
+      ]
+    },
+    {
+      "code": "CTRAV",
+      "nameAr": "مدونة الشغل",
+      "nameFr": "Code du travail",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "الأمانة العامة للحكومة",
+      "officialSourceUrl": "https://www.sgg.gov.ma/",
+      "officialReference": "القانون رقم 65.99",
+      "aliases": [{ "alias": "قانون الشغل", "kind": "ABBREVIATION_AR" }]
+    }
+  ]
+}

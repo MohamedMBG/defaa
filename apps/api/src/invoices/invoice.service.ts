@@ -303,15 +303,19 @@ export class InvoiceService {
           },
         },
       });
-      if (!invoice) return null;
-      const lawyer = await tx.user.findUnique({
-        where: { id: context.actorUserId },
-        select: { displayName: true },
-      });
-      return { invoice, lawyerName: lawyer?.displayName ?? "-" };
+      return invoice;
     });
     if (!record) return null;
-    const invoice = toInvoiceSummary(record.invoice);
+
+    // Users are global identities and have no cabinet RLS policy. Looking up
+    // the authenticated actor inside `withTenant` runs it as `dossier_app`,
+    // which correctly rejects that global-table access and used to turn every
+    // PDF export into a 500 response.
+    const lawyer = await this.prisma.user.findUnique({
+      where: { id: context.actorUserId },
+      select: { displayName: true },
+    });
+    const invoice = toInvoiceSummary(record);
     await this.audit.record({
       cabinetId: context.cabinetId,
       actorUserId: context.actorUserId,
@@ -321,9 +325,9 @@ export class InvoiceService {
     });
     return {
       ...invoice,
-      businessName: record.invoice.cabinet.name,
-      lawyerName: record.lawyerName,
-      clientName: record.invoice.dossier.caseParties[0]?.party.displayName ?? "-",
+      businessName: record.cabinet.name,
+      lawyerName: lawyer?.displayName ?? "-",
+      clientName: record.dossier.caseParties[0]?.party.displayName ?? "-",
     };
   }
 
