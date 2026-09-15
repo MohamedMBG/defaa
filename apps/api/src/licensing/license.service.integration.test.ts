@@ -16,13 +16,13 @@ describeDb("licence persistence, audit and cabinet isolation", () => {
   function token(issuedAt: number, cabinet = cabinetId) {
     const claims = {
       version: 1,
-      product: "dossier-calm",
+      product: "defaa",
       licenseId: randomUUID(),
       cabinetId: cabinet,
       issuedAt: new Date(issuedAt).toISOString(),
       expiresAt: null,
     };
-    const body = `MOWAKIL1.${Buffer.from(JSON.stringify(claims)).toString("base64url")}`;
+    const body = `DEFAA1.${Buffer.from(JSON.stringify(claims)).toString("base64url")}`;
     return `${body}.${sign(null, Buffer.from(body), keys.privateKey).toString("base64url")}`;
   }
   beforeAll(async () => {

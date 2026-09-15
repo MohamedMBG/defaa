@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import type { SessionIdentity } from "@dossier-calm/contracts";
+import type { SessionIdentity } from "@defaa/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -221,7 +221,7 @@ describe("401 session expiration", () => {
     expect(queryClient.getQueryData(SESSION_QUERY_KEY)).not.toBeNull();
 
     const problem = {
-      type: "https://dossier-calm.invalid/problems/authentication-required",
+      type: "https://defaa.invalid/problems/authentication-required",
       title: "Authentication required",
       status: 401,
       code: "AUTHENTICATION_REQUIRED",

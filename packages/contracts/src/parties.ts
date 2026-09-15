@@ -75,6 +75,32 @@ export const PARTY_ROLES = [
 export const partyRoleSchema = z.enum(PARTY_ROLES);
 export type PartyRole = z.infer<typeof partyRoleSchema>;
 
+/**
+ * The Arabic name of each role, for text the SERVER writes — a party's capacity
+ * printed into a procedural request («محمد العلوي — مدعى عليه»).
+ *
+ * The web app resolves the same roles through its own `party.role.*` catalogue,
+ * which is where a label shown in the interface comes from. This map exists
+ * because a generated document is produced by the API, where that catalogue is
+ * not available, and a request that named a party's capacity in English would
+ * not be filable. The two must agree; `parties.test.ts` asserts this one covers
+ * every role.
+ */
+export const PARTY_ROLE_LABELS_AR: Record<PartyRole, string> = {
+  PLAINTIFF: "مدعٍ",
+  DEFENDANT: "مدعى عليه",
+  APPELLANT: "مستأنف",
+  RESPONDENT: "مستأنف عليه",
+  APPLICANT: "طالب",
+  RESPONDING_PARTY: "مطلوب",
+  COMPLAINANT: "مشتكي",
+  ACCUSED: "متهم",
+  VICTIM: "ضحية",
+  INTERVENING_PARTY: "طرف متدخل",
+  CIVIL_RESPONSIBLE_PARTY: "مسؤول مدني",
+  OTHER: "طرف آخر",
+};
+
 // --- Name normalisation -----------------------------------------------------
 
 const ARABIC_DIACRITICS = /[ً-ْٰـ]/g;

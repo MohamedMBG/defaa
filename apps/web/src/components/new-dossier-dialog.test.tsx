@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dossierCreateSchema } from "@dossier-calm/contracts";
+import { dossierCreateSchema } from "@defaa/contracts";
 
 import { ar, I18nProvider } from "@/lib/i18n";
 

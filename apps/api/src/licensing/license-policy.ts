@@ -1,11 +1,14 @@
 import { verify, type KeyObject } from "node:crypto";
-import {
-  licenseClaimsSchema,
-  type LicenseClaims,
-  type LicenseStatus,
-} from "@dossier-calm/contracts";
+import { licenseClaimsSchema, type LicenseClaims, type LicenseStatus } from "@defaa/contracts";
 
-const PREFIX = "MOWAKIL1";
+const CURRENT_PREFIX = "DEFAA1";
+// Compatibility only: never issue this prefix again. A previously issued
+// signature remains valid for the named cabinet until it expires.
+const LEGACY_PREFIX = "MOWAKIL1";
+const PRODUCT_BY_PREFIX = {
+  [CURRENT_PREFIX]: "defaa",
+  [LEGACY_PREFIX]: "dossier-calm",
+} as const;
 
 /** Verify the exact signed bytes before decoding claims. No client-supplied algorithm. */
 export function verifyLicense(
@@ -15,8 +18,8 @@ export function verifyLicense(
 ): LicenseClaims | null {
   if (token.length > 4096) return null;
   const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== PREFIX) return null;
-  const [, payload, signature] = parts;
+  const [prefix, payload, signature] = parts;
+  if (parts.length !== 3 || prefix === undefined || !(prefix in PRODUCT_BY_PREFIX)) return null;
   if (
     !payload ||
     !signature ||
@@ -27,11 +30,15 @@ export function verifyLicense(
   try {
     const bytes = Buffer.from(signature, "base64url");
     if (bytes.length !== 64 || bytes.toString("base64url") !== signature) return null;
-    if (!verify(null, Buffer.from(`${PREFIX}.${payload}`), publicKey, bytes)) return null;
+    if (!verify(null, Buffer.from(`${prefix}.${payload}`), publicKey, bytes)) return null;
     const parsed = licenseClaimsSchema.safeParse(
       JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
     );
-    return parsed.success && parsed.data.cabinetId === cabinetId ? parsed.data : null;
+    return parsed.success &&
+      parsed.data.cabinetId === cabinetId &&
+      parsed.data.product === PRODUCT_BY_PREFIX[prefix as keyof typeof PRODUCT_BY_PREFIX]
+      ? parsed.data
+      : null;
   } catch {
     return null;
   }

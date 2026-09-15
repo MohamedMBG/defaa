@@ -1,4 +1,4 @@
-import { type DocumentSource, type DocumentStatus } from "@dossier-calm/contracts";
+import { type DocumentSource, type DocumentStatus } from "@defaa/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, FileText, Plus, RefreshCw, Search, ShieldAlert, X } from "lucide-react";
@@ -39,12 +39,12 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/documents")({
   head: () => ({
     meta: [
-      { title: "الوثائق — موكل" },
+      { title: "الوثائق — دفاع" },
       {
         name: "description",
         content: "إدارة وثائق وملفات المكتب، مصنفة حسب الملف والمصدر.",
       },
-      { property: "og:title", content: "الوثائق — موكل" },
+      { property: "og:title", content: "الوثائق — دفاع" },
       { property: "og:description", content: "إدارة وثائق وملفات المكتب." },
     ],
   }),

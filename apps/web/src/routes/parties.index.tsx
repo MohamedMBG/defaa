@@ -24,17 +24,17 @@ import { ApiError } from "@/lib/api/errors";
 import { useI18n } from "@/lib/i18n";
 import { PARTY_TYPE_FILTERS, identifierFor } from "@/lib/party-labels";
 import { can } from "@/lib/session";
-import type { PartyType } from "@dossier-calm/contracts";
+import type { PartyType } from "@defaa/contracts";
 
 export const Route = createFileRoute("/parties/")({
   head: () => ({
     meta: [
-      { title: "الأطراف — موكل" },
+      { title: "الأطراف — دفاع" },
       {
         name: "description",
         content: "إدارة الأشخاص والجهات المرتبطة بملفات المكتب.",
       },
-      { property: "og:title", content: "الأطراف — موكل" },
+      { property: "og:title", content: "الأطراف — دفاع" },
       { property: "og:description", content: "إدارة الأشخاص والجهات المرتبطة بملفات المكتب." },
     ],
   }),

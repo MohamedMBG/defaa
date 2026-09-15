@@ -46,6 +46,12 @@ private channel. Paste its complete contents into مفتاح الترخيص and 
 The status must become active, show the expected expiry in Moroccan local time,
 and permit a test write. Do not use real legal records for this rehearsal.
 
+New licences are issued as `DEFAA1` tokens with product identifier `defaa`.
+The verifier also accepts a valid, cabinet-bound legacy `MOWAKIL1` /
+`dossier-calm` licence so an existing cabinet can complete its agreed term after
+the rebrand. The legacy format is verification-only: never issue it for a new
+or renewed licence.
+
 ## Renewal and failures
 
 Issue a new key for the same cabinet with the agreed new expiry. The new issue
@@ -74,9 +80,9 @@ DRM. Rotate an issuer only with a reissue plan for every cabinet.
 ## Validation
 
 ```sh
-pnpm --filter @dossier-calm/contracts test
-pnpm --filter @dossier-calm/api exec vitest run src/licensing
-pnpm --filter @dossier-calm/web exec vitest run src/components/license-panel.test.tsx
+pnpm --filter @defaa/contracts test
+pnpm --filter @defaa/api exec vitest run src/licensing
+pnpm --filter @defaa/web exec vitest run src/components/license-panel.test.tsx
 ```
 
 Set `DATABASE_URL` to an isolated migrated test database to include the licence

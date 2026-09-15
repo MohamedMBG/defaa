@@ -301,7 +301,7 @@ The product rules, and where each one is actually enforced:
 | Reading or dismissing a notification never completes it         | `DeadlineStatus` has **no** `DISMISSED` and no `SNOOZED` value to write                           |
 | Critical deadlines support independent verification             | `is_critical` + `verified_at`/`verified_by`, gated on `deadline.verify`                           |
 | Every date change preserves the previous value                  | `due_at` is absent from the update schema; rescheduling demands a reason and audits the old value |
-| Overdue states are visible and actionable                       | derived, never stored — `isOverdue`/`deadlineUrgency` in `@dossier-calm/contracts`                |
+| Overdue states are visible and actionable                       | derived, never stored — `isOverdue`/`deadlineUrgency` in `@defaa/contracts`                       |
 | Timezone behaviour is explicit and tested                       | `deadlineUrgency(deadline, now, timeZone)` takes both the instant and the zone as arguments       |
 | Nothing is silently removed                                     | no `deleted_at`; cancellation keeps the row, and a CHECK requires the reason                      |
 
@@ -338,13 +338,12 @@ deadlines and `assigned_membership_id` on tasks use the same composite trick
 against `memberships(id, cabinet_id)`.
 
 Authorization reads these records through pure policy functions in
-`@dossier-calm/contracts` (see `docs/security/permissions.md`): dossier access
+`@defaa/contracts` (see `docs/security/permissions.md`): dossier access
 evaluation and team membership administration decisions.
 
 The remaining domain records are planned and must be implemented in milestone
-order. The two first-class working-file foundations below now exist in the
-schema and API; their export and attachment workflows are still pending. Do
-not collapse clients and dossiers while building them.
+order. The first-class working-file foundations below exist in the schema and
+API. Do not collapse clients and dossiers while building them.
 
 ## Planned dossier-linked records
 
@@ -364,10 +363,17 @@ working files. Full field lists are in `AGENTS.md` §2.
   attachments, status, and the member responsible for follow-up. Also produced
   from an editable template and exportable.
 
+- **`ProceduralDocument` (الوثيقة الإجرائية)** — a generated, dossier-linked
+  request instance. It stores the rendered body, template code and version,
+  field provenance and overrides, decision/client links, lifecycle status, and
+  audit metadata. The initial registry-copy templates are deterministic and
+  versioned; they do not replace the separate notification or enforcement
+  workflow records.
+
 Generated PDF and Word output is a sensitive, audited export under `AGENTS.md` §6. Invoice
 numbers are generated sequentially per cabinet inside the database transaction.
 Invoices do not carry a due date: each invoice records a pre-tax subtotal and
 an optional fixed 20% VAT, producing the payable total. One or more immutable
 payments reduce the remaining balance until it reaches zero. The invoice PDF
-download includes the cabinet, lawyer, and client names, the MOWAKIL mark, tax
+download includes the cabinet, lawyer, and client names, the DEFAA mark, tax
 breakdown, and date; it is permission-gated and audited.

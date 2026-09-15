@@ -4,7 +4,7 @@ import type {
   LegalLanguage,
   LegalSourceType,
   LegalVerification,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Prisma } from "@prisma/client";
 
 /**
@@ -52,6 +52,7 @@ export interface LegalChunkRecord {
   isCurrent: boolean;
   chunkIndex: number;
   chunkCount: number;
+  metadata?: Record<string, unknown>;
 }
 
 /** Which strategy produced a candidate, and how strongly. */
@@ -108,7 +109,8 @@ const SELECT_COLUMNS = Prisma.sql`
   c."version_label"      AS "versionLabel",
   c."is_current"         AS "isCurrent",
   c."chunk_index"        AS "chunkIndex",
-  c."chunk_count"        AS "chunkCount"
+  c."chunk_count"        AS "chunkCount",
+  c."metadata"
 `;
 
 /**

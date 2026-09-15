@@ -55,6 +55,26 @@ export const FUNCTIONAL_PERMISSIONS = [
   "notification_file.manage",
   "enforcement.view",
   "enforcement.manage",
+  /**
+   * المقرر القضائي — read and record the judgments, rulings, and orders a
+   * dossier holds. Separate from `document.*`: uploading the PDF of a judgment
+   * and recording that the judgment exists, with its number and its operative
+   * part, are different acts, and the second is what every procedural request
+   * is built from.
+   */
+  "decision.view",
+  "decision.manage",
+  /**
+   * الوثائق الإجرائية — طلب تبليغ / طلب تنفيذ. Split four ways because the acts
+   * differ in weight: preparing a draft is routine, approving its wording is
+   * the lawyer's own act, and exporting it into the dossier's documents makes
+   * it filable. `finalize` is deliberately withheld from the assistant presets.
+   */
+  "procedural_document.view",
+  "procedural_document.create",
+  "procedural_document.update",
+  "procedural_document.finalize",
+  "procedural_document.export",
   "hearing.view",
   "hearing.manage",
   "hearing.record_result",
@@ -137,6 +157,13 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "notification_file.manage",
     "enforcement.view",
     "enforcement.manage",
+    "decision.view",
+    "decision.manage",
+    "procedural_document.view",
+    "procedural_document.create",
+    "procedural_document.update",
+    "procedural_document.finalize",
+    "procedural_document.export",
     "hearing.view",
     "hearing.manage",
     "hearing.record_result",
@@ -174,6 +201,13 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "notification_file.manage",
     "enforcement.view",
     "enforcement.manage",
+    "decision.view",
+    "decision.manage",
+    "procedural_document.view",
+    "procedural_document.create",
+    "procedural_document.update",
+    "procedural_document.finalize",
+    "procedural_document.export",
     "hearing.view",
     "hearing.manage",
     "hearing.record_result",
@@ -206,6 +240,12 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "notification_file.manage",
     "enforcement.view",
     "enforcement.manage",
+    "decision.view",
+    "decision.manage",
+    "procedural_document.view",
+    "procedural_document.create",
+    "procedural_document.update",
+    "procedural_document.export",
     "hearing.view",
     "hearing.manage",
     "deadline.view",
@@ -225,6 +265,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "document.upload",
     "notification_file.view",
     "enforcement.view",
+    "decision.view",
+    "procedural_document.view",
     "hearing.view",
     "deadline.view",
     "task.view",
@@ -235,6 +277,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<RolePreset, readonly FunctionalPerm
     "dossier.view",
     "party.view",
     "document.view",
+    "decision.view",
+    "procedural_document.view",
     "hearing.view",
     "deadline.view",
     "task.view",

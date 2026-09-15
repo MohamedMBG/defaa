@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FormEvent, useState } from "react";
 
-import { MowakilMark } from "@/components/brand";
+import { DefaaMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,7 +50,7 @@ function SignupPage() {
     >
       <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <div className="mb-6 flex items-center gap-4">
-          <MowakilMark className="h-24 w-24 shrink-0" />
+          <DefaaMark className="h-24 w-24 shrink-0" />
           <div>
             <h1 className="text-xl font-semibold">{t("auth.signup.title")}</h1>
             <p className="text-xs text-muted-foreground">{t("app.brand.sub")}</p>

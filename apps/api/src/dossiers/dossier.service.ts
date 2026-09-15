@@ -6,7 +6,7 @@ import {
   hasPermission,
   isAccessRuleEffectiveAt,
   updateChangesRestriction,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";

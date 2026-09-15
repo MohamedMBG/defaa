@@ -18,6 +18,7 @@ import { ClientService } from "./clients/client.service.js";
 import { DeadlineController } from "./deadlines/deadline.controller.js";
 import { DeadlineService } from "./deadlines/deadline.service.js";
 import { DocumentModule } from "./documents/document.module.js";
+import { ProceduralDocumentModule } from "./procedural-documents/procedural-document.module.js";
 import { InvoiceController } from "./invoices/invoice.controller.js";
 import { InvoiceService } from "./invoices/invoice.service.js";
 import { PaymentService } from "./invoices/payment.service.js";
@@ -74,6 +75,7 @@ import { LICENSE_CONFIG, provideLicenseConfig } from "./licensing/license.config
     AssistantModule,
     LegalKnowledgeModule,
     DocumentModule,
+    ProceduralDocumentModule,
   ],
   controllers: [
     HealthController,

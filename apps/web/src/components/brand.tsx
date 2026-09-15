@@ -1,31 +1,42 @@
 import { useI18n } from "@/lib/i18n";
 
 /**
- * The approved MOWAKIL logo artwork supplied by the product owner. The navy
+ * The approved DEFAA logo artwork supplied by the product owner. The navy
  * mark is used on light surfaces and the white mark on dark ones.
  */
-export function MowakilMark({ className = "h-9 w-9" }: { className?: string }) {
+export function DefaaMark({
+  className = "h-9 w-9",
+  variant = "auto",
+}: {
+  className?: string;
+  /** Use white when the mark sits on a navy brand surface. */
+  variant?: "auto" | "navy" | "white";
+}) {
+  const navyClassName = variant === "auto" ? "dark:hidden" : variant === "navy" ? "" : "hidden";
+  const whiteClassName =
+    variant === "auto" ? "hidden dark:block" : variant === "white" ? "" : "hidden";
+
   return (
     <span className={`relative block ${className}`} aria-hidden="true">
       <img
-        src="/brand/mowakil-logo-navy.png"
+        src="/brand/defaa-logo-navy.png"
         alt=""
-        className="h-full w-full object-contain dark:hidden"
+        className={`h-full w-full object-contain ${navyClassName}`}
       />
       <img
-        src="/brand/mowakil-logo-white.png"
+        src="/brand/defaa-logo-white.png"
         alt=""
-        className="hidden h-full w-full object-contain dark:block"
+        className={`h-full w-full object-contain ${whiteClassName}`}
       />
     </span>
   );
 }
 
 /**
- * Horizontal lockup: symbol + Arabic wordmark, with MOWAKIL as the quiet
+ * Horizontal lockup: symbol + Arabic wordmark, with DEFAA as the quiet
  * second line. Arabic stays visually dominant (brand §2).
  */
-export function MowakilLockup({
+export function DefaaLockup({
   className = "",
   markClassName = "h-10 w-10",
   tone = "light",
@@ -41,7 +52,7 @@ export function MowakilLockup({
 
   return (
     <div className={`flex items-center gap-3 ${className}`} dir="rtl">
-      <MowakilMark className={`${markClassName} shrink-0 object-contain`} />
+      <DefaaMark className={`${markClassName} shrink-0 object-contain`} />
       <div className="min-w-0 leading-none">
         <div className={`text-display truncate text-xl font-semibold tracking-tight ${primary}`}>
           {t("app.brand")}

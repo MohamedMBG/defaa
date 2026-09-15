@@ -1,4 +1,4 @@
-import { dossierCreateSchema, type DossierCreate, type PartyRole } from "@dossier-calm/contracts";
+import { dossierCreateSchema, type DossierCreate, type PartyRole } from "@defaa/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -48,7 +48,7 @@ import { useI18n } from "@/lib/i18n";
  * Creates a dossier — the first write path in the app.
  *
  * The payload is validated with `dossierCreateSchema` from
- * `@dossier-calm/contracts` BEFORE it is sent, so the same rules the API
+ * `@defaa/contracts` BEFORE it is sent, so the same rules the API
  * enforces produce the field messages here (a next-action date without its
  * action, a reference longer than 64 characters). That is a convenience, not the
  * authority: the API parses the body again and its answer wins.

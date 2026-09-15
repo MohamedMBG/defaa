@@ -12,8 +12,34 @@
           "sourceName": "بوابة عدالة — وزارة العدل",
           "officialSource": true,
           "publicationDate": "1913-08-12",
-          "versionLabel": "صيغة محينة منشورة على بوابة عدالة",
-          "outputFile": "obligations-contracts.md"
+          "versionLabel": "صيغة محينة بتاريخ 16 يوليو 2026 — لم يُتحقق من شمول التعديلات اللاحقة",
+          "outputFile": "obligations-contracts.json",
+          "sourceTitle": "ظهير 9 رمضان 1331 (12 أغسطس 1913) بمثابة قانون الالتزامات والعقود",
+          "consolidationDate": "2026-07-16",
+          "retrievedAt": "2026-09-13T01:44:55.022Z",
+          "sha256": "22ad53b6b5d45c94250080b2469536ec24822484569d885d8b40a2673999d503",
+          "provisionCount": 1311,
+          "omittedProvisions": [
+            "325",
+            "326",
+            "327",
+            "328",
+            "329",
+            "330",
+            "331",
+            "332",
+            "333",
+            "334",
+            "726"
+          ],
+          "amendmentReferences": "041.25; 40.24; 31.18; 21.18; 04.19; 24.09; 107.12; 09.15; 53.05; 44.00; 27.95 (راجع سجل التعديلات في الصفحات 2–4 من المصدر)",
+          "layout": {
+            "minimumFontSize": 15,
+            "footerHeight": 60,
+            "sectionFontSize": 18,
+            "firstPage": 5,
+            "lastPage": 282
+          }
         }
       ]
     },
@@ -158,6 +184,22 @@
           "publicationDate": "2022-07-14",
           "versionLabel": "صيغة محينة بتاريخ 3 مارس 2025",
           "outputFile": "judicial-organization.md"
+        }
+      ]
+    },
+    {
+      "code": "HUISSIER",
+      "articleKeyword": "المادة",
+      "expectedArticles": 175,
+      "sources": [
+        {
+          "file": "judicial-officers-46-21.pdf",
+          "url": "https://adala.justice.gov.ma/api/uploads/2026/06/26/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%201.25.49%20%D8%A8%D8%AA%D9%86%D9%81%D9%8A%D8%B0%20%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%B1%D9%82%D9%85%2046.21%20%D8%A7%D9%84%D9%85%D8%AA%D8%B9%D9%84%D9%82-1782468659592.pdf",
+          "sourceName": "بوابة عدالة — وزارة العدل",
+          "officialSource": true,
+          "publicationDate": "2025-06-12",
+          "versionLabel": "القانون رقم 46.21",
+          "outputFile": "judicial-officers.md"
         }
       ]
     }

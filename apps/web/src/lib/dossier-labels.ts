@@ -5,7 +5,7 @@ import {
   type DossierCategory,
   type DossierStage,
   type DossierStatus,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 /**
  * The single mapping from the backend's dossier vocabularies to the Arabic

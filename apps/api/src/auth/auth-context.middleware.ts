@@ -1,4 +1,4 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { AuthSessionConfig } from "@defaa/config";
 import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
 
 import type { TenantRequest } from "../request-context.js";
@@ -6,7 +6,7 @@ import { AUTH_SESSION_CONFIG } from "./auth-session.config.js";
 import { readSessionToken } from "./session-cookie.js";
 import { SessionService } from "./session.service.js";
 import { buildAuthzSubject } from "./subject.js";
-import type { DossierAccessMode, MembershipStatus } from "@dossier-calm/contracts";
+import type { DossierAccessMode, MembershipStatus } from "@defaa/contracts";
 
 /** Reads a named cookie out of a raw `Cookie` header. */
 export function readCookie(header: string | string[] | undefined, name: string): string | null {

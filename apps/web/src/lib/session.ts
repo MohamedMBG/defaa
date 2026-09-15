@@ -1,11 +1,11 @@
-import type { AuthzSubject, FunctionalPermission, SessionIdentity } from "@dossier-calm/contracts";
+import type { AuthzSubject, FunctionalPermission, SessionIdentity } from "@defaa/contracts";
 
 /**
  * The authorization subject backing `can()`. Rebuilt from the real
  * `GET /api/v1/auth/session` response by `setSessionIdentity` (see
  * `hooks/use-session.tsx`) — never from mock data. Until the session
  * resolves, or once it is cleared (logout, 401, no session), the subject
- * below denies every permission: `hasPermission` in `@dossier-calm/contracts`
+ * below denies every permission: `hasPermission` in `@defaa/contracts`
  * requires `membershipStatus === "ACTIVE"`.
  *
  * This drives UI affordances only. Hiding a button is never authorization:

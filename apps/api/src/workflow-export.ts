@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 
+import { prepareForPdf } from "./procedural-documents/arabic-bidi.js";
+
 /**
  * Small exporters for the two internal workflow records.
  * Word output is standards-friendly UTF-8 HTML that Microsoft Word opens as a
@@ -54,25 +56,29 @@ export function renderWorkflowWord(data: WorkflowExportData): Buffer {
       ? "<p>لا توجد إجراءات مسجلة.</p>"
       : `<ol>${data.steps.map((step) => `<li>${htmlEscape(step.label)} — ${htmlEscape(step.status)}${step.dueAt ? ` — ${displayDate(step.dueAt)}` : ""}</li>`).join("")}</ol>`;
   return Buffer.from(
-    `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${htmlEscape(data.title)}</title><style>body{font-family:Arial,sans-serif;direction:rtl;margin:40px}h1{color:#14283d}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd3da;padding:8px;text-align:right}th{background:#eef2f5;width:28%}</style></head><body><h1>${htmlEscape(data.title)}</h1><table>${table}</table><h2>الإجراءات</h2>${steps}<p>وثيقة داخلية لمكتب المحاماة — تم إنشاؤها من نظام موكل.</p></body></html>`,
+    `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${htmlEscape(data.title)}</title><style>body{font-family:Arial,sans-serif;direction:rtl;margin:40px}h1{color:#14283d}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd3da;padding:8px;text-align:right}th{background:#eef2f5;width:28%}</style></head><body><h1>${htmlEscape(data.title)}</h1><table>${table}</table><h2>الإجراءات</h2>${steps}<p>وثيقة داخلية لمكتب المحاماة — تم إنشاؤها من نظام دفاع.</p></body></html>`,
     "utf8",
   );
 }
 
 export async function renderWorkflowPdf(data: WorkflowExportData): Promise<Buffer> {
   // Amiri is OFL-licensed and shipped with the API package so production does
-  // not depend on a host OS font. PDFKit/fontkit embeds the glyph subset,
-  // preserving Arabic characters in the exported file.
-  const fontPath = fileURLToPath(
-    new URL(
-      "../node_modules/@fontsource/amiri/files/amiri-arabic-400-normal.woff",
-      import.meta.url,
-    ),
-  );
+  // not depend on a host OS font. The COMPLETE face is used, not the Arabic
+  // subset from `@fontsource/amiri`: that subset carries no Western digits and
+  // no Latin punctuation, so every amount, date, and reference in an exported
+  // file was silently dropped to a missing glyph.
+  //
+  // `prepareForPdf` and `features: []` are both required for the Arabic to come
+  // out readable — see arabic-bidi.ts and procedural-pdf.ts for what each one
+  // corrects in PDFKit's layout.
+  const fontPath = fileURLToPath(new URL("../assets/fonts/Amiri-Regular.ttf", import.meta.url));
   const document = new PDFDocument({ size: "A4", margin: 54 });
   const chunks: Buffer[] = [];
   document.on("data", (chunk: Buffer) => chunks.push(chunk));
-  document.font(fontPath).fontSize(18).text(data.title, { align: "right" });
+  const rtl = (text: string, options: Record<string, unknown> = {}) =>
+    document.text(prepareForPdf(text), { align: "right", features: [], ...options });
+  document.font(fontPath).fontSize(18);
+  rtl(data.title);
   document.moveDown();
   const lines = [
     ["الموكل", data.clientName],
@@ -86,14 +92,14 @@ export async function renderWorkflowPdf(data: WorkflowExportData): Promise<Buffe
       : []),
   ];
   document.fontSize(11);
-  for (const [label, value] of lines) document.text(`${label}: ${value}`, { align: "right" });
-  document.moveDown().fontSize(14).text("الإجراءات", { align: "right" });
+  for (const [label, value] of lines) rtl(`${label}: ${value}`);
+  document.moveDown().fontSize(14);
+  rtl("الإجراءات");
   document.fontSize(11);
-  if (data.steps.length === 0) document.text("لا توجد إجراءات مسجلة.", { align: "right" });
+  if (data.steps.length === 0) rtl("لا توجد إجراءات مسجلة.");
   data.steps.forEach((step, index) =>
-    document.text(
+    rtl(
       `${index + 1}. ${step.label} — ${step.status}${step.dueAt ? ` — ${displayDate(step.dueAt)}` : ""}`,
-      { align: "right" },
     ),
   );
   document.end();

@@ -5,14 +5,14 @@ import {
   type DeadlineKind,
   type DeadlineStatus,
   type DeadlineUrgency,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 /**
  * The single mapping from the backend's deadline vocabulary to the Arabic
  * catalogue, mirroring `lib/dossier-labels.ts`.
  *
  * Urgency is NOT a stored field: callers derive it with `deadlineUrgency` from
- * `@dossier-calm/contracts`, passing their own instant and the cabinet
+ * `@defaa/contracts`, passing their own instant and the cabinet
  * timezone, and only then ask for its label here.
  */
 export const deadlineKindKey = (kind: DeadlineKind): string => `deadline.kind.${kind}`;

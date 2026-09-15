@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusChip } from "@/components/status-chip";
 import { useI18n } from "@/lib/i18n";
-import { deadlineUrgency, DOSSIER_PAGE_SIZE_DEFAULT, taskUrgency } from "@dossier-calm/contracts";
+import { deadlineUrgency, DOSSIER_PAGE_SIZE_DEFAULT, taskUrgency } from "@defaa/contracts";
 import {
   AlarmClock,
   AlertTriangle,
@@ -44,12 +44,12 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "لوحة التحكم — موكل" },
+      { title: "لوحة التحكم — دفاع" },
       {
         name: "description",
         content: "جلسات اليوم، الجلسات القادمة، الآجال العاجلة والمهام المعلقة.",
       },
-      { property: "og:title", content: "لوحة التحكم — موكل" },
+      { property: "og:title", content: "لوحة التحكم — دفاع" },
       {
         property: "og:description",
         content: "ما يحتاج مكتب المحاماة اليوم، في نظرة واحدة.",

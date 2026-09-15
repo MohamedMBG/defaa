@@ -6,7 +6,7 @@ import {
   invoiceUpdateSchema,
   paymentCreateSchema,
   type PaymentValidationIssue,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

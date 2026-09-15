@@ -3,7 +3,9 @@ import { z } from "zod";
 export const licenseClaimsSchema = z
   .object({
     version: z.literal(1),
-    product: z.literal("dossier-calm"),
+    // New licences identify DEFAA. The legacy value remains parseable only so
+    // a valid, signed cabinet licence issued before the rebrand keeps working.
+    product: z.enum(["defaa", "dossier-calm"]),
     licenseId: z.string().uuid(),
     cabinetId: z.string().uuid(),
     issuedAt: z.string().datetime(),

@@ -26,14 +26,14 @@ Two prerequisites, both the operator's:
 
 ```sh
 docker compose --env-file .env -f infra/docker/docker-compose.yml exec postgres \
-  psql -U dossier_calm -d postgres -c "CREATE DATABASE dossier_calm_e2e OWNER dossier_calm;"
+  psql -U defaa -d postgres -c "CREATE DATABASE defaa_e2e OWNER defaa;"
 
-export DATABASE_URL=postgresql://dossier_calm:<password>@localhost:5432/dossier_calm_e2e
+export DATABASE_URL=postgresql://defaa:<password>@localhost:5432/defaa_e2e
 export REDIS_URL=redis://localhost:6379
-pnpm --filter @dossier-calm/database prisma:deploy
+pnpm --filter @defaa/database prisma:deploy
 
 pnpm build                      # the suite runs apps/api/dist, not a watcher
-pnpm --filter @dossier-calm/e2e e2e:install   # once, for the Chromium build
+pnpm --filter @defaa/e2e e2e:install   # once, for the Chromium build
 pnpm test:e2e
 ```
 

@@ -63,17 +63,17 @@ import {
   type MembershipStatus,
   type RolePreset,
 } from "@/lib/team-labels";
-import type { MembershipAdminUpdate, InvitationCreate } from "@dossier-calm/contracts";
+import type { MembershipAdminUpdate, InvitationCreate } from "@defaa/contracts";
 
 export const Route = createFileRoute("/equipe")({
   head: () => ({
     meta: [
-      { title: "المساعدون — موكل" },
+      { title: "المساعدون — دفاع" },
       {
         name: "description",
         content: "أعضاء المكتب وصفاتهم وصلاحياتهم ووصولهم إلى الملفات.",
       },
-      { property: "og:title", content: "المساعدون — موكل" },
+      { property: "og:title", content: "المساعدون — دفاع" },
       { property: "og:description", content: "إدارة أعضاء المكتب وصلاحياتهم." },
     ],
   }),

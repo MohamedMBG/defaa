@@ -3,7 +3,7 @@ import {
   enforcementFileListQuerySchema,
   enforcementFileUpdateSchema,
   enforcementStepUpdateSchema,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

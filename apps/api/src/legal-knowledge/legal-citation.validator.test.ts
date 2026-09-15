@@ -1,4 +1,4 @@
-import { groqLegalAnswerSchema, parseLegalSourceHandle } from "@dossier-calm/contracts";
+import { groqLegalAnswerSchema, parseLegalSourceHandle } from "@defaa/contracts";
 import { describe, expect, it } from "vitest";
 
 import { buildSourceBlock, validateCitations } from "./legal-citation.validator.js";

@@ -22,10 +22,25 @@ and the callback redirects back to the login screen with
 Use placeholder `.env.example` values for local development only. Do not put
 real credentials, client information, or case data in `.env`.
 
+### Moving an existing local installation to DEFAA
+
+The DEFAA `.env.example` values name a **new** local database, bucket, OIDC
+realm/client, and session cookie. They are safe for a fresh checkout only. If
+your existing Docker volumes contain work you need to keep, retain the current
+`POSTGRES_*`, `DATABASE_URL`, `S3_BUCKET`, OIDC, and session-cookie values in
+your ignored `.env` while taking the new application build; these identifiers
+are storage and authentication locators, not user-facing branding. Back up the
+database and document bucket before any separate infrastructure-name migration.
+
+Do not point an existing PostgreSQL or MinIO volume at the new example names:
+PostgreSQL creates its initial database and role only on first initialization,
+and MinIO treats a renamed bucket as a different location. Moving either is an
+explicit backup-and-restore operation, not part of the application rebrand.
+
 ### Previewing a production build
 
 The web build targets a Cloudflare Worker. After `pnpm --filter
-@dossier-calm/web build`, run `pnpm --filter @dossier-calm/web preview` to serve
+@defaa/web build`, run `pnpm --filter @defaa/web preview` to serve
 the generated worker locally through Wrangler. `vite preview` is not compatible
 with this deployment target. The preview serves the web shell; run the API and
 infrastructure as well when testing authenticated workflows.
@@ -95,7 +110,7 @@ and `.env.example` carries the matching settings:
 
 ```text
 S3_ENDPOINT=http://localhost:9000
-S3_BUCKET=dossier-calm-local
+S3_BUCKET=defaa-local
 S3_ACCESS_KEY_ID=replace-me-local-only
 S3_SECRET_ACCESS_KEY=replace-me-local-only
 ```
@@ -126,13 +141,13 @@ published on `http://localhost:8081` (override with `KEYCLOAK_PORT`).
 
 ```text
 APP_BASE_URL=http://localhost:8080
-OIDC_ISSUER_URL=http://localhost:8081/realms/dossier-calm
-OIDC_CLIENT_ID=dossier-calm-local
+OIDC_ISSUER_URL=http://localhost:8081/realms/defaa
+OIDC_CLIENT_ID=defaa-local
 ```
 
 `pnpm infra:up` starts Keycloak with `--import-realm` and provisions
-`infra/docker/keycloak/dossier-calm-realm.json` on first run: the `dossier-calm`
-realm, the confidential client `dossier-calm-local` (PKCE S256, redirect URI
+`infra/docker/keycloak/defaa-realm.json` on first run: the `defaa`
+realm, the confidential client `defaa-local` (PKCE S256, redirect URI
 `http://localhost:8080/api/v1/auth/callback`), and one development user.
 
 Development sign-in credentials — fictional, local only, and valid nowhere else:
@@ -149,21 +164,21 @@ with `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD` from `.env`.
 
 ## Sign-in page branding
 
-The hosted login page runs the `mowakil` Keycloak theme in
-`infra/docker/keycloak-themes/mowakil/login`: PatternFly keeps the layout and
-`resources/css/mowakil.css` repaints it with the MOWAKIL palette, lockup and
-Arabic copy (see `MOWAKIL_BRAND_IDENTITY.md`). The directory is mounted into
+The hosted login page runs the `defaa` Keycloak theme in
+`infra/docker/keycloak-themes/defaa/login`: PatternFly keeps the layout and
+`resources/css/defaa.css` repaints it with the DEFAA palette, lockup and
+Arabic copy (see `DEFAA_BRAND_IDENTITY.md`). The directory is mounted into
 the container and `start-dev` disables theme caching, so a CSS or message edit
 shows up on the next page load — no restart, no rebuild.
 
-`dossier-calm-realm.json` sets `loginTheme`, but that only applies to a realm
+`defaa-realm.json` sets `loginTheme`, but that only applies to a realm
 imported from scratch. `pnpm dev` (via `infra/scripts/dev-infra.mjs`) also
 re-applies the theme through `kcadm.sh` on every start, so realms created
 before the theme existed pick it up too. To set it by hand:
 
 ```sh
 docker compose --env-file .env -f infra/docker/docker-compose.yml exec keycloak \
-  /opt/keycloak/bin/kcadm.sh update realms/dossier-calm -s loginTheme=mowakil
+  /opt/keycloak/bin/kcadm.sh update realms/defaa -s loginTheme=defaa
 ```
 
 The realm is imported only when it does not already exist. After editing the
@@ -212,9 +227,9 @@ Point them at a **dedicated, empty test database**, not the development one:
 
 ```sh
 docker compose --env-file .env -f infra/docker/docker-compose.yml up -d postgres
-docker compose --env-file .env -f infra/docker/docker-compose.yml exec postgres   psql -U dossier_calm -d postgres -c "CREATE DATABASE dossier_calm_test OWNER dossier_calm;"
-DATABASE_URL=postgresql://dossier_calm:<password>@localhost:5432/dossier_calm_test   pnpm --filter @dossier-calm/database prisma:deploy
-DATABASE_URL=postgresql://dossier_calm:<password>@localhost:5432/dossier_calm_test pnpm test
+docker compose --env-file .env -f infra/docker/docker-compose.yml exec postgres   psql -U defaa -d postgres -c "CREATE DATABASE defaa_test OWNER defaa;"
+DATABASE_URL=postgresql://defaa:<password>@localhost:5432/defaa_test   pnpm --filter @defaa/database prisma:deploy
+DATABASE_URL=postgresql://defaa:<password>@localhost:5432/defaa_test pnpm test
 ```
 
 On Windows, write `127.0.0.1` and not `localhost` in `DATABASE_URL`. `localhost`

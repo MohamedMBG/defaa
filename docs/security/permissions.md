@@ -10,7 +10,7 @@ Authorization is enforced on the server in this order:
 6. Field/action permission.
 
 Steps 2–4 are implemented as pure, testable evaluation in
-`@dossier-calm/contracts` (`packages/contracts/src/permissions.ts`). Team
+`@defaa/contracts` (`packages/contracts/src/permissions.ts`). Team
 membership administration policy is implemented in
 `packages/contracts/src/team-policy.ts`. No prototype UI control is a security
 boundary; the API must call these same functions server-side on every request.
@@ -94,29 +94,32 @@ the exact deny path and a denial can map to a non-disclosing response.
 The product describes assistant capabilities in Arabic (`AGENTS.md` §2). This is
 how those map onto `FUNCTIONAL_PERMISSIONS` today.
 
-| Arabic capability       | Permission                 | Status                                   |
-| ----------------------- | -------------------------- | ---------------------------------------- |
-| مشاهدة الموكلين         | `client.view`              | implemented                              |
-| إضافة موكل              | `client.create`            | implemented                              |
-| تعديل بيانات الموكل     | `client.update`            | implemented                              |
-| أرشفة الموكل            | `client.archive`           | implemented                              |
-| الاطلاع على الملفات     | `dossier.view`             | implemented                              |
-| إضافة ملف               | `dossier.create`           | implemented                              |
-| تعديل ملف               | `dossier.update`           | implemented                              |
-| الاطلاع على الأطراف     | `party.view`               | implemented                              |
-| إدارة الأطراف           | `party.manage`             | implemented                              |
-| رفع الوثائق             | `document.upload`          | implemented                              |
-| تحميل الوثائق           | `document.download`        | implemented                              |
-| إدارة الجلسات           | `hearing.manage`           | implemented                              |
-| إدارة المهام            | `task.manage`              | implemented                              |
-| إنشاء الوثائق           | `document.generate`        | **not in the vocabulary yet**            |
-| إدارة المواعيد          | `appointment.manage`       | **not in the vocabulary yet**            |
-| الاطلاع على ملف التبليغ | `notification_file.view`   | implemented                              |
-| تعديل ملف التبليغ       | `notification_file.manage` | implemented                              |
-| الاطلاع على ملف التنفيذ | `enforcement.view`         | implemented                              |
-| تعديل ملف التنفيذ       | `enforcement.manage`       | implemented                              |
-| إدارة المصاريف          | `finance.manage`           | implemented, not yet split from fees     |
-| الاطلاع على الأتعاب     | `finance.view`             | implemented, not yet split from expenses |
+| Arabic capability       | Permission                     | Status                                        |
+| ----------------------- | ------------------------------ | --------------------------------------------- |
+| مشاهدة الموكلين         | `client.view`                  | implemented                                   |
+| إضافة موكل              | `client.create`                | implemented                                   |
+| تعديل بيانات الموكل     | `client.update`                | implemented                                   |
+| أرشفة الموكل            | `client.archive`               | implemented                                   |
+| الاطلاع على الملفات     | `dossier.view`                 | implemented                                   |
+| إضافة ملف               | `dossier.create`               | implemented                                   |
+| تعديل ملف               | `dossier.update`               | implemented                                   |
+| الاطلاع على الأطراف     | `party.view`                   | implemented                                   |
+| إدارة الأطراف           | `party.manage`                 | implemented                                   |
+| رفع الوثائق             | `document.upload`              | implemented                                   |
+| تحميل الوثائق           | `document.download`            | implemented                                   |
+| إدارة الجلسات           | `hearing.manage`               | implemented                                   |
+| إدارة المهام            | `task.manage`                  | implemented                                   |
+| إنشاء الوثائق           | `procedural_document.create`   | implemented for versioned procedural requests |
+| تعديل مسودة الوثيقة     | `procedural_document.update`   | implemented                                   |
+| اعتماد الوثيقة          | `procedural_document.finalize` | implemented for lawyer presets                |
+| تحميل الوثائق الإجرائية | `procedural_document.export`   | implemented                                   |
+| إدارة المواعيد          | `appointment.manage`           | **not in the vocabulary yet**                 |
+| الاطلاع على ملف التبليغ | `notification_file.view`       | implemented                                   |
+| تعديل ملف التبليغ       | `notification_file.manage`     | implemented                                   |
+| الاطلاع على ملف التنفيذ | `enforcement.view`             | implemented                                   |
+| تعديل ملف التنفيذ       | `enforcement.manage`           | implemented                                   |
+| إدارة المصاريف          | `finance.manage`               | implemented, not yet split from fees          |
+| الاطلاع على الأتعاب     | `finance.view`                 | implemented, not yet split from expenses      |
 
 The remaining missing names are planned additions and land with the appointment
 and template slices. Adding a permission is additive —
@@ -671,7 +674,7 @@ Security properties:
   OIDC subject, email, other memberships, other memberships' grants, and internal
   columns (`accessVersion`, `version`, `createdBy`, `deletedAt`, cabinet
   `timezone`/`locale`/`status`) are all absent. `sessionIdentitySchema` in
-  `@dossier-calm/contracts` is `.strict()`, so the shape cannot grow silently.
+  `@defaa/contracts` is `.strict()`, so the shape cannot grow silently.
 
 Non-ACTIVE memberships (`INVITED`, `SUSPENDED`, `DEACTIVATED`) return `200` with
 that status rather than `401`, preserving the middleware's existing policy: it

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { AuthzSubject, FunctionalPermission } from "@dossier-calm/contracts";
+import type { AuthzSubject, FunctionalPermission } from "@defaa/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AuditService } from "../audit/audit.service.js";

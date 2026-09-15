@@ -1,4 +1,4 @@
-import type { AuthzSubject, NotificationListQuery } from "@dossier-calm/contracts";
+import type { AuthzSubject, NotificationListQuery } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../prisma.service.js";

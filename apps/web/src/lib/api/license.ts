@@ -1,4 +1,4 @@
-import { licenseStatusSchema } from "@dossier-calm/contracts";
+import { licenseStatusSchema } from "@defaa/contracts";
 import { apiClient } from "./client";
 
 export async function getLicense() {

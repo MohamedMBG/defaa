@@ -1,4 +1,4 @@
-import type { AuthzSubject, FunctionalPermission } from "@dossier-calm/contracts";
+import type { AuthzSubject, FunctionalPermission } from "@defaa/contracts";
 import { describe, expect, it } from "vitest";
 
 import { getApiAuthorizationContext, resolveRequestId } from "./request-context.js";

@@ -3,13 +3,13 @@ import {
   partyCreateSchema,
   type PartyCreate,
   type PartyType,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 /**
  * Pure form state for a party identity, kept out of the component so validation
  * is testable without a DOM.
  *
- * Validation is `partyCreateSchema` from `@dossier-calm/contracts` — the exact
+ * Validation is `partyCreateSchema` from `@defaa/contracts` — the exact
  * schema the API parses with — so the client cannot drift into accepting a
  * record the server would reject.
  */

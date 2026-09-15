@@ -36,12 +36,21 @@ question
   ├─ 5. relevance validation     is this evidence, or just the nearest thing?
   │        └─ insufficient ──────► professional "not covered" answer, no model call
   │
+  ├─ 5b. stored provision        question asked for a numbered text by reference:
+  │        └─ answer is the stored wording, quoted whole, no model call
+  │
   ├─ 6. grounded generation      Groq sees SOURCE_1…SOURCE_n and nothing else
   ├─ 7. citation validation      every handle resolved against the supplied set
   │        └─ none valid ────────► insufficient-sources answer
   │
   └─ 8. structured response      answer + citations resolved from database rows
 ```
+
+Step 5b is the difference between «أعطني نص الفصل 230 من ق.ل.ع» and «ما هي
+القوة الملزمة للعقد؟». The first names a provision, so the answer is that
+provision: the stored wording is returned verbatim with its source line, and no
+model is asked to reproduce law it half-remembers. The second is research, and
+research is what steps 6 and 7 are for.
 
 Steps 5 and 7 are the two places an answer gets withheld. Both return the same
 professional Arabic response about corpus coverage — never an internal
@@ -117,6 +126,14 @@ Retrieval prefers current text. `POST /legal/ask` accepts `includeHistorical`
 and `asOfDate` for the case that actually matters: a dispute governed by the law
 as it stood when the facts happened.
 
+The legal assistant can send up to six prior chat turns with a follow-up. The
+last user turn is included in retrieval so a short question can resolve the
+provision under discussion; the current message alone controls whether the
+assistant quotes a provision verbatim. Prior assistant text is passed to the
+answer model only as conversation context and never as legal evidence. Every
+legal claim in the response must cite handles resolved against passages
+retrieved for the current request.
+
 ### Tenant isolation
 
 Two corpora share one table, separated by `knowledge_domain`:
@@ -133,20 +150,20 @@ shared corpus runs out of band as the migration role.
 
 ## Configuration
 
-| Variable                       | Default                   | Purpose                                                 |
-| ------------------------------ | ------------------------- | ------------------------------------------------------- |
-| `GROQ_API_KEY`                 | —                         | Answer generation. Server-side only.                    |
-| `LEGAL_RESEARCH_ENABLED`       | `true`                    | Master switch for legal answering                       |
-| `LEGAL_RESEARCH_MODEL`         | `llama-3.3-70b-versatile` | Model that writes the answer                            |
-| `EMBEDDING_PROVIDER`           | `none`                    | `none` / `deterministic` / `openai` / `cohere` / `jina` |
-| `EMBEDDING_MODEL`              | provider default          | Must have a documented width                            |
-| `EMBEDDING_API_KEY`            | —                         | Required for a hosted provider                          |
-| `EMBEDDING_BASE_URL`           | —                         | Self-hosted or proxied endpoint                         |
-| `EMBEDDING_DIMENSIONS`         | `1024`                    | Must match the column width                             |
-| `LEGAL_RETRIEVAL_CANDIDATES`   | `24`                      | Candidates per strategy before reranking                |
-| `LEGAL_RETRIEVAL_CONTEXT_SIZE` | `8`                       | Passages sent to the model                              |
-| `LEGAL_RELEVANCE_MIN_SCORE`    | `0.32`                    | Floor for counting as evidence                          |
-| `LEGAL_ALLOW_TEST_FIXTURES`    | `false`                   | Refused in production                                   |
+| Variable                       | Default               | Purpose                                                 |
+| ------------------------------ | --------------------- | ------------------------------------------------------- |
+| `GROQ_API_KEY`                 | —                     | Answer generation. Server-side only.                    |
+| `LEGAL_RESEARCH_ENABLED`       | `true`                | Master switch for legal answering                       |
+| `LEGAL_RESEARCH_MODEL`         | `openai/gpt-oss-120b` | Model that writes the answer                            |
+| `EMBEDDING_PROVIDER`           | `none`                | `none` / `deterministic` / `openai` / `cohere` / `jina` |
+| `EMBEDDING_MODEL`              | provider default      | Must have a documented width                            |
+| `EMBEDDING_API_KEY`            | —                     | Required for a hosted provider                          |
+| `EMBEDDING_BASE_URL`           | —                     | Self-hosted or proxied endpoint                         |
+| `EMBEDDING_DIMENSIONS`         | `1024`                | Must match the column width                             |
+| `LEGAL_RETRIEVAL_CANDIDATES`   | `24`                  | Candidates per strategy before reranking                |
+| `LEGAL_RETRIEVAL_CONTEXT_SIZE` | `8`                   | Passages sent to the model                              |
+| `LEGAL_RELEVANCE_MIN_SCORE`    | `0.32`                | Floor for counting as evidence                          |
+| `LEGAL_ALLOW_TEST_FIXTURES`    | `false`               | Refused in production                                   |
 
 ### Choosing an embedding provider
 
@@ -208,16 +225,23 @@ writes only to ignored `legal-data/.staging/`. It never writes to
 `legal-data/legislation/`; promotion remains a human comparison against the
 official PDF followed by `pnpm legal:verify`.
 
-Current acquisition status (4 September 2026):
+Current source-tree status (15 September 2026):
 
-- exact Adala sources are registered for 10 of the 16 catalogued codes;
-- 8 sources have been downloaded and structurally audited;
-- six yielded every expected numeric heading (MOUDAWANA, CPC, CPP, DR, TF,
-  OJ), while DOC and CP exposed heading-order/footnote ambiguity;
-- every audited PDF exposed known Arabic character-order corruption, so no
-  extracted candidate has been promoted to the canonical corpus;
-- `legislation/` therefore remains empty and the production assistant must
-  return the insufficient-sources response for Moroccan-law questions.
+- the catalog has 17 law entries and eight texts are present under
+  `legal-data/legislation/`: DOC, CPC, BAIL_COM, BAIL_HAB, DR, HUISSIER,
+  MOUDAWANA, and OJ;
+- `pnpm legal:verify` parses all eight documents with no reported errors;
+- all eight manifests remain `IMPORTED_UNVERIFIED`. The source publisher is
+  official, but format validation and ingestion do not verify transcription
+  fidelity, completeness, or current legal effect;
+- the legal assistant can retrieve from these texts and marks their citations
+  unverified. Codes with no imported text return a coverage gap. Jurisprudence
+  remains empty.
+
+The earlier PDF acquisition audit found Arabic character-order corruption in
+some extracted candidates. A structurally valid file is not proof of accurate
+legal wording; do not set `OFFICIAL_VERIFIED` until a person has compared the
+stored transcription with the official publication.
 
 The 2026 Civil Procedure Code (law 58.25) is registered with its 23 February
 2026 Official Gazette publication date and 23 August 2026 effective date. The
@@ -256,13 +280,35 @@ hold returns insufficient sources rather than the neighbouring article, and a
 result set that matched on embedding similarity alone with no shared vocabulary
 is treated as a topic neighbourhood rather than evidence.
 
+And a question that names a provision never reaches the model. The stored row is
+quoted whole — one version, one source, every chunk of it present and in order —
+or nothing is quoted at all. A number the corpus does not hold says so, and says
+which of the two things went wrong: the law was not recognised (check the name),
+or the law was recognised and the provision is not stored. Neither answer
+invents a wording, and neither asks the user to restate what they already wrote.
+
 ## API
 
 ### `POST /api/v1/legal/ask` — `dossier.view`
 
 ```json
-{ "question": "ما هي القوة الملزمة للعقد؟", "includeHistorical": false, "asOfDate": "2019-06-01" }
+{
+  "question": "ما الذي ينبغي التحقق منه؟",
+  "includeHistorical": false,
+  "asOfDate": "2019-06-01",
+  "conversation": [
+    { "role": "user", "content": "ما أثر الفصل 230؟" },
+    { "role": "assistant", "content": "الجواب السابق [1]" }
+  ]
+}
 ```
+
+`conversation` is optional and bounded to six prior turns of up to 600
+characters each. It is not stored or included in audit records. Questions and
+prior turns are sent to the configured answer provider; the interface tells the
+lawyer to remove personal and confidential details before asking. The assistant
+analyzes only the supplied facts, proposes source-supported work steps, and
+does not change dossier records, dates, or tasks.
 
 ```json
 {
@@ -323,7 +369,7 @@ text higher.
 
 ## Observability
 
-Structured logs via `@dossier-calm/observability`, ids and counts only — never a
+Structured logs via `@defaa/observability`, ids and counts only — never a
 question, a passage, or a credential:
 
 - `legal.retrieval.completed` — latency, candidate counts, exact-reference
@@ -348,8 +394,8 @@ recomputation and nothing more.
 ## Testing
 
 ```sh
-pnpm --filter @dossier-calm/api test                      # unit
-DATABASE_URL=… pnpm --filter @dossier-calm/api test       # + integration
+pnpm --filter @defaa/api test                      # unit
+DATABASE_URL=… pnpm --filter @defaa/api test       # + integration
 ```
 
 Unit tests cover Arabic normalization, reference parsing and alias ambiguity,
@@ -366,6 +412,27 @@ ingestion, and fixture exclusion.
 Test fixtures live in `apps/api/src/legal-knowledge/__fixtures__/legal-data/`,
 outside `legal-data/`, so an ordinary ingest cannot load sample material into a
 production corpus.
+
+### Corpus smoke test
+
+`legal-corpus-smoke.ts` is the opt-in end-to-end check for a corpus that has
+actually been imported. It boots the real application on an ephemeral port and
+drives the real endpoint: it registers a cabinet, logs in, keeps the session
+cookie, and asks the same question in every written form a lawyer uses — full
+title, short alias, Arabic-Indic digits, catalogue code — plus a provision that
+does not exist, a law that does not exist, and two semantic questions. It then
+removes `dossier.view` and checks the very next request is refused.
+
+```sh
+pnpm --filter @defaa/api build
+LEGAL_SMOKE_REPORT=legal-data/.staging/DOC/endpoint-report.json   node --env-file=.env apps/api/dist/legal-knowledge/legal-corpus-smoke.js
+```
+
+It refuses to run outside `NODE_ENV=development`, and it writes every question,
+strategy count and answer to `LEGAL_SMOKE_REPORT` so the result can be read
+rather than trusted. It is not part of `pnpm test`: it needs a populated corpus
+and a Groq key, and the provision counts it asserts are the counts of the DOC
+import.
 
 ## Adding a law
 

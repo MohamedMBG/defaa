@@ -1,4 +1,4 @@
-import type { PartyRole } from "@dossier-calm/contracts";
+import type { PartyRole } from "@defaa/contracts";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

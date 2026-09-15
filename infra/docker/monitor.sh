@@ -12,7 +12,7 @@ compose() { docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"; }
 alert() {
   logger -t dossier-monitor -- "$1"
   curl --silent --show-error --fail --max-time 20 --retry 2 \
-    -H 'Content-Type: application/json' --data "{\"text\":\"dossier-calm: $1\"}" \
+    -H 'Content-Type: application/json' --data "{\"text\":\"defaa: $1\"}" \
     "$ALERT_WEBHOOK_URL" >/dev/null
 }
 trap 'alert monitor-check-failed' ERR

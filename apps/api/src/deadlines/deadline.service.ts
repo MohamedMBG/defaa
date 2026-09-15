@@ -8,7 +8,7 @@ import {
   type DeadlineReschedule,
   type DeadlineStatus,
   type DeadlineUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
@@ -58,7 +58,7 @@ export interface DeadlineContext {
  * columns (`createdBy`, `updatedBy`, `completedBy`, `cancelledBy`, `verifiedBy`)
  * stay internal, matching `DossierSummary`.
  *
- * `isOverdue`/`deadlineUrgency` in `@dossier-calm/contracts` derive urgency from
+ * `isOverdue`/`deadlineUrgency` in `@defaa/contracts` derive urgency from
  * `status` and `dueAt`; both are here, so the caller computes it against its own
  * instant and timezone rather than trusting a stored flag.
  */

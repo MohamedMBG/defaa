@@ -1,4 +1,4 @@
-import type { AuthzSubject, DossierNoteCreate } from "@dossier-calm/contracts";
+import type { AuthzSubject, DossierNoteCreate } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AuditService } from "../audit/audit.service.js";

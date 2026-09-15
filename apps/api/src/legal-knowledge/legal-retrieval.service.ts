@@ -1,6 +1,6 @@
-import type { LegalKnowledgeConfig } from "@dossier-calm/config";
-import type { LegalReference } from "@dossier-calm/contracts";
-import { createLogger } from "@dossier-calm/observability";
+import type { LegalKnowledgeConfig } from "@defaa/config";
+import type { LegalReference } from "@defaa/contracts";
+import { createLogger } from "@defaa/observability";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../prisma.service.js";
@@ -22,7 +22,7 @@ import {
   LEGAL_KNOWLEDGE_CONFIG,
   LEGAL_RERANKER,
 } from "./legal-knowledge.config.js";
-import { parseLegalReferences } from "./legal-reference.parser.js";
+import { hasExactArticleReference, parseLegalReferences } from "./legal-reference.parser.js";
 import type { LegalReranker, RerankedChunk } from "./legal-reranker.js";
 import { validateRelevance, type RelevanceDecision } from "./legal-relevance.js";
 
@@ -43,6 +43,8 @@ import { validateRelevance, type RelevanceDecision } from "./legal-relevance.js"
 
 export interface LegalRetrievalInput {
   question: string;
+  /** Last user prompt, used to retrieve context for a short follow-up. */
+  contextQuestion?: string;
   cabinetId: string;
   includeHistorical: boolean;
   asOfDate?: string;
@@ -50,6 +52,9 @@ export interface LegalRetrievalInput {
 }
 
 export interface LegalRetrievalResult {
+  /** References in the current message only; exact-quotation mode uses these. */
+  currentReferences: LegalReference[];
+  /** References in the current message plus prior user context. */
   references: LegalReference[];
   candidates: LegalCandidate[];
   ranked: RerankedChunk[];
@@ -74,7 +79,12 @@ export class LegalRetrievalService {
   async retrieve(input: LegalRetrievalInput): Promise<LegalRetrievalResult> {
     const startedAt = Date.now();
     const resolver = await this.catalog.resolver();
-    const references = parseLegalReferences(input.question, resolver);
+    const currentReferences = parseLegalReferences(input.question, resolver);
+    const references = parseLegalReferences(
+      [input.contextQuestion, input.question].filter(Boolean).join("\n"),
+      resolver,
+    );
+    const retrievalQuestion = [input.contextQuestion, input.question].filter(Boolean).join("\n");
 
     const scope: LegalRetrievalScope = {
       includeHistorical: input.includeHistorical,
@@ -86,9 +96,12 @@ export class LegalRetrievalService {
     // Embedding is a network call and must not hold a database transaction
     // open. A failure here removes one strategy; it never fails the question,
     // because exact and lexical retrieval are independently sufficient.
-    const embeddingLiteral = await this.embedQuestion(input.question, input.requestId);
+    const exactRequested = hasExactArticleReference(references);
+    const embeddingLiteral = exactRequested
+      ? undefined
+      : await this.embedQuestion(retrievalQuestion, input.requestId);
 
-    const tsQuery = toTsQueryInput(input.question);
+    const tsQuery = toTsQueryInput(retrievalQuestion);
     const articleKeys = [
       ...new Set(
         references
@@ -110,7 +123,7 @@ export class LegalRetrievalService {
       async (tx) => {
         const [exactRows, lexicalRows, vectorRows] = await Promise.all([
           this.repository.findByReference(tx, articleKeys, lawCodes, scope),
-          this.repository.searchLexical(tx, tsQuery, scope),
+          exactRequested ? Promise.resolve([]) : this.repository.searchLexical(tx, tsQuery, scope),
           embeddingLiteral
             ? this.repository.searchVector(tx, embeddingLiteral, scope)
             : Promise.resolve([]),
@@ -143,7 +156,7 @@ export class LegalRetrievalService {
     ];
 
     const ranked = this.reranker.rerank({
-      question: input.question,
+      question: retrievalQuestion,
       references,
       candidates,
       // Rerank the whole candidate set; the relevance gate does the narrowing,
@@ -175,6 +188,7 @@ export class LegalRetrievalService {
     });
 
     return {
+      currentReferences,
       references,
       candidates,
       ranked,

@@ -3,7 +3,7 @@ import {
   hearingCreateSchema,
   hearingUpdateSchema,
   type HearingPurpose,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";

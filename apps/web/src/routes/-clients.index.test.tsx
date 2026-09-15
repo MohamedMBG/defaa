@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLIENT_STATUSES, PARTY_TYPES } from "@dossier-calm/contracts";
+import { CLIENT_STATUSES, PARTY_TYPES } from "@defaa/contracts";
 
 import { ApiError } from "@/lib/api/errors";
 import { ar, I18nProvider } from "@/lib/i18n";

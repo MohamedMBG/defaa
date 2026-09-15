@@ -3,7 +3,7 @@ import {
   notificationFileListQuerySchema,
   notificationFileUpdateSchema,
   notificationStepUpdateSchema,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

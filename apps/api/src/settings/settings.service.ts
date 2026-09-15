@@ -1,4 +1,4 @@
-import type { AuthzSubject, CabinetSettings, CabinetSettingsUpdate } from "@dossier-calm/contracts";
+import type { AuthzSubject, CabinetSettings, CabinetSettingsUpdate } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AuditService } from "../audit/audit.service.js";

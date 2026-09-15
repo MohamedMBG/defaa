@@ -1,4 +1,4 @@
-import { isEntityPartyType } from "@dossier-calm/contracts";
+import { isEntityPartyType } from "@defaa/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ExternalLink, Users } from "lucide-react";
@@ -17,9 +17,9 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/parties/$id")({
   head: ({ params }) => ({
     meta: [
-      { title: `الطرف ${params.id} — موكل` },
+      { title: `الطرف ${params.id} — دفاع` },
       { name: "description", content: "معلومات الطرف والملفات المرتبطة به." },
-      { property: "og:title", content: "الطرف — موكل" },
+      { property: "og:title", content: "الطرف — دفاع" },
       { property: "og:description", content: "معلومات الطرف والملفات المرتبطة به." },
     ],
   }),

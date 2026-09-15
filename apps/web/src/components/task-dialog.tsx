@@ -1,4 +1,4 @@
-import { taskCreateSchema, taskUpdateSchema, type TaskPriority } from "@dossier-calm/contracts";
+import { taskCreateSchema, taskUpdateSchema, type TaskPriority } from "@defaa/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";

@@ -6,7 +6,7 @@ import {
   documentStatusUpdateSchema,
   documentUploadSchema,
   type DocumentValidationIssue,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

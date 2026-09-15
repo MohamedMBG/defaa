@@ -1,4 +1,4 @@
-import { ROLE_PRESET_PERMISSIONS } from "@dossier-calm/contracts";
+import { ROLE_PRESET_PERMISSIONS } from "@defaa/contracts";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

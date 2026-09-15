@@ -48,7 +48,7 @@ export const EMBEDDING_PROVIDER_DEFAULT_MODEL = {
 export const runtimeEnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-    APP_NAME: z.string().min(1).default("dossier-calm"),
+    APP_NAME: z.string().min(1).default("defaa"),
     APP_VERSION: z.string().min(1).default("0.0.0"),
     APP_BASE_URL: z.string().url().optional(),
     API_PORT: z.coerce.number().int().positive().default(3001),
@@ -63,8 +63,10 @@ export const runtimeEnvSchema = z
      * so this is an instruction-following choice rather than a knowledge one.
      * Left as a free string: Groq's catalogue changes faster than a release of
      * this application, and pinning an enum here has already gone stale once.
+     * `llama-3.3-70b-versatile` was that stale pin: Groq decommissioned it, and
+     * every legal question failed with a 404 until this default moved.
      */
-    LEGAL_RESEARCH_MODEL: z.string().min(1).default("llama-3.3-70b-versatile"),
+    LEGAL_RESEARCH_MODEL: z.string().min(1).default("openai/gpt-oss-120b"),
     /**
      * Embedding provider for the legal corpus. `none` disables vector search;
      * retrieval then runs on exact-reference and lexical matching alone, which
@@ -122,7 +124,7 @@ export const runtimeEnvSchema = z
     OIDC_CLIENT_SECRET: z.string().min(1).optional(),
     OIDC_SCOPES: z.string().min(1).default("openid profile email"),
     SESSION_SECRET: z.string().min(32).optional(),
-    SESSION_COOKIE_NAME: z.string().min(1).default("dossier_calm_session"),
+    SESSION_COOKIE_NAME: z.string().min(1).default("defaa_session"),
     SESSION_COOKIE_SECURE: booleanEnvSchema.optional(),
     SESSION_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
     SESSION_TTL_SECONDS: z.coerce

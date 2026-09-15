@@ -1,4 +1,4 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { AuthSessionConfig } from "@defaa/config";
 import { describe, expect, it } from "vitest";
 
 import type { TenantRequest } from "../request-context.js";
@@ -14,7 +14,7 @@ function config(enabled: boolean): AuthSessionConfig {
     enabled: true,
     appBaseUrl: "https://app.test",
     issuerUrl: "https://idp.test",
-    clientId: "dossier-calm",
+    clientId: "defaa",
     clientSecret: "secret",
     scopes: ["openid"],
     sessionSecret: SECRET,

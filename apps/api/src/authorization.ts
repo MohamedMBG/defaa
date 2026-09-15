@@ -5,7 +5,7 @@ import {
   type FunctionalPermission,
   canPerformOnDossier,
   hasPermission,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 import { ProblemDetailsException } from "./problem-details.js";
 

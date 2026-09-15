@@ -1,0 +1,31 @@
+{
+  "lawCode": "DOC",
+  "sourceType": "LEGISLATION",
+  "authorityLevel": "LEGISLATION",
+  "language": "AR",
+  "sourceName": "بوابة عدالة — وزارة العدل",
+  "sourceUrl": "https://adala.justice.gov.ma/api/uploads/2026/07/29/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%A8%D9%85%D8%AB%D8%A7%D8%A8%D8%A9%20%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%A7%D9%84%D8%A7%D9%84%D8%AA%D8%B2%D8%A7%D9%85%D8%A7%D8%AA%20%D9%88%D8%A7%D9%84%D8%B9%D9%82%D9%88%D8%AF%20%D8%B5%D9%8A%D8%BA%D8%A9%20%D9%85%D8%AD%D9%8A%D9%86%D8%A9-1785316295256.pdf",
+  "officialSource": true,
+  "verification": "IMPORTED_UNVERIFIED",
+  "publicationDate": "1913-08-12",
+  "version": 1,
+  "versionLabel": "صيغة محينة بتاريخ 16 يوليو 2026 — لم يُتحقق من شمول التعديلات اللاحقة",
+  "wholeProvisions": true,
+  "isCurrent": true,
+  "documents": [
+    {
+      "file": "obligations-contracts.json",
+      "metadata": {
+        "extractedWith": "pdftotext -enc UTF-8 -nopgbrk",
+        "extractedArticles": 1239,
+        "sourceSha256": "22ad53b6b5d45c94250080b2469536ec24822484569d885d8b40a2673999d503",
+        "jurisdiction": "MA",
+        "sourceTitle": "ظهير 9 رمضان 1331 (12 أغسطس 1913) بمثابة قانون الالتزامات والعقود",
+        "retrievedAt": "2026-09-13T01:44:55.022Z",
+        "consolidationDate": "2026-07-16",
+        "currencyStatus": "unconfirmed",
+        "amendmentReferences": "041.25; 40.24; 31.18; 21.18; 04.19; 24.09; 107.12; 09.15; 53.05; 44.00; 27.95 (راجع سجل التعديلات في الصفحات 2–4 من المصدر)"
+      }
+    }
+  ]
+}

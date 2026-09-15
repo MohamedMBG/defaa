@@ -8,7 +8,7 @@ Prisma migrations live in `packages/database/prisma/migrations`. The schema is
 With a local Postgres running (`pnpm infra:up`):
 
 ```bash
-pnpm --filter @dossier-calm/database prisma:migrate   # prisma migrate dev
+pnpm --filter @defaa/database prisma:migrate   # prisma migrate dev
 ```
 
 Offline (no database), generate the SQL for review without applying it:
@@ -25,9 +25,9 @@ permission_grants, dossier_access_rules).
 
 ## Apply / validate
 
-- `pnpm --filter @dossier-calm/database prisma:validate` — schema is well-formed
+- `pnpm --filter @defaa/database prisma:validate` — schema is well-formed
   (runs in CI; needs no database).
-- `pnpm --filter @dossier-calm/database test` — offline parity guard: the schema
+- `pnpm --filter @defaa/database test` — offline parity guard: the schema
   models and the generated migration agree on their table set.
 - Applying migrations against a live database requires Postgres and is done with
   `prisma migrate deploy` (production) or `prisma:migrate` (development).

@@ -1,4 +1,4 @@
-import { problemDetailsSchema, type ProblemDetails } from "@dossier-calm/contracts";
+import { problemDetailsSchema, type ProblemDetails } from "@defaa/contracts";
 
 /**
  * i18n keys, not Arabic text (AGENTS.md §4) — the API client stays

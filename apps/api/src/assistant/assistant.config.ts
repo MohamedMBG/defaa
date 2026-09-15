@@ -1,4 +1,4 @@
-import { validateRuntimeEnv } from "@dossier-calm/config";
+import { validateRuntimeEnv } from "@defaa/config";
 
 export const ASSISTANT_CONFIG = Symbol("ASSISTANT_CONFIG");
 

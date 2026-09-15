@@ -3,7 +3,7 @@ import {
   type DossierAccessContext,
   canAccessDossier,
   isAccessRuleEffectiveAt,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 

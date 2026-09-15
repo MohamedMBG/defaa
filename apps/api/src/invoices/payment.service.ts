@@ -1,8 +1,4 @@
-import {
-  type AuthzSubject,
-  type PaymentCreate,
-  type InvoiceSummary,
-} from "@dossier-calm/contracts";
+import { type AuthzSubject, type PaymentCreate, type InvoiceSummary } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 

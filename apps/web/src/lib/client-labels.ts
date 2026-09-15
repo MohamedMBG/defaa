@@ -1,4 +1,4 @@
-import { CLIENT_STATUSES, type ClientStatus } from "@dossier-calm/contracts";
+import { CLIENT_STATUSES, type ClientStatus } from "@defaa/contracts";
 
 /**
  * The single mapping from the backend's client-status vocabulary to the

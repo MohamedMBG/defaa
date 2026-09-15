@@ -1,5 +1,5 @@
 {
-  "name": "@dossier-calm/observability",
+  "name": "@defaa/observability",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

@@ -6,7 +6,7 @@ import {
   type TeamPolicyDecision,
   canAdministerMembershipUpdate,
   canManageCustomRole,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { AuditService } from "../audit/audit.service.js";

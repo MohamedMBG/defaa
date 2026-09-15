@@ -1,4 +1,4 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { AuthSessionConfig } from "@defaa/config";
 import { generateKeyPair, type JWTVerifyGetKey, SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 
@@ -7,7 +7,7 @@ import { OidcClient } from "./oidc-client.js";
 type EnabledConfig = Extract<AuthSessionConfig, { enabled: true }>;
 
 const ISSUER = "https://idp.test/realms/dossier";
-const CLIENT_ID = "dossier-calm";
+const CLIENT_ID = "defaa";
 
 const config: EnabledConfig = {
   enabled: true,

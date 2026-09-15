@@ -12,7 +12,7 @@ Accepted.
 already carried a `dossier_id` column with no foreign key, pointing at a table
 that had never been created, and `DossierAccessResolver` hardcoded
 `isRestricted: false` and `isAssigned: false` because neither fact had a home.
-The per-dossier authorization engine in `@dossier-calm/contracts` was complete
+The per-dossier authorization engine in `@defaa/contracts` was complete
 and tested, and could not be exercised against anything real.
 
 Several decisions had to be made together, because each constrains the others.

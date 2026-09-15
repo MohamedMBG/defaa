@@ -2,7 +2,7 @@ import { createPrivateKey, generateKeyPairSync, randomUUID, sign } from "node:cr
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { licenseClaimsSchema } from "@dossier-calm/contracts";
+import { licenseClaimsSchema } from "@defaa/contracts";
 
 // Operator-only tooling. The signing key must never be installed on a client host.
 try {
@@ -51,7 +51,7 @@ try {
       );
     const claims = licenseClaimsSchema.parse({
       version: 1,
-      product: "dossier-calm",
+      product: "defaa",
       licenseId: randomUUID(),
       cabinetId: values.cabinet,
       issuedAt: new Date().toISOString(),
@@ -59,7 +59,7 @@ try {
     });
     const key = createPrivateKey(readFileSync(values["private-key"]));
     if (key.asymmetricKeyType !== "ed25519") throw new Error("An Ed25519 issuer key is required");
-    const body = `MOWAKIL1.${Buffer.from(JSON.stringify(claims)).toString("base64url")}`;
+    const body = `DEFAA1.${Buffer.from(JSON.stringify(claims)).toString("base64url")}`;
     const token = `${body}.${sign(null, Buffer.from(body), key).toString("base64url")}`;
     writeFileSync(values.output, token + "\n", { flag: "wx", mode: 0o600 });
     process.stdout.write(

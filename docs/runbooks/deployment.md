@@ -52,9 +52,22 @@ stored.
 Generate secrets with `openssl rand -base64 48`. Never copy a value out of
 `.env.example`: every value in that file is a local placeholder.
 
+## DEFAA brand rollout
+
+Deploying the DEFAA application does not require renaming a cabinet's existing
+PostgreSQL database, database role, MinIO bucket, OIDC realm/client, or session
+cookie. Those values are persistent data or authentication locators, not
+user-facing product copy. Preserve them in the production environment during
+the application rebrand and take a verified database-and-bucket backup first.
+
+Changing any of those identifiers is a separate migration: create the target,
+restore and verify the database and document bytes, update configuration, then
+test sign-in and a fictional upload before retiring the old location. Never
+combine that irreversible operational change with a branding release.
+
 ## Images
 
-CI publishes `api`, `worker`, and `web` to `ghcr.io/mohamedmbg/dossier-calm/*`
+CI publishes `api`, `worker`, and `web` to `ghcr.io/mohamedmbg/defaa/*`
 for every push to `main` and every `v*` tag, labelled with the branch or tag and
 with the commit sha. `IMAGE_TAG` selects which of those this host runs; set it to
 the release tag for a normal deploy, or to the commit sha when you need the
@@ -212,7 +225,7 @@ client delivery, recording release, stamp, duration, checksums and results.
 
 ## Durable logs and minimal host alerting
 
-Production containers use Docker's `journald` driver with a `dossier-calm/` tag.
+Production containers use Docker's `journald` driver with a `defaa/` tag.
 This requires a Linux systemd host. Before starting the stack, configure
 `/etc/systemd/journald.conf.d/dossier.conf` with `Storage=persistent`,
 `SystemMaxUse=1G` and `MaxRetentionSec=30day`; create `/var/log/journal` and restart
@@ -221,7 +234,7 @@ encrypted host disks and retention apply to these confidential operational logs.
 Do not enable request-body, document-content or credential logging.
 
 Configure the host's existing rsyslog/syslog-ng or hosting-provider log agent to
-forward journal entries with container tags beginning `dossier-calm/`, plus
+forward journal entries with container tags beginning `defaa/`, plus
 `dossier-monitor` and both systemd job units, over authenticated TLS to the firm's
 approved durable log destination. Use a persistent disk queue, restricted readers
 and agreed retention there. The receiver address, trust certificate and agent

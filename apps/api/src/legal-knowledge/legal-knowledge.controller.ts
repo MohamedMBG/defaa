@@ -1,4 +1,4 @@
-import { legalAskSchema, type LegalAnswer, type LegalCodeSummary } from "@dossier-calm/contracts";
+import { legalAskSchema, type LegalAnswer, type LegalCodeSummary } from "@defaa/contracts";
 import { Body, Controller, Get, Post, Req } from "@nestjs/common";
 
 import { RequirePermission } from "../permissions.guard.js";
@@ -49,6 +49,7 @@ export class LegalKnowledgeController {
         question: parsed.data.question,
         includeHistorical: parsed.data.includeHistorical,
         ...(parsed.data.asOfDate ? { asOfDate: parsed.data.asOfDate } : {}),
+        ...(parsed.data.conversation ? { conversation: parsed.data.conversation } : {}),
         cabinetId: request.cabinetId as string,
         actorUserId: request.userId as string,
         membershipId: request.membershipId as string,

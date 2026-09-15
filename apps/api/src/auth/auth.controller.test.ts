@@ -1,5 +1,5 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
-import type { SessionIdentity } from "@dossier-calm/contracts";
+import type { AuthSessionConfig } from "@defaa/config";
+import type { SessionIdentity } from "@defaa/contracts";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +16,7 @@ function config(enabled: boolean): AuthSessionConfig {
     enabled: true,
     appBaseUrl: "https://app.test",
     issuerUrl: "https://idp.test",
-    clientId: "dossier-calm",
+    clientId: "defaa",
     clientSecret: "secret",
     scopes: ["openid"],
     sessionSecret: SECRET,

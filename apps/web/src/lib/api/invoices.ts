@@ -5,7 +5,7 @@ import {
   type InvoiceCancel,
   type PaymentCreate,
   invoiceStatusSchema,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";

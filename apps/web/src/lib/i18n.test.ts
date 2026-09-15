@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INVOICE_STATUSES, PAYMENT_METHODS } from "@dossier-calm/contracts";
+import { INVOICE_STATUSES, PAYMENT_METHODS } from "@defaa/contracts";
 import { ar, interpolate } from "./i18n";
 
 describe("interpolate", () => {
@@ -30,7 +30,7 @@ describe("Arabic catalogue", () => {
   it("contains no Latin-script user-facing text outside identifiers and file extensions", () => {
     // ICE, PDF, DOCX and JPG are technical identifiers and file formats, which
     // AGENTS.md §4 renders verbatim. {token} placeholders are not user-facing text.
-    // MOWAKIL is the Latin half of the brand lockup and stays Latin by design,
+    // DEFAA is the Latin half of the brand lockup and stays Latin by design,
     // and the email placeholder is a sample address, not prose.
     const allowed = new Set([
       "app.brand.latin",
@@ -51,6 +51,8 @@ describe("Arabic catalogue", () => {
       "enforcementFiles.word",
       "notificationFiles.pdf",
       "notificationFiles.word",
+      "proceduralDocuments.downloadPdf",
+      "proceduralDocuments.downloadWord",
     ]);
     const latin = keys.filter(
       (k) => !allowed.has(k) && /[A-Za-z]/.test(ar[k].replace(/\{\w+\}/g, "")),

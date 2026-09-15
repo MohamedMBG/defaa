@@ -1,5 +1,5 @@
 {
-  "name": "@dossier-calm/ui",
+  "name": "@defaa/ui",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

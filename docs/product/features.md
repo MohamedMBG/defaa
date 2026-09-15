@@ -79,7 +79,8 @@ the sidebar footer: it calls `POST /api/v1/auth/logout` through `useSession` and
 is disabled only while that request is in flight.
 
 Not in the sidebar because they are not built: النماذج القانونية،
-التقارير، الأرشيف.
+التقارير، الأرشيف. Reusable procedural requests are available inside a
+dossier's Documents tab; see `docs/features/procedural-documents.md`.
 
 Routes keep their existing English/French file names (`clients`, `dossiers`,
 `calendrier`, `taches`, `equipe`, `parametres`). Route identifiers are source
@@ -100,9 +101,8 @@ unchanged.
   and top bar in `apps/web/src/components/app-layout.tsx`.
 - Implemented: global search palette (`components/global-search.tsx`) over the
   real `GET /api/v1/clients` and `GET /api/v1/dossiers`, debounced and gated on
-  `client.view` / `dossier.view`. Documents never appear in the results because
-  no document backend exists; the placeholder `ابحث عن موكل، ملف، وثيقة…` names
-  them ahead of the module.
+  `client.view` / `dossier.view`. Documents remain available from the dossier
+  workspace and are not included in this global result set.
 - Implemented: `إضافة` quick-action palette.
 - Implemented: Arabic-only, `dir="rtl"` set on the server-rendered document. The
   French catalogue and the language switcher are removed (ADR 0008).
@@ -203,7 +203,7 @@ client is a party in their files, most parties are not clients.
 
 Party types and legal roles are rendered through one mapping
 (`apps/web/src/lib/party-labels.ts`) over the `PARTY_TYPES`/`PARTY_ROLES`
-vocabularies in `@dossier-calm/contracts`; no component switches on a raw code.
+vocabularies in `@defaa/contracts`; no component switches on a raw code.
 
 ### Permission and disclosure behaviour
 
@@ -250,8 +250,9 @@ Implemented:
   from `GET /dossiers/:id/hearings` — status, purpose, court, room, recorded
   result, and cancellation reason — with **تعديل** and **تسجيل النتيجة** per
   sitting, and الجلسة القادمة in the header is the earliest one still
-  `SCHEDULED`. Documents remain deferred, while the activity timeline now loads
-  persisted dossier records and internal notes from the API.
+  `SCHEDULED`. The Documents tab combines the API-backed document list and
+  upload flow with the procedural copy-request workspace; the activity
+  timeline loads persisted dossier records and internal notes from the API.
 
 ### إضافة ملف
 
@@ -494,21 +495,31 @@ the remaining balance is calculated from the payable total minus all recorded
 payments. The lawyer can apply a fixed 20% TVA option; when selected, the PDF
 shows the VAT amount and adds it to the total. Members with `invoice.view` can
 download a PDF export containing the business, lawyer, and client names plus
-the MOWAKIL mark, and every download is audited.
+the DEFAA mark, and every download is audited.
 
 ## Not Built
 
-Deferred: appointments as their own screen, legal templates, procedural
-deadlines and law 58.25 rules, reports, archive, and notification delivery to
-the recipient. Uploading a new version of a document is wired, and each version
+Deferred: appointments as their own screen, a richer legal-template editor,
+procedural deadlines and law 58.25 rules, reports, archive, and notification
+delivery to the recipient. Uploading a new version of a document is wired, and each version
 is its own row that stays listable and downloadable, but there is no grouped
 history view of one document's versions.
 
 Notification and enforcement files have tenant-scoped APIs, Arabic index and
 create screens, document attachments, and audited Arabic-font PDF and
-Word-compatible exports. What remains is a richer template editor and the
-dossier-tab surface: the quick actions on the file screen are still disabled
-because creating either record pre-filled from a dossier is not wired.
+Word-compatible exports. A richer template editor and additional procedural
+request types remain future work. The dossier Documents tab now exposes the
+versioned copy-request workflow described in
+`docs/features/procedural-documents.md`.
+
+The procedural-document module prepares, reviews, approves, audits, and exports
+versioned Arabic requests from stored dossier, decision, client, and cabinet
+facts. For one decision, it offers separate requests for a certified copy for
+notification and an executory copy, as well as a combined request for both.
+Copy requests do not create a notification or enforcement file: requesting a
+copy is not proof that either legal action has begun. Their PDF output follows
+the traditional court-registry request form: double border, formal recipient
+and subject blocks, decision-reference lines, closing, and signature area.
 
 Authentication, authorization, tenancy, parties, clients, dossiers, hearings,
 deadlines, and tasks are implemented in `apps/api`. Two different gaps remain,
@@ -523,9 +534,14 @@ and this catalogue distinguishes them per screen:
 
 ## المساعد القانوني
 
-صفحة **المساعد القانوني** (`/legal-assistant`) تسأل `POST /api/v1/legal/ask`
-داخل قاعدة المعرفة القانونية المغربية المخزَّنة في `legal_chunks`. الجواب
-يُبنى من نصوص مسترجَعة، لا من ذاكرة النموذج.
+صفحة **المساعد القانوني** (`/legal-assistant`) تجعل المحامي يختار صراحةً بين
+البحث والتحليل القانوني وإرشاد استعمال النظام. أسئلة القانون تصل إلى
+`POST /api/v1/legal/ask` وقاعدة النصوص المغربية في `legal_chunks`؛ أما سياق
+المحادثة السابق فيساعد على فهم المتابعة ولا يعدّ مصدراً قانونياً.
+
+- يحلل المساعد الوقائع التي يوردها المحامي، ويقترح خطوات عملية وما يلزم
+  استكماله، مع إحالات إلى المقاطع التي استند إليها. لا يغيّر سجلات الملف أو
+  المواعيد، ولا ينجز إيداعاً؛ يراجع المحامي أي خطوة ويؤكدها بنفسه.
 
 - الاسترجاع يجمع ثلاث طرق: حلّ الإحالات الصريحة عبر فهرس القوانين وأسمائها
   المختصرة، والبحث النصي الكامل في الصيغة العربية المطبَّعة، والبحث الدلالي
@@ -543,15 +559,14 @@ and this catalogue distinguishes them per screen:
 
 ### حدود التغطية الحالية
 
-- المتن يضم ستة قوانين محمَّلة من بوابة عدالة التابعة لوزارة العدل
-  (`adala.justice.gov.ma`): المسطرة المدنية (58.25)، ومدونة الأسرة، ومدونة
-  الحقوق العينية، والتنظيم القضائي، وقانونا الكراء السكني والمهني والكراء
-  التجاري — نحو 1600 مادة.
-- كل هذه النصوص مسجَّلة `IMPORTED_UNVERIFIED`: استُخرجت من ملف رسمي ولم
+- المتن يضم ثمانية نصوص من بوابة عدالة التابعة لوزارة العدل
+  (`adala.justice.gov.ma`): قانون الالتزامات والعقود، المسطرة المدنية، مدونة
+  الأسرة، مدونة الحقوق العينية، التنظيم القضائي، قانونا الكراء السكني والمهني
+  والكراء التجاري، وقانون المفوضين القضائيين.
+- كل هذه النصوص مسجَّلة `IMPORTED_UNVERIFIED`: مصدرها رسمي، لكن نصوصها لم
   تُقابَل بعد بالمنشور مادة مادة. الشاشة تعرض هذه الحالة ولا تخفيها.
-- بقية القوانين الستة عشر في `legal-data/catalog.json` — ومنها قانون
-  الالتزامات والعقود والقانون الجنائي — لها هوية وأسماء مختصرة بلا نص، فالسؤال
-  عنها يُرجع فجوة معرفية لا جواباً. تعرض الشاشة التغطية الفعلية عبر
+- القوانين الأخرى في `legal-data/catalog.json` لها هوية وأسماء مختصرة بلا نص،
+  فالسؤال عنها يُرجع فجوة معرفية لا جواباً. تعرض الشاشة التغطية الفعلية عبر
   `GET /api/v1/legal/codes` بدل ترك المستعمل يستنتجها.
 - المساعد لا يقدّم استشارة قانونية نهائية. على المحامي مراجعة آخر نسخة من
   الجريدة الرسمية والتحقق من تاريخ النفاذ قبل اعتماد أي نتيجة.

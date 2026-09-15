@@ -1,4 +1,4 @@
-import type { LegalReference } from "@dossier-calm/contracts";
+import type { LegalReference } from "@defaa/contracts";
 
 import { normalizeArabicDigits, normalizeArticleNumber, normalizeLawName } from "./arabic-text.js";
 
@@ -33,10 +33,10 @@ export interface LawAliasResolver {
  * («12-3», «12.3»), optionally followed by the Arabic ordinal suffixes used for
  * articles inserted by amendment («230 مكرر»).
  */
-const ARTICLE_NUMBER = String.raw`\d{1,4}(?:\s*[-/.]\s*\d{1,3})*(?:\s+(?:مكرر|ثانيا|ثالثا|رابعا|خامسا))?`;
+const ARTICLE_NUMBER = String.raw`\d+(?:\s*[-/]\s*\d+|\.\d+)*(?:\s+(?:مكرر|ثانيا|ثالثا|رابعا|خامسا))?(?!\d)`;
 
 const ARABIC_ARTICLE = new RegExp(
-  String.raw`(?:الفصول|الفصل|المواد|المادة)\s*(?:رقم\s*)?(${ARTICLE_NUMBER})`,
+  String.raw`(?:الفصول|الفصل|فصل|المواد|المادة|مادة)\s*(?:رقم\s*)?(${ARTICLE_NUMBER})`,
   "gu",
 );
 
@@ -133,10 +133,43 @@ export function parseLegalReferences(
       addReference({
         referenceType: "article",
         articleNumber: normalizeArticleNumber(rawNumber),
+        ...(/(?:المادة|مادة|المواد)/u.test(match[0])
+          ? { provisionType: "مادة" as const }
+          : /(?:الفصل|فصل|الفصول)/u.test(match[0])
+            ? { provisionType: "فصل" as const }
+            : {}),
         ...(law?.written ? { law: law.written } : {}),
         ...(law?.resolved ? { lawCode: law.resolved.code } : {}),
       });
     }
+  }
+
+  // Bare numbers are references only when adjacent to a catalog-resolved law.
+  // Dates and amounts in semantic questions must not become article requests.
+  for (const match of text.matchAll(new RegExp(ARTICLE_NUMBER, "gu"))) {
+    const start = match.index;
+    if (overlaps(consumed, start, start + match[0].length)) continue;
+    const after = readLawAfter(text.slice(start + match[0].length), resolver);
+    let law = after?.resolved ? { written: after.written, resolved: after.resolved } : undefined;
+    if (!law) {
+      const before = text.slice(0, start).trim().split(/\s+/u).slice(-MAX_LAW_WORDS);
+      for (let offset = 0; offset < before.length; offset += 1) {
+        const written = before.slice(offset).join(" ");
+        const resolved = resolver.resolve(written);
+        if (resolved) {
+          law = { written, resolved };
+          break;
+        }
+      }
+    }
+    if (!law) continue;
+    consumed.push([start, start + match[0].length]);
+    addReference({
+      referenceType: "article",
+      articleNumber: normalizeArticleNumber(match[0]),
+      law: law.written,
+      lawCode: law.resolved.code,
+    });
   }
 
   LAW_NUMBER.lastIndex = 0;

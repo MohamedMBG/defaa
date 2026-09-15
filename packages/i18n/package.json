@@ -1,5 +1,5 @@
 {
-  "name": "@dossier-calm/i18n",
+  "name": "@defaa/i18n",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

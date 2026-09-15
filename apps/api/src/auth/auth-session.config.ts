@@ -1,8 +1,4 @@
-import {
-  type AuthSessionConfig,
-  buildAuthSessionConfig,
-  validateRuntimeEnv,
-} from "@dossier-calm/config";
+import { type AuthSessionConfig, buildAuthSessionConfig, validateRuntimeEnv } from "@defaa/config";
 
 /** DI token for the resolved auth/session configuration. */
 export const AUTH_SESSION_CONFIG = "AUTH_SESSION_CONFIG";

@@ -25,6 +25,7 @@ import { setDefaultResultOrder } from "node:dns";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { extractLayout, segmentLayout } from "./legal-pdf-layout.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const dataRoot = join(repoRoot, "legal-data");
@@ -68,7 +69,7 @@ async function download(url, cachePath) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const response = await fetch(url, {
-        headers: { "user-agent": "dossier-calm-legal-ingest/1.0 (+legal-data/README.md)" },
+        headers: { "user-agent": "defaa-legal-ingest/1.0 (+legal-data/README.md)" },
         redirect: "follow",
         signal: AbortSignal.timeout(20_000),
       });
@@ -444,7 +445,8 @@ export function report(law, articles) {
   // as found without moving what the code is expected to contain.
   const numbers = articles
     .map((article) => article.number)
-    .filter((number) => typeof number === "number");
+    .filter((number) => /^\d+$/.test(String(number)))
+    .map(Number);
   const highest = numbers.length ? numbers[numbers.length - 1] : 0;
   const expected = law.expectedArticles ?? highest;
   const present = new Set(numbers);
@@ -533,6 +535,7 @@ function manifestFor(law, source, fileName, extraction) {
     ...(source.effectiveFrom ? { effectiveFrom: source.effectiveFrom } : {}),
     version: source.version ?? 1,
     ...(source.versionLabel ? { versionLabel: source.versionLabel } : {}),
+    ...(source.layout ? { wholeProvisions: true } : {}),
     isCurrent: source.isCurrent ?? true,
     documents: [
       {
@@ -541,6 +544,14 @@ function manifestFor(law, source, fileName, extraction) {
           extractedWith: "pdftotext -enc UTF-8 -nopgbrk",
           extractedArticles: extraction.found,
           sourceSha256: extraction.sha256,
+          jurisdiction: "MA",
+          sourceTitle: source.sourceTitle ?? source.file,
+          retrievedAt: source.retrievedAt ?? new Date().toISOString(),
+          ...(source.consolidationDate ? { consolidationDate: source.consolidationDate } : {}),
+          currencyStatus: "unconfirmed",
+          ...(source.amendmentReferences
+            ? { amendmentReferences: source.amendmentReferences }
+            : {}),
         },
       },
     ],
@@ -555,14 +566,71 @@ async function processLaw(law, { write, promote }) {
       const cachePath = join(cacheRoot, law.code, source.file);
       const bytes = await download(source.url, cachePath);
       const sha256 = createHash("sha256").update(bytes).digest("hex");
+      if (source.sha256 && source.sha256 !== sha256)
+        throw new Error(
+          "Official source checksum changed; review it as a new version before extraction",
+        );
 
-      const raw = source.url.toLowerCase().endsWith(".pdf")
-        ? pdfToText(cachePath)
-        : bytes.toString("utf8");
+      const raw = source.layout
+        ? ""
+        : source.url.toLowerCase().endsWith(".pdf")
+          ? pdfToText(cachePath)
+          : bytes.toString("utf8");
       const text = normalise(raw);
-      const articles = segment(text, law.articleKeyword, law.expectedArticles);
+      const extracted = source.layout
+        ? segmentLayout(
+            await extractLayout(cachePath, source.layout),
+            law.articleKeyword,
+            source.layout,
+          )
+        : segment(text, law.articleKeyword, law.expectedArticles);
+      const omissions = source.omittedProvisions ?? [];
+      const articles = extracted.filter(
+        (article) => !(omissions.includes(String(article.number)) && !article.content),
+      );
       const stats = { ...report(law, articles), sha256 };
-      const risks = [...extractionRisks(text), ...misplacedHeadings(articles, law.articleKeyword)];
+      const risks = [
+        ...extractionRisks(
+          source.layout ? articles.map((article) => article.content).join("\n") : text,
+        ),
+        ...misplacedHeadings(articles, law.articleKeyword),
+      ];
+      const duplicates = articles
+        .filter(
+          (article, index) =>
+            articles.findIndex((other) => String(other.number) === String(article.number)) !==
+            index,
+        )
+        .map((article) => article.number);
+      const empty = articles
+        .filter((article) => !article.content.trim())
+        .map((article) => article.number);
+      const unexplainedMissing = stats.missing.filter(
+        (number) => !omissions.includes(String(number)),
+      );
+      if (duplicates.length) risks.push(`duplicate provision numbers: ${duplicates.join(", ")}`);
+      if (empty.length) risks.push(`empty provisions: ${empty.join(", ")}`);
+      if (source.layout && unexplainedMissing.length)
+        risks.push(`unexplained missing provisions: ${unexplainedMissing.join(", ")}`);
+      if (source.provisionCount && articles.length !== source.provisionCount)
+        risks.push(`expected ${source.provisionCount} provisions, found ${articles.length}`);
+      const diagnostics = {
+        lawCode: law.code,
+        totalProvisions: articles.length,
+        firstProvision: articles[0]?.number,
+        lastProvision: articles.at(-1)?.number,
+        duplicateProvisionNumbers: duplicates,
+        emptyProvisions: empty,
+        omittedProvisions: omissions,
+        parsingFailures: risks,
+        sourceMetadataComplete: Boolean(
+          source.url && source.sourceName && source.versionLabel && sha256,
+        ),
+      };
+      const serialize = () =>
+        source.layout
+          ? `${JSON.stringify({ articles: articles.map((article) => ({ articleNumber: String(article.number), articleTitle: `${law.articleKeyword} ${article.number}`, content: article.content, sectionPath: article.sectionPath, metadata: { pageStart: article.pageStart, pageEnd: article.pageEnd, provisionType: law.articleKeyword } })) }, null, 2)}\n`
+          : toMarkdown(law, articles);
 
       const coverage = stats.expected > 0 ? stats.found / stats.expected : 0;
       const ok = coverage >= (law.minimumCoverage ?? 0.95) && risks.length === 0;
@@ -572,7 +640,7 @@ async function processLaw(law, { write, promote }) {
         const outDir = join(stagingRoot, law.code);
         mkdirSync(outDir, { recursive: true });
         const fileName = source.outputFile ?? `${law.code.toLowerCase()}.md`;
-        writeFileSync(join(outDir, fileName), toMarkdown(law, articles), "utf8");
+        writeFileSync(join(outDir, fileName), serialize(), "utf8");
         writeFileSync(
           join(outDir, "manifest.candidate.json"),
           `${JSON.stringify(manifestFor(law, source, fileName, stats), null, 2)}\n`,
@@ -580,7 +648,7 @@ async function processLaw(law, { write, promote }) {
         );
         writeFileSync(
           join(outDir, "review-report.json"),
-          `${JSON.stringify({ coverage, risks, stats }, null, 2)}\n`,
+          `${JSON.stringify({ coverage, risks, stats, diagnostics }, null, 2)}\n`,
           "utf8",
         );
         stagePath = join(outDir, fileName);
@@ -598,16 +666,26 @@ async function processLaw(law, { write, promote }) {
         const outDir = join(dataRoot, "legislation", law.code);
         mkdirSync(outDir, { recursive: true });
         const fileName = source.outputFile ?? `${law.code.toLowerCase()}.md`;
-        writeFileSync(join(outDir, fileName), toMarkdown(law, articles), "utf8");
+        const destination = join(outDir, fileName);
+        if (existsSync(destination) && readFileSync(destination, "utf8") !== serialize())
+          throw new Error(
+            "Canonical source already exists with different text; add a new version directory",
+          );
+        writeFileSync(destination, serialize(), "utf8");
         writeFileSync(
           join(outDir, "manifest.json"),
           `${JSON.stringify(manifestFor(law, source, fileName, stats), null, 2)}\n`,
           "utf8",
         );
         promotedPath = join(outDir, fileName);
+        writeFileSync(
+          join(outDir, "ingestion-report.json"),
+          `${JSON.stringify(diagnostics, null, 2)}\n`,
+          "utf8",
+        );
       }
 
-      results.push({ source, stats, coverage, risks, stagePath, promotedPath, ok });
+      results.push({ source, stats, coverage, risks, diagnostics, stagePath, promotedPath, ok });
     } catch (error) {
       results.push({
         source,

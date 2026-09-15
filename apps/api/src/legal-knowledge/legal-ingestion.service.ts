@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 
-import type { LegalKnowledgeConfig } from "@dossier-calm/config";
-import { createLogger } from "@dossier-calm/observability";
+import type { LegalKnowledgeConfig } from "@defaa/config";
+import { createLogger } from "@defaa/observability";
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
@@ -341,7 +341,11 @@ export class LegalIngestionService {
       }
 
       for (const article of articles) {
-        for (const chunk of chunkArticle(article)) {
+        if (manifest.wholeProvisions && article.content.length > 32_000)
+          throw new Error(`Provision ${article.articleNumber} exceeds the full-text storage limit`);
+        for (const chunk of manifest.wholeProvisions
+          ? [{ ...article, chunkIndex: 0, chunkCount: 1 }]
+          : chunkArticle(article)) {
           prepared.push({
             lawCode: manifest.lawCode,
             articleNumber: chunk.articleNumber,
@@ -356,6 +360,7 @@ export class LegalIngestionService {
               manifest: relative(process.cwd(), manifestPath),
               ...(chunk.sectionPath.length > 0 ? { sectionPath: chunk.sectionPath } : {}),
               ...(document.metadata ?? {}),
+              ...(article.metadata ?? {}),
             },
           });
         }
@@ -411,6 +416,11 @@ export class LegalIngestionService {
         summary.duplicatesSkipped += 1;
         written.push(existing.id);
         continue;
+      }
+      if (existing && manifest.wholeProvisions) {
+        throw new Error(
+          `Stored provision ${chunk.articleNumber} differs in this version; import a new version to preserve provenance`,
+        );
       }
 
       const data = {
@@ -640,6 +650,7 @@ async function* walkManifests(dir: string): AsyncGenerator<string> {
   }
 
   for (const entry of entries.sort()) {
+    if (entry.startsWith(".")) continue;
     const full = join(dir, entry);
     const info = await stat(full).catch(() => undefined);
     if (!info) continue;

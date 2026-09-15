@@ -3,7 +3,7 @@ import {
   HEARING_STATUSES,
   type HearingPurpose,
   type HearingStatus,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 /**
  * The single mapping from the backend's hearing vocabulary to the Arabic

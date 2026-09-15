@@ -1,5 +1,5 @@
 import { createPublicKey, type KeyObject } from "node:crypto";
-import { validateRuntimeEnv } from "@dossier-calm/config";
+import { validateRuntimeEnv } from "@defaa/config";
 
 export const LICENSE_CONFIG = "LICENSE_CONFIG";
 export type LicenseConfig = { enabled: false } | { enabled: true; publicKey: KeyObject };

@@ -6,7 +6,7 @@ import {
   type HearingResult,
   type HearingStatus,
   type HearingUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 

@@ -1,4 +1,4 @@
-import { LEGAL_AUTHORITY_WEIGHT, type LegalReference } from "@dossier-calm/contracts";
+import { LEGAL_AUTHORITY_WEIGHT, type LegalReference } from "@defaa/contracts";
 
 import { searchTokens } from "./arabic-text.js";
 import type {
@@ -150,7 +150,14 @@ export class DeterministicLegalReranker implements LegalReranker {
         fusion: maxFusion > 0 ? Math.min(1, fusion / maxFusion) : 0,
         strategyScores,
         exactArticleMatch: Boolean(
-          chunk.articleNumber && citedArticles.has(normalizedArticle(chunk)),
+          chunk.articleNumber &&
+          citedArticles.has(normalizedArticle(chunk)) &&
+          input.references.some(
+            (reference) =>
+              reference.referenceType === "article" &&
+              reference.articleNumber === normalizedArticle(chunk) &&
+              (reference.lawCode ? reference.lawCode === chunk.lawCode : !reference.law),
+          ),
         ),
         lawMatch: citedLawCodes.has(chunk.lawCode),
         tokenOverlap: overlap(questionTokens, chunk),

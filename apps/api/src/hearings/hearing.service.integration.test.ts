@@ -5,7 +5,7 @@ import type {
   DossierAccessMode,
   FunctionalPermission,
   HearingListQuery,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import type { Prisma } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

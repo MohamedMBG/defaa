@@ -27,12 +27,12 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/dossiers/")({
   head: () => ({
     meta: [
-      { title: "الملفات — موكل" },
+      { title: "الملفات — دفاع" },
       {
         name: "description",
         content: "إدارة ومتابعة ملفات المكتب: مدنية، تجارية، جنائية وقضايا الأسرة.",
       },
-      { property: "og:title", content: "الملفات — موكل" },
+      { property: "og:title", content: "الملفات — دفاع" },
       { property: "og:description", content: "ابحث عن ملف واعرضه في نقرة واحدة." },
     ],
   }),

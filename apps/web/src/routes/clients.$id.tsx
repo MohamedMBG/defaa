@@ -1,4 +1,4 @@
-import { isEntityPartyType } from "@dossier-calm/contracts";
+import { isEntityPartyType } from "@defaa/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -31,9 +31,9 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/clients/$id")({
   head: () => ({
     meta: [
-      { title: "بطاقة الموكل — موكل" },
+      { title: "بطاقة الموكل — دفاع" },
       { name: "description", content: "بطاقة الموكل وملفاته لدى المكتب." },
-      { property: "og:title", content: "الموكل — موكل" },
+      { property: "og:title", content: "الموكل — دفاع" },
       { property: "og:description", content: "بطاقة الموكل وملفاته لدى المكتب." },
     ],
   }),

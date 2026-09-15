@@ -1,8 +1,4 @@
-import {
-  buildMalwareScanConfig,
-  validateRuntimeEnv,
-  type StorageConfig,
-} from "@dossier-calm/config";
+import { buildMalwareScanConfig, validateRuntimeEnv, type StorageConfig } from "@defaa/config";
 import { Module } from "@nestjs/common";
 
 import { CoreModule } from "../core/core.module.js";
@@ -29,5 +25,6 @@ import { provideStorageConfig, StorageService, STORAGE_CONFIG } from "./storage.
     },
     DocumentService,
   ],
+  exports: [StorageService],
 })
 export class DocumentModule {}

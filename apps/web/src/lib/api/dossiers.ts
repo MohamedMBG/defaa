@@ -11,7 +11,7 @@ import {
   type DossierUpdate,
   type DossierAccessRuleCreate,
   type DossierAccessRuleUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";
@@ -121,7 +121,7 @@ function serialize<T extends Record<string, unknown>>(input: T): Record<string, 
 /**
  * Creates a dossier.
  *
- * The payload is typed by `DossierCreate` from `@dossier-calm/contracts` — the
+ * The payload is typed by `DossierCreate` from `@defaa/contracts` — the
  * very schema the API parses it with — so a field the API would reject cannot be
  * sent by accident, and `cabinetId`, `version`, or the archive columns cannot be
  * mass-assigned from here.

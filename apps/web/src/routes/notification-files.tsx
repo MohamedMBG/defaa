@@ -30,7 +30,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/notification-files")({
-  head: () => ({ meta: [{ title: "التبليغ — موكل" }] }),
+  head: () => ({ meta: [{ title: "التبليغ — دفاع" }] }),
   component: NotificationFilesPage,
 });
 

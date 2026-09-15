@@ -1,4 +1,4 @@
-import type { LegalCitation } from "@dossier-calm/contracts";
+import type { LegalCitation } from "@defaa/contracts";
 import { BadgeCheck, ExternalLink, FileWarning, History } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -92,6 +92,9 @@ export function LegalCitations({ citations }: { citations: readonly LegalCitatio
             </div>
 
             <p className="mt-2 text-muted-foreground">{citation.sourceName}</p>
+            {citation.versionLabel && (
+              <p className="mt-1 text-muted-foreground">{citation.versionLabel}</p>
+            )}
 
             <blockquote className="mt-2 border-e-2 border-teal/30 pe-2 text-foreground/80">
               {citation.excerpt}

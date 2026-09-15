@@ -18,12 +18,12 @@ import { LicensePanel } from "@/components/license-panel";
 export const Route = createFileRoute("/parametres")({
   head: () => ({
     meta: [
-      { title: "الإعدادات — موكل" },
+      { title: "الإعدادات — دفاع" },
       {
         name: "description",
         content: "إعدادات المكتب: الهوية، المنطقة الزمنية والإشعارات.",
       },
-      { property: "og:title", content: "الإعدادات — موكل" },
+      { property: "og:title", content: "الإعدادات — دفاع" },
       { property: "og:description", content: "إعدادات المكتب وحسابك." },
     ],
   }),

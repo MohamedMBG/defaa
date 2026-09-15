@@ -1,4 +1,4 @@
-import type { LegalAnswerConfidence, LegalReference } from "@dossier-calm/contracts";
+import type { LegalAnswerConfidence, LegalReference } from "@defaa/contracts";
 
 import { hasExactArticleReference } from "./legal-reference.parser.js";
 import type { RerankedChunk } from "./legal-reranker.js";

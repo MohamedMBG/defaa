@@ -1,0 +1,23 @@
+{
+  "lawCode": "DOC",
+  "totalProvisions": 1311,
+  "firstProvision": "1",
+  "lastProvision": "1250",
+  "duplicateProvisionNumbers": [],
+  "emptyProvisions": [],
+  "omittedProvisions": [
+    "325",
+    "326",
+    "327",
+    "328",
+    "329",
+    "330",
+    "331",
+    "332",
+    "333",
+    "334",
+    "726"
+  ],
+  "parsingFailures": [],
+  "sourceMetadataComplete": true
+}

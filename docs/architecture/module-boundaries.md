@@ -13,31 +13,38 @@ locator.
 
 ## Implemented modules
 
-| Module                 | Owns                                                                      | Explicit dependencies |
-| ---------------------- | ------------------------------------------------------------------------- | --------------------- |
-| `CoreModule`           | Prisma tenant transactions and append-only audit writes                   | None                  |
-| `SecurityModule`       | Global permission guard and session/OIDC configuration                    | None                  |
-| `HealthModule`         | Liveness, readiness, and version endpoints                                | None                  |
-| `TeamModule`           | Members, grants, and invitations                                          | Core, Security        |
-| `AuthModule`           | Sessions, native/OIDC login, and request authentication middleware        | Core, Security, Team  |
-| `DossierModule`        | Dossiers, assignments, access rules, and dossier access resolver          | Core                  |
-| `PartyModule`          | Reusable parties and links to dossier parties                             | Core, Dossier         |
-| `ClientModule`         | Client relationships and accessible client dossiers                       | Core, Dossier         |
-| `HearingModule`        | Hearings and recorded outcomes                                            | Core, Dossier         |
-| `DeadlineModule`       | Safety-critical deadlines and their state changes                         | Core, Dossier         |
-| `TaskModule`           | Dossier tasks                                                             | Core, Dossier         |
-| `DocumentModule`       | Document metadata, storage abstraction, and downloads                     | Core, Dossier         |
-| `FinanceModule`        | Invoices, payments, and sensitive invoice PDF exports                     | Core                  |
-| `ActivityModule`       | Dossier timeline and notes                                                | Core, Dossier         |
-| `NotificationModule`   | Member notification reads and read state                                  | Core                  |
-| `SettingsModule`       | Cabinet settings                                                          | Core                  |
-| `AssistantModule`      | Authenticated, rate-limited product-usage guidance                        | Core                  |
-| `LegalKnowledgeModule` | The Moroccan legal corpus, its retrieval pipeline, and grounded answering | Core                  |
+| Module                     | Owns                                                                                            | Explicit dependencies                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `CoreModule`               | Prisma tenant transactions and append-only audit writes                                         | None                                    |
+| `SecurityModule`           | Global permission guard and session/OIDC configuration                                          | None                                    |
+| `HealthModule`             | Liveness, readiness, and version endpoints                                                      | None                                    |
+| `TeamModule`               | Members, grants, and invitations                                                                | Core, Security                          |
+| `AuthModule`               | Sessions, native/OIDC login, and request authentication middleware                              | Core, Security, Team                    |
+| `DossierModule`            | Dossiers, assignments, access rules, and dossier access resolver                                | Core                                    |
+| `PartyModule`              | Reusable parties and links to dossier parties                                                   | Core, Dossier                           |
+| `ClientModule`             | Client relationships and accessible client dossiers                                             | Core, Dossier                           |
+| `HearingModule`            | Hearings and recorded outcomes                                                                  | Core, Dossier                           |
+| `DeadlineModule`           | Safety-critical deadlines and their state changes                                               | Core, Dossier                           |
+| `TaskModule`               | Dossier tasks                                                                                   | Core, Dossier                           |
+| `DocumentModule`           | Document metadata, storage abstraction, and downloads                                           | Core, Dossier                           |
+| `ProceduralDocumentModule` | Versioned Arabic legal-request templates, deterministic rendering, exports, and dossier history | Core, Dossier, Document, LegalKnowledge |
+| `FinanceModule`            | Invoices, payments, and sensitive invoice PDF exports                                           | Core                                    |
+| `ActivityModule`           | Dossier timeline and notes                                                                      | Core, Dossier                           |
+| `NotificationModule`       | Member notification reads and read state                                                        | Core                                    |
+| `SettingsModule`           | Cabinet settings                                                                                | Core                                    |
+| `AssistantModule`          | Authenticated, rate-limited product-usage guidance                                              | Core                                    |
+| `LegalKnowledgeModule`     | The Moroccan legal corpus, its retrieval pipeline, and grounded answering                       | Core                                    |
 
 `DossierAccessResolver` remains physically located under `parties/` for
 backward-compatible imports, but is owned and exported by `DossierModule`.
 Its relocation is deliberately deferred: moving it changes paths throughout
 the codebase without improving the dependency boundary.
+
+`ProceduralDocumentModule` keeps approved wording in a code-controlled,
+versioned registry and stores each rendered request in `ProceduralDocument`.
+It consumes `DocumentModule` only for optional PDF filing into the dossier and
+`LegalKnowledgeModule` only to resolve the registry's stored article citations;
+it never asks the model to compose the request text.
 
 ## Boundary rules
 
@@ -96,9 +103,9 @@ answered from, so it runs out of band as the migration role. See
 After changing module wiring, run:
 
 ```sh
-pnpm --filter @dossier-calm/api typecheck
-pnpm --filter @dossier-calm/api test
-pnpm --filter @dossier-calm/api build
+pnpm --filter @defaa/api typecheck
+pnpm --filter @defaa/api test
+pnpm --filter @defaa/api build
 ```
 
 Then boot the API and call `GET /api/v1/health/live`; successful startup proves

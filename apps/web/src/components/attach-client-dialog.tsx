@@ -1,4 +1,4 @@
-import { clientDossierLinkSchema, type PartyRole } from "@dossier-calm/contracts";
+import { clientDossierLinkSchema, type PartyRole } from "@defaa/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";

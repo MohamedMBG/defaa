@@ -1,9 +1,9 @@
-import type { LegalAnswer, LegalCitation } from "@dossier-calm/contracts";
+import type { LegalAnswer, LegalCitation } from "@defaa/contracts";
 import { useLocation } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
 
 import { askLegalQuestion } from "@/lib/api/legal";
-import { isLegalReferenceOnlyRequest, isMoroccanLegalQuestion } from "@/lib/legal-assistant";
+import { isLegalReferenceOnlyRequest } from "@/lib/legal-assistant";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -23,6 +23,7 @@ import { useI18n } from "@/lib/i18n";
 export type AssistantMessage = {
   id: string;
   role: "user" | "assistant";
+  mode: AssistantMode;
   text: string;
   timestamp: number;
   citations?: LegalCitation[];
@@ -32,6 +33,8 @@ export type AssistantMessage = {
   insufficientSources?: boolean;
   confidence?: LegalAnswer["confidence"];
 };
+
+export type AssistantMode = "legal" | "product";
 
 const LEGAL_FEATURE_ROUTES: ReadonlyArray<[string, string]> = [
   ["dossiers", "dossiers"],
@@ -48,6 +51,7 @@ export function useLegalAssistant() {
   const location = useLocation();
   const { t } = useI18n();
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [mode, setMode] = useState<AssistantMode>("legal");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Read inside the send handler rather than closed over, so `sendMessage`
@@ -67,18 +71,23 @@ export function useLegalAssistant() {
       const question = text.trim();
       if (!question) return;
 
-      append({ id: messageId(), role: "user", text: question, timestamp: Date.now() });
+      const priorLegalMessages = messagesRef.current.filter((message) => message.mode === "legal");
+      const conversation = priorLegalMessages.slice(-6).map(({ role, text: content }) => ({
+        role,
+        content,
+      }));
+      append({ id: messageId(), role: "user", mode, text: question, timestamp: Date.now() });
       setIsLoading(true);
       setError(null);
 
       try {
-        if (isMoroccanLegalQuestion(question)) {
+        if (mode === "legal") {
           // «اعطني المرجع فقط» refers back to the previous legal answer. Its
           // citations were already validated server-side, so they are re-shown
           // as they are rather than asked for again — a second round trip could
           // return a different set for what the user experiences as one answer.
           if (isLegalReferenceOnlyRequest(question)) {
-            const previous = [...messagesRef.current]
+            const previous = [...priorLegalMessages]
               .reverse()
               .find((message) => message.role === "assistant" && message.citations?.length);
 
@@ -86,6 +95,7 @@ export function useLegalAssistant() {
               append({
                 id: messageId(),
                 role: "assistant",
+                mode: "legal",
                 text: t("legalAssistant.referenceOnlyAnswer"),
                 timestamp: Date.now(),
                 citations: previous.citations,
@@ -97,10 +107,11 @@ export function useLegalAssistant() {
             }
           }
 
-          const answer = await askLegalQuestion(question);
+          const answer = await askLegalQuestion(question, { conversation });
           append({
             id: messageId(),
             role: "assistant",
+            mode: "legal",
             text: answer.answer,
             timestamp: Date.now(),
             citations: answer.citations,
@@ -112,19 +123,31 @@ export function useLegalAssistant() {
         }
 
         const reply = await askProductAssistant(question, currentFeature);
-        append({ id: messageId(), role: "assistant", text: reply, timestamp: Date.now() });
+        append({
+          id: messageId(),
+          role: "assistant",
+          mode: "product",
+          text: reply,
+          timestamp: Date.now(),
+        });
       } catch {
         // One message for every failure mode. Which dependency was unavailable
         // is an operational fact recorded server-side; a lawyer's only useful
         // response to any of them is the same.
         const message = t("legalAssistant.error");
         setError(message);
-        append({ id: messageId(), role: "assistant", text: message, timestamp: Date.now() });
+        append({
+          id: messageId(),
+          role: "assistant",
+          mode,
+          text: message,
+          timestamp: Date.now(),
+        });
       } finally {
         setIsLoading(false);
       }
     },
-    [append, currentFeature, t],
+    [append, currentFeature, mode, t],
   );
 
   const clearMessages = useCallback(() => {
@@ -132,7 +155,7 @@ export function useLegalAssistant() {
     setError(null);
   }, []);
 
-  return { messages, isLoading, error, sendMessage, clearMessages, currentFeature };
+  return { messages, isLoading, error, sendMessage, clearMessages, currentFeature, mode, setMode };
 }
 
 function featureFromPath(pathname: string): string {

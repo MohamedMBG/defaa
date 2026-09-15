@@ -3,7 +3,7 @@ import {
   parseLegalSourceHandle,
   type GroqLegalAnswer,
   type LegalCitation,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 import type { RerankedChunk } from "./legal-reranker.js";
 
@@ -55,7 +55,8 @@ export function buildSourceBlock(passages: readonly RerankedChunk[]): string {
         `القانون: ${chunk.lawNameAr}`,
         ...(chunk.articleNumber ? [`رقم النص: ${chunk.articleNumber}`] : []),
         ...(chunk.articleTitle ? [`العنوان: ${chunk.articleTitle}`] : []),
-        `الحالة: ${chunk.isCurrent ? "ساري" : "منسوخ أو معدَّل"}`,
+        `الحالة: ${chunk.metadata?.currencyStatus === "unconfirmed" ? "نسخة مصدر مؤرخة؛ شمول التعديلات اللاحقة غير مؤكد" : chunk.isCurrent ? "ساري" : "منسوخ أو معدَّل"}`,
+        ...(chunk.versionLabel ? [`نسخة المصدر: ${chunk.versionLabel}`] : []),
         ...(chunk.effectiveFrom
           ? [`سريان المفعول من: ${chunk.effectiveFrom.toISOString().slice(0, 10)}`]
           : []),
@@ -131,7 +132,7 @@ function rewriteHandles(answer: string, markerByIndex: ReadonlyMap<number, numbe
   );
 }
 
-function toCitation(entry: RerankedChunk, marker: number): LegalCitation {
+export function toCitation(entry: RerankedChunk, marker: number): LegalCitation {
   const chunk = entry.chunk;
   return {
     id: chunk.id,
@@ -154,10 +155,27 @@ function toCitation(entry: RerankedChunk, marker: number): LegalCitation {
     ...(chunk.publicationDate ? { publicationDate: isoDate(chunk.publicationDate) } : {}),
     version: chunk.version,
     ...(chunk.versionLabel ? { versionLabel: chunk.versionLabel } : {}),
+    ...provenance(chunk.metadata),
     language: chunk.language,
     score: Number(entry.score.toFixed(4)),
   };
 }
+
+function provenance(metadata: LegalCitationMetadata | undefined): Partial<LegalCitation> {
+  if (!metadata) return {};
+  const fields: Partial<LegalCitation> = {};
+  for (const key of ["sourceTitle", "consolidationDate", "retrievedAt", "sourceSha256"] as const) {
+    if (typeof metadata[key] === "string") fields[key] = metadata[key];
+  }
+  for (const key of ["pageStart", "pageEnd"] as const) {
+    if (typeof metadata[key] === "number" && Number.isInteger(metadata[key]) && metadata[key] > 0)
+      fields[key] = metadata[key];
+  }
+  if (metadata.currencyStatus === "unconfirmed") fields.currencyStatus = "unconfirmed";
+  return fields;
+}
+
+type LegalCitationMetadata = Record<string, unknown>;
 
 function isoDate(value: Date): string {
   return value.toISOString().slice(0, 10);

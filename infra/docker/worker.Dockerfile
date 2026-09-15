@@ -3,7 +3,7 @@
 # The worker image. Same workspace-aware build as the API — see
 # infra/docker/api.Dockerfile for why the manifests are copied first.
 #
-#   docker build -f infra/docker/worker.Dockerfile -t dossier-calm/worker .
+#   docker build -f infra/docker/worker.Dockerfile -t defaa/worker .
 
 ARG NODE_VERSION=24.15.0
 
@@ -33,7 +33,7 @@ COPY . .
 # Turbo resolves the build order from the workspace graph: config,
 # observability, contracts, and the Prisma client all have to exist before this
 # package compiles, and listing them by hand is how that drifts.
-RUN pnpm exec turbo run build --filter=@dossier-calm/worker
+RUN pnpm exec turbo run build --filter=@defaa/worker
 
 # --- runtime ----------------------------------------------------------------
 # The dependency tree is carried over from the build stage rather than

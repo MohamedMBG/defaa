@@ -83,14 +83,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=yes, minimum-scale=1",
       },
-      { title: "موكل — منصة متكاملة لإدارة مكتب المحاماة" },
+      { title: "دفاع — منصة متكاملة لإدارة مكتب المحاماة" },
       {
         name: "description",
         content:
           "منصة متكاملة لإدارة مكتب المحاماة بالمغرب: الموكلون، الملفات، الجلسات، الآجال والوثائق في مكان واحد واضح.",
       },
-      { name: "author", content: "موكل" },
-      { property: "og:title", content: "موكل — منصة متكاملة لإدارة مكتب المحاماة" },
+      { name: "author", content: "دفاع" },
+      { property: "og:title", content: "دفاع — منصة متكاملة لإدارة مكتب المحاماة" },
       {
         property: "og:description",
         content: "افتح النظام لتعرف ما يستدعي الانتباه. افتح الملف لتفهمه في دقيقة واحدة.",
@@ -100,7 +100,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#FCFBF8" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "موكل" },
+      { name: "apple-mobile-web-app-title", content: "دفاع" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "color-scheme", content: "light dark" },
       { name: "format-detection", content: "telephone=no" },
@@ -109,7 +109,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
-      { rel: "apple-touch-icon", href: "/brand/mowakil-logo.png" },
+      { rel: "apple-touch-icon", href: "/brand/defaa-logo.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

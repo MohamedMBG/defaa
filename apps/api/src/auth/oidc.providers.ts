@@ -1,4 +1,4 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { AuthSessionConfig } from "@defaa/config";
 
 import { AUTH_SESSION_CONFIG } from "./auth-session.config.js";
 import { OidcClient } from "./oidc-client.js";

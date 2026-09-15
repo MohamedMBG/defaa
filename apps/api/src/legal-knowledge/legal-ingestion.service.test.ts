@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 async function dataDirectory(catalog: unknown): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "dossier-calm-legal-verify-"));
+  const directory = await mkdtemp(join(tmpdir(), "defaa-legal-verify-"));
   tempDirectories.push(directory);
   await writeFile(join(directory, "catalog.json"), JSON.stringify(catalog), "utf8");
   return directory;
@@ -53,7 +53,7 @@ describe("offline legal corpus verification", () => {
   });
 
   it("reports malformed catalog JSON instead of throwing", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "dossier-calm-legal-verify-"));
+    const directory = await mkdtemp(join(tmpdir(), "defaa-legal-verify-"));
     tempDirectories.push(directory);
     await writeFile(join(directory, "catalog.json"), "{", "utf8");
 

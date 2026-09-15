@@ -28,7 +28,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/enforcement-files")({
-  head: () => ({ meta: [{ title: "التنفيذ — موكل" }] }),
+  head: () => ({ meta: [{ title: "التنفيذ — دفاع" }] }),
   component: EnforcementFilesPage,
 });
 

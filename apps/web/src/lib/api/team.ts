@@ -7,7 +7,7 @@ import {
   rolePresetSchema,
   type MembershipAdminUpdate,
   type InvitationCreate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";
@@ -18,7 +18,7 @@ import { apiClient } from "./client";
  * that `TeamService` returns, so one schema covers the list and the result of an
  * update — the mutation's response is what refreshes the row.
  *
- * Validated here rather than shared through `@dossier-calm/contracts`, matching
+ * Validated here rather than shared through `@defaa/contracts`, matching
  * `lib/api/clients.ts`: the contracts package owns the REQUEST vocabulary
  * (`membershipAdminUpdateSchema`, the permission and role enums), and this file
  * pins the response to what the endpoint actually returns. Nothing is invented:

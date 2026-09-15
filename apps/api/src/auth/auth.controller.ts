@@ -1,5 +1,5 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
-import { nativeLoginSchema, signupSchema, type SessionIdentity } from "@dossier-calm/contracts";
+import type { AuthSessionConfig } from "@defaa/config";
+import { nativeLoginSchema, signupSchema, type SessionIdentity } from "@defaa/contracts";
 import { Controller, Get, Inject, Post, Req, Res } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 

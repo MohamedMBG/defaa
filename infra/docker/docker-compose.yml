@@ -48,7 +48,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.3
-    # --import-realm provisions the local `dossier-calm` realm, its confidential
+    # --import-realm provisions the local `defaa` realm, its confidential
     # client, and one development user on first start. Fictional local data only.
     command: start-dev --import-realm
     environment:

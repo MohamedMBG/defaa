@@ -78,24 +78,24 @@ before their milestone.
 
 ## Cross-Cutting Concerns
 
-- **Configuration:** `@dossier-calm/config` validates runtime environment
+- **Configuration:** `@defaa/config` validates runtime environment
   variables with Zod. OIDC/session settings are gated behind
   `AUTH_SESSIONS_ENABLED`; when enabled, validation requires issuer, client,
   session secret, and HTTPS/secure-cookie production settings.
-- **Observability:** `@dossier-calm/observability` emits structured JSON logs
+- **Observability:** `@defaa/observability` emits structured JSON logs
   and redacts credentials, identity/contact fields, legal document indicators,
   and confidential notes.
 - **Localisation:** the web app's screen-level message catalogue is
   `apps/web/src/lib/i18n.tsx`. It is Arabic-only and the document is rendered
   with `lang="ar" dir="rtl"`; the French catalogue and the language switcher were
   removed in ADR 0008, and dates, numbers, and MAD amounts format with `ar-MA`.
-  Shared defaults in `@dossier-calm/i18n` still carry the legacy French locale
+  Shared defaults in `@defaa/i18n` still carry the legacy French locale
   (`supportedLocales` is `["fr","ar"]`, `defaultLocale` is `"fr"`), as do
   `membershipLanguageSchema` and the Prisma `locale`/`language` defaults. That
   package currently has no consumers; narrowing the backend values requires a
   migration and stays follow-up work. No new French strings may be added.
 - **Security:** UI hiding is not authorization. The first pure authorization
-  rules live in `@dossier-calm/contracts`: permission/dossier access evaluation
+  rules live in `@defaa/contracts`: permission/dossier access evaluation
   and team membership administration policy. API authorization helpers map those
   decisions to problem-details responses, including non-disclosing `404`
   responses for dossier-access denials. API session and guard wiring is still

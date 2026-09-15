@@ -9,14 +9,14 @@ import {
   type ClientDossierLink,
   type ClientStatus,
   type ClientUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";
 
 /**
  * Response shapes for `GET /api/v1/clients`. No response schema is shared via
- * `@dossier-calm/contracts` (only the request-side query schema is), so the
+ * `@defaa/contracts` (only the request-side query schema is), so the
  * shape is validated here against the actual `ClientPage`/`ClientSummary`
  * returned by `ClientService.list` — never fabricated fields like a balance or
  * a dossier count, which the endpoint does not return.

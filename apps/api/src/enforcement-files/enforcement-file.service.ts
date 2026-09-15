@@ -5,8 +5,9 @@ import {
   type EnforcementFileListQuery,
   type EnforcementFileStatus,
   type EnforcementFileUpdate,
+  type EnforcementProgressRecord,
   type EnforcementStepUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
@@ -306,6 +307,59 @@ export class EnforcementFileService {
     return result;
   }
 
+  /**
+   * تتبع التنفيذ — record what has actually happened in the enforcement file.
+   *
+   * Every figure here is entered, never derived: `recoveredAmountMad` is what
+   * the record says was collected, and the remainder a reader is shown is the
+   * difference between two recorded numbers. No interest is computed, and no
+   * missing figure is estimated. Nor is a status inferred from an amount — a
+   * partial recovery does not by itself mean PARTIALLY_EXECUTED, because the
+   * file may be recording an instalment under an agreed schedule.
+   */
+  async recordProgress(
+    context: EnforcementFileContext,
+    id: string,
+    input: EnforcementProgressRecord,
+  ): Promise<EnforcementFileOutcome> {
+    if (!hasPermission(context.actorSubject, "enforcement.manage")) return { status: "NOT_FOUND" };
+    const result = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      const existing = await this.loadAccessible(tx, context, id);
+      if (!existing) return { status: "NOT_FOUND" } as const;
+      if (input.status && !validTransition(existing.status, input.status)) {
+        return { status: "INVALID_STATUS", current: existing.status } as const;
+      }
+      const { status, ...fields } = input;
+      const file = await tx.enforcementFile.update({
+        where: { id },
+        data: {
+          ...fields,
+          ...(status ? { status } : {}),
+          version: { increment: 1 },
+          updatedBy: context.actorUserId,
+        },
+        select: FILE_SELECT,
+      });
+      return { status: "OK", file } as const;
+    });
+    if (result.status === "OK") {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: "enforcement_file.progress_recorded",
+        requestId: context.requestId,
+        metadata: {
+          enforcementFileId: id,
+          dossierId: result.file.dossierId,
+          fields: Object.keys(input),
+          status: result.file.status,
+        },
+      });
+      return { status: "OK", file: toSummary(result.file) };
+    }
+    return result;
+  }
+
   async attachDocument(
     context: EnforcementFileContext,
     fileId: string,
@@ -402,12 +456,35 @@ export class EnforcementFileService {
   }
 }
 
+/**
+ * Where an enforcement procedure may go next.
+ *
+ * REQUESTED is where `generate` leaves a procedure: the practice has filed a
+ * request. FILE_OPENED means كتابة الضبط registered it and opened a file
+ * (المادة 480 من القانون 58.25). Neither is reachable from the other direction,
+ * and COMPLETED — «تم التنفيذ» — is reachable only from a state where
+ * enforcement was actually under way.
+ *
+ * DRAFT → IN_PROGRESS is kept because rows created before the procedural
+ * document feature use it, and their history must stay advanceable.
+ */
 function validTransition(current: EnforcementFileStatus, next: EnforcementFileStatus): boolean {
   if (current === "COMPLETED" || current === "CANCELLED") return false;
   if (next === "CANCELLED") return true;
-  if (current === "DRAFT") return next === "IN_PROGRESS";
-  if (current === "IN_PROGRESS") return next === "SUSPENDED" || next === "COMPLETED";
-  return current === "SUSPENDED" && next === "IN_PROGRESS";
+  const allowed: Record<EnforcementFileStatus, readonly EnforcementFileStatus[]> = {
+    DRAFT: ["REQUESTED", "IN_PROGRESS"],
+    REQUESTED: ["FILE_OPENED", "IN_PROGRESS", "FAILED"],
+    FILE_OPENED: ["IN_PROGRESS", "FAILED"],
+    IN_PROGRESS: ["PARTIALLY_EXECUTED", "SUSPENDED", "FAILED", "COMPLETED"],
+    PARTIALLY_EXECUTED: ["IN_PROGRESS", "SUSPENDED", "FAILED", "COMPLETED"],
+    SUSPENDED: ["IN_PROGRESS"],
+    // A stalled enforcement resumes rather than starting again: the file
+    // number, the amounts recovered so far, and the history all still apply.
+    FAILED: ["IN_PROGRESS"],
+    COMPLETED: [],
+    CANCELLED: [],
+  };
+  return allowed[current].includes(next);
 }
 
 function toSummary(row: any): EnforcementFileSummary {

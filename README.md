@@ -1,4 +1,4 @@
-# Dossier Calm
+# DEFAA
 
 **نظام إدارة مكتب المحاماة** — a management system for Moroccan law firms. The
 current repository contains a working modular-monolith foundation and an
@@ -94,7 +94,7 @@ pnpm dev:infra    # start Docker Compose and wait for it to become healthy
 pnpm dev:web      # Arabic web application
 pnpm dev:api      # NestJS API
 pnpm dev:worker   # worker health server
-pnpm --filter @dossier-calm/web preview  # preview the built Cloudflare worker locally
+pnpm --filter @defaa/web preview  # preview the built Cloudflare worker locally
 pnpm lint
 pnpm typecheck
 pnpm test

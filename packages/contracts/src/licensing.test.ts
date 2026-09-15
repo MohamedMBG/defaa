@@ -15,7 +15,7 @@ describe("licence contracts", () => {
   it("compares instants correctly with fractional ISO timestamps", () => {
     const claims = {
       version: 1,
-      product: "dossier-calm",
+      product: "defaa",
       licenseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       cabinetId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       issuedAt: "2026-09-10T10:00:00Z",

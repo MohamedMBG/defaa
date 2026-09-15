@@ -1,7 +1,7 @@
-import type { ProblemDetails } from "@dossier-calm/contracts";
+import type { ProblemDetails } from "@defaa/contracts";
 import { HttpException } from "@nestjs/common";
 
-const PROBLEM_BASE_URL = "https://dossier-calm.invalid/problems";
+const PROBLEM_BASE_URL = "https://defaa.invalid/problems";
 
 export type ProblemCode =
   | "AUTHENTICATION_REQUIRED"

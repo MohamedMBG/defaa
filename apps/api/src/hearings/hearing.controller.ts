@@ -4,7 +4,7 @@ import {
   hearingResultSchema,
   hearingUpdateSchema,
   type HearingValidationIssue,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from "@nestjs/common";
 
 import { RequirePermission } from "../permissions.guard.js";

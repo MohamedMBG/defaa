@@ -28,6 +28,7 @@ export interface ParsedArticle {
   content: string;
   /** Book/part/chapter headings above this article, outermost first. */
   sectionPath: string[];
+  metadata?: Record<string, string | number | boolean>;
 }
 
 export interface ParsedChunk extends ParsedArticle {
@@ -118,6 +119,7 @@ export interface StructuredArticleInput {
   articleTitle?: string;
   content: string;
   sectionPath?: string[];
+  metadata?: Record<string, string | number | boolean>;
 }
 
 export function parseArticlesFromStructured(
@@ -133,6 +135,7 @@ export function parseArticlesFromStructured(
         ...(entry.articleTitle ? { articleTitle: entry.articleTitle } : {}),
         content: entry.content.trim(),
         sectionPath: entry.sectionPath ?? [],
+        ...(entry.metadata ? { metadata: entry.metadata } : {}),
       };
     });
 }

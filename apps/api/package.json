@@ -1,5 +1,5 @@
 {
-  "name": "@dossier-calm/api",
+  "name": "@defaa/api",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,10 +17,10 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1120.0",
-    "@dossier-calm/config": "workspace:*",
-    "@dossier-calm/contracts": "workspace:*",
-    "@dossier-calm/database": "workspace:*",
-    "@dossier-calm/observability": "workspace:*",
+    "@defaa/config": "workspace:*",
+    "@defaa/contracts": "workspace:*",
+    "@defaa/database": "workspace:*",
+    "@defaa/observability": "workspace:*",
     "@fontsource/amiri": "^5.3.0",
     "@nestjs/common": "^11.1.9",
     "@nestjs/core": "^11.1.9",
@@ -28,6 +28,7 @@
     "@nestjs/throttler": "^6.5.0",
     "@prisma/client": "^6.19.0",
     "@types/pdfkit": "^0.17.6",
+    "docx": "^9.7.1",
     "helmet": "^8.3.0",
     "jose": "^6.2.8",
     "nodemailer": "^9.1.0",
@@ -42,6 +43,7 @@
     "@types/node": "^22.16.5",
     "@types/nodemailer": "^8.0.1",
     "multer": "^2.3.0",
+    "pdfjs-dist": "^6.3.289",
     "tsc-watch": "^7.2.1",
     "tsx": "^4.20.6",
     "typescript": "5.8.3",

@@ -8,11 +8,16 @@ Client delivery needs a way for the software supplier to issue and renew a
 cabinet's right to use the application. It must work without transmitting legal
 records or depending on an external billing service.
 
-Use Ed25519 signatures over `MOWAKIL1.<base64url claims>`. The issuer holds the
+Use Ed25519 signatures over `DEFAA1.<base64url claims>`. The issuer holds the
 private key outside the application. The deployment receives only the public
 verification key. Claims contain a version, product, random licence identifier,
 cabinet UUID, UTC issue timestamp and nullable UTC expiry. Null expiry means
 permanent validity; billing cadence and prices are not inferred from the token.
+
+The verifier accepts the prior signed `MOWAKIL1` / `dossier-calm` form only for
+backward compatibility. New issuance always uses `DEFAA1` / `defaa`; the prefix
+and product identifier must match, so a signature cannot be replayed under the
+new brand.
 
 `cabinets.license_token` and `license_issued_at` inherit forced cabinet RLS.
 Activation requires `cabinet.manage`, verifies the signature and cabinet binding,

@@ -1,4 +1,4 @@
-import type { LegalKnowledgeConfig } from "@dossier-calm/config";
+import type { LegalKnowledgeConfig } from "@defaa/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AuditService } from "../audit/audit.service.js";
@@ -6,6 +6,8 @@ import {
   LEGAL_SYSTEM_PROMPT,
   LegalAnswerService,
   LegalKnowledgeUnavailableError,
+  buildUserPrompt,
+  requestsVerbatimText,
 } from "./legal-answer.service.js";
 import type { RerankedChunk } from "./legal-reranker.js";
 import { INSUFFICIENT_SOURCES_ANSWER } from "./legal-relevance.js";
@@ -38,8 +40,10 @@ function passage(overrides: Parameters<typeof chunkFixture>[0] = {}): RerankedCh
 
 function retrievalResult(overrides: Partial<LegalRetrievalResult> = {}): LegalRetrievalResult {
   const accepted = overrides.decision?.accepted ?? [passage()];
+  const references = overrides.references ?? [];
   return {
-    references: [],
+    currentReferences: overrides.currentReferences ?? references,
+    references,
     candidates: [],
     ranked: accepted,
     decision: {
@@ -150,6 +154,133 @@ describe("LegalAnswerService", () => {
     // a third party's logs.
     expect(body).not.toContain("cabinet-1");
     expect(body).not.toContain("membership-1");
+  });
+
+  it("uses earlier legal turns only as context and still requires current citations", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      groqResponse({
+        answer: "يلزم التحقق من المستندات SOURCE_1.",
+        citations: [{ sourceId: "SOURCE_1" }],
+        confidence: "medium",
+        insufficientSources: false,
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const { service, retrieve } = build();
+    const conversation = [
+      { role: "user" as const, content: "ما أثر الفصل 230 من قانون الالتزامات والعقود؟" },
+      { role: "assistant" as const, content: "أثره يتوقف على صحة العقد [1]." },
+    ];
+
+    await service.ask({ ...question, question: "ما الذي ينبغي التحقق منه؟", conversation });
+
+    expect(retrieve).toHaveBeenCalledWith(
+      expect.objectContaining({ contextQuestion: conversation[0]?.content }),
+    );
+    const request = JSON.parse((fetch.mock.calls[0]?.[1] as RequestInit).body as string) as {
+      messages: Array<{ content: string }>;
+    };
+    expect(request.messages[1]?.content).toContain("سياق المحادثة السابق للفهم فقط");
+    expect(request.messages[1]?.content).toContain(conversation[0]!.content);
+    expect(request.messages[1]?.content).toContain("ما الذي ينبغي التحقق منه؟");
+  });
+
+  it("analyzes a cited article unless the lawyer explicitly asks for its exact text", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      groqResponse({
+        answer: "ينظم النص أثر العقد الصحيح SOURCE_1.",
+        citations: [{ sourceId: "SOURCE_1" }],
+        confidence: "medium",
+        insufficientSources: false,
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const reference = {
+      referenceType: "article" as const,
+      articleNumber: "230",
+      lawCode: "DOC",
+    };
+    const article = passage({
+      officialSource: true,
+      sourceUrl: "https://adala.justice.gov.ma/law.pdf",
+    });
+    article.features.exactArticleMatch = true;
+    const { service, retrieve } = build();
+    // Keep the retrieved article in the exact-match set used for citation
+    // validation; explicit analysis must still call the model.
+    retrieve.mockResolvedValueOnce(
+      retrievalResult({
+        references: [reference],
+        currentReferences: [reference],
+        ranked: [article],
+        decision: {
+          sufficient: true,
+          confidence: "high",
+          accepted: [article],
+          diagnostics: {
+            reason: "sufficient",
+            candidateCount: 1,
+            acceptedCount: 1,
+            topScore: 0.8,
+            exactRequested: true,
+            exactFound: true,
+            lexicalSupport: true,
+          },
+        },
+      }),
+    );
+
+    const answer = await service.ask({
+      ...question,
+      question: "حلل أثر الفصل 230 من قانون الالتزامات والعقود.",
+    });
+
+    expect(answer.grounded).toBe(true);
+    expect(answer.answer).toContain("ينظم النص");
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("returns the stored provision when the lawyer explicitly asks for the text", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const reference = {
+      referenceType: "article" as const,
+      articleNumber: "230",
+      lawCode: "DOC",
+    };
+    const article = passage({
+      officialSource: true,
+      sourceUrl: "https://adala.justice.gov.ma/law.pdf",
+    });
+    article.features.exactArticleMatch = true;
+    const { service, retrieve } = build({
+      retrieval: retrievalResult({
+        references: [reference],
+        currentReferences: [reference],
+        ranked: [article],
+        decision: {
+          sufficient: true,
+          confidence: "high",
+          accepted: [article],
+          diagnostics: {
+            reason: "sufficient",
+            candidateCount: 1,
+            acceptedCount: 1,
+            topScore: 1,
+            exactRequested: true,
+            exactFound: true,
+            lexicalSupport: true,
+          },
+        },
+      }),
+    });
+
+    const answer = await service.ask({ ...question, question: "نص الفصل 230 ق.ل.ع" });
+
+    expect(answer.answer).toContain(article.chunk.content);
+    expect(answer.citations).toHaveLength(1);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(retrieve).toHaveBeenCalledOnce();
   });
 
   it("returns the insufficient-sources answer when retrieval found nothing usable", async () => {
@@ -393,6 +524,10 @@ describe("LEGAL_SYSTEM_PROMPT", () => {
       "لا تخترع روابط",
       "ميّز بوضوح بين النص القانوني والاجتهاد القضائي",
       "أعط الأولوية للنصوص الرسمية السارية",
+      "خطوات العمل المقترحة",
+      "كل قاعدة أو خطوة قانونية",
+      "لا تغيّر أي سجل أو موعد",
+      "حلل الوقائع المذكورة وحدها",
       "insufficientSources",
     ]) {
       expect(LEGAL_SYSTEM_PROMPT).toContain(rule);
@@ -402,5 +537,24 @@ describe("LEGAL_SYSTEM_PROMPT", () => {
   it("restricts the model to the supplied handles", () => {
     expect(LEGAL_SYSTEM_PROMPT).toContain("المعرّفات المسموح بها هي فقط");
     expect(LEGAL_SYSTEM_PROMPT).toContain("سيُرفض");
+  });
+
+  it("marks prior turns as context rather than a legal source", () => {
+    const prompt = buildUserPrompt("ما الذي ينبغي التحقق منه؟", "[SOURCE_1]\nنص قانوني", [
+      { role: "assistant", content: "الجواب السابق [1]" },
+    ]);
+
+    expect(prompt).toContain("سياق المحادثة السابق للفهم فقط، وليس مرجعاً قانونياً");
+    expect(prompt).toContain("السؤال الحالي:");
+  });
+});
+
+describe("requestsVerbatimText", () => {
+  it("only treats an explicit text request as a verbatim quotation", () => {
+    expect(requestsVerbatimText("أعطني نص الفصل 230 من ق.ل.ع")).toBe(true);
+    expect(requestsVerbatimText("نص الفصل ٢٣٠ ق.ل.ع")).toBe(true);
+    expect(requestsVerbatimText("أعطني الفصل ٢٣٠ من ق.ل.ع")).toBe(true);
+    expect(requestsVerbatimText("ما أثر الفصل 230 من ق.ل.ع؟")).toBe(false);
+    expect(requestsVerbatimText("حلل مقتضيات المادة 15 من القانون 49.16")).toBe(false);
   });
 });

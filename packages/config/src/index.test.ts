@@ -45,8 +45,8 @@ describe("validateRuntimeEnv", () => {
     const env = validateRuntimeEnv({
       AUTH_SESSIONS_ENABLED: "true",
       APP_BASE_URL: "http://localhost:5173",
-      OIDC_ISSUER_URL: "http://localhost:8080/realms/dossier-calm",
-      OIDC_CLIENT_ID: "dossier-calm-local",
+      OIDC_ISSUER_URL: "http://localhost:8080/realms/defaa",
+      OIDC_CLIENT_ID: "defaa-local",
       OIDC_CLIENT_SECRET: "replace-me-local-only",
       SESSION_SECRET: "replace-me-with-at-least-32-local-chars",
     });
@@ -54,13 +54,13 @@ describe("validateRuntimeEnv", () => {
     expect(buildAuthSessionConfig(env)).toEqual({
       enabled: true,
       appBaseUrl: "http://localhost:5173",
-      issuerUrl: "http://localhost:8080/realms/dossier-calm",
-      clientId: "dossier-calm-local",
+      issuerUrl: "http://localhost:8080/realms/defaa",
+      clientId: "defaa-local",
       clientSecret: "replace-me-local-only",
       scopes: ["openid", "profile", "email"],
       sessionSecret: "replace-me-with-at-least-32-local-chars",
       cookie: {
-        name: "dossier_calm_session",
+        name: "defaa_session",
         secure: false,
         sameSite: "lax",
         ttlSeconds: 28800,
@@ -73,8 +73,8 @@ describe("validateRuntimeEnv", () => {
       NODE_ENV: "production",
       AUTH_SESSIONS_ENABLED: "true",
       APP_BASE_URL: "http://app.example.invalid",
-      OIDC_ISSUER_URL: "http://auth.example.invalid/realms/dossier-calm",
-      OIDC_CLIENT_ID: "dossier-calm",
+      OIDC_ISSUER_URL: "http://auth.example.invalid/realms/defaa",
+      OIDC_CLIENT_ID: "defaa",
       OIDC_CLIENT_SECRET: "replace-me-production",
       SESSION_SECRET: "replace-me-with-at-least-32-production-chars",
       SESSION_COOKIE_SECURE: "false",
@@ -90,8 +90,8 @@ describe("validateRuntimeEnv", () => {
       NODE_ENV: "production",
       AUTH_SESSIONS_ENABLED: "true",
       APP_BASE_URL: "https://app.example.invalid",
-      OIDC_ISSUER_URL: "https://auth.example.invalid/realms/dossier-calm",
-      OIDC_CLIENT_ID: "dossier-calm",
+      OIDC_ISSUER_URL: "https://auth.example.invalid/realms/defaa",
+      OIDC_CLIENT_ID: "defaa",
       OIDC_CLIENT_SECRET: "replace-me-production",
       SESSION_SECRET: "replace-me-with-at-least-32-production-chars",
       CLAMAV_HOST: "clamav",
@@ -128,7 +128,7 @@ describe("legal knowledge base configuration", () => {
     // answer, and no external dependency to stand up first.
     expect(config.embedding.provider).toBe("none");
     expect(config.embedding.dimensions).toBe(1024);
-    expect(config.answerModel).toBe("llama-3.3-70b-versatile");
+    expect(config.answerModel).toBe("openai/gpt-oss-120b");
     expect(config.allowTestFixtures).toBe(false);
   });
 

@@ -61,6 +61,13 @@ The workflow is internal and sends no message to the debtor. The migration is
 `20260907020000_enforcement_files`; inaccessible dossiers return the same 404 as
 missing records.
 
+### Procedural copy requests — طلبات التبليغ والتنفيذ
+
+The dossier Documents tab exposes the versioned notification-copy, executory-copy,
+and combined-copy request workflow. Its routes, permissions, validation, and
+frozen template rules are documented in
+[`procedural-documents.md`](procedural-documents.md).
+
 ### Internal assistant
 
 | Method | Path                     | Permission     | Purpose                                      |
@@ -97,8 +104,20 @@ than from generated text. See ADR 0016 and
 `POST /api/v1/legal/ask` accepts:
 
 ```json
-{ "question": "…", "includeHistorical": false, "asOfDate": "2019-06-01" }
+{
+  "question": "…",
+  "includeHistorical": false,
+  "asOfDate": "2019-06-01",
+  "conversation": [{ "role": "user", "content": "…" }]
+}
 ```
+
+`conversation` is optional, contains at most six prior turns of up to 600
+characters each, and supports follow-up questions. Prior turns help resolve
+context but are not legal evidence. The current request's retrieved legal
+passages remain the only citation source. The question and context are sent to
+the configured answer provider and are not written to application logs or audit
+records; users should omit client identifiers and confidential details.
 
 `question` is 3–1200 characters. `includeHistorical` and `asOfDate` are
 optional: retrieval prefers texts in force, and these ask instead for the law as
@@ -193,7 +212,7 @@ active, and what may that membership do.
 }
 ```
 
-- The shape is `sessionIdentitySchema` in `@dossier-calm/contracts`
+- The shape is `sessionIdentitySchema` in `@defaa/contracts`
   (`packages/contracts/src/session.ts`), so the web app parses the response with
   the same definition the API answers with. `subjectFromSession` rebuilds an
   `AuthzSubject` from it, so a client evaluating an affordance uses the shared
@@ -688,7 +707,7 @@ and rescheduling are all `deadline.manage`. Verification is the separately held
 The actor columns (`createdBy`, `updatedBy`, `completedBy`, `cancelledBy`,
 `verifiedBy`), `cabinetId`, and `version` are **not** exposed. `status` and
 `dueAt` are both present so the client derives urgency with `isOverdue` /
-`deadlineUrgency` from `@dossier-calm/contracts` against its own instant and the
+`deadlineUrgency` from `@defaa/contracts` against its own instant and the
 cabinet timezone — **overdue is never a stored field**. The two list routes
 answer `{ items, total, page, pageSize }`.
 
@@ -885,7 +904,7 @@ Every product endpoint is authenticated and permission-gated by
 and evaluates it against the session's resolved membership. The team and party
 endpoints follow this pattern; any new endpoint must too.
 
-OIDC/session runtime configuration is implemented in `@dossier-calm/config`.
+OIDC/session runtime configuration is implemented in `@defaa/config`.
 `AUTH_SESSIONS_ENABLED=false` is the default. When an auth endpoint enables
 sessions, startup validation requires OIDC issuer/client settings and a strong
 session secret before login, callback, logout, or revocation routes can safely
@@ -904,7 +923,7 @@ Dossier-scoped endpoints resolve per-dossier access through
 `DossierAccessResolver` (`apps/api/src/parties/dossier-access.resolver.ts`),
 which reads the dossier's `is_restricted` flag, the caller's `DossierAssignment`
 rows, and their effective `DossierAccessRule` rows, then defers the decision to
-`canAccessDossier` in `@dossier-calm/contracts`. The dossier and party services
+`canAccessDossier` in `@defaa/contracts`. The dossier and party services
 follow this pattern; any new dossier-scoped endpoint must too.
 
 `assertDossierAction` in `apps/api/src/authorization.ts` remains available for
@@ -918,7 +937,7 @@ routes that need the decision mapped straight onto a response. It maps:
   Invoice exports: `GET /api/v1/invoices/:id/pdf` requires `invoice.view`, returns
   an attachment named with the generated cabinet invoice number, and records an
   `invoice.download` audit event. The export includes the cabinet name, current
-  lawyer name, dossier client name, MOWAKIL mark, issue date, and VAT breakdown.
+  lawyer name, dossier client name, DEFAA mark, issue date, and VAT breakdown.
   Invoice creation generates the number; callers must not provide one. The
   `vatEnabled` field applies a fixed 20% VAT to the subtotal. Partial payments are
   recorded independently and there is no invoice due-date field.

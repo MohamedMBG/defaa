@@ -15,7 +15,7 @@ import {
   Landmark,
   ShieldAlert,
 } from "lucide-react";
-import { deadlineUrgency, DOSSIER_PAGE_SIZE_DEFAULT } from "@dossier-calm/contracts";
+import { deadlineUrgency, DOSSIER_PAGE_SIZE_DEFAULT } from "@defaa/contracts";
 
 import { AppLayout } from "@/components/app-layout";
 import { StatusChip } from "@/components/status-chip";
@@ -48,9 +48,9 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/calendrier")({
   head: () => ({
     meta: [
-      { title: "الجلسات والمواعيد — موكل" },
+      { title: "الجلسات والمواعيد — دفاع" },
       { name: "description", content: "متابعة الجلسات والآجال والإجراءات القادمة." },
-      { property: "og:title", content: "الجلسات والمواعيد — موكل" },
+      { property: "og:title", content: "الجلسات والمواعيد — دفاع" },
       {
         property: "og:description",
         content: "عرض أسبوعي وعرض قائمة لجلسات المكتب وآجاله.",

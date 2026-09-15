@@ -1,4 +1,4 @@
-import { CABINET_DEFAULT_TIME_ZONE } from "@dossier-calm/contracts";
+import { CABINET_DEFAULT_TIME_ZONE } from "@defaa/contracts";
 
 import { uiLocale } from "./i18n";
 

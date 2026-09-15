@@ -4,7 +4,7 @@ import {
   invoiceUpdateSchema,
   type InvoiceSummary,
   type PaymentMethod,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";

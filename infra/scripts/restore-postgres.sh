@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Restores a dump taken by backup-postgres.sh into the running database.
 #
-#   infra/scripts/restore-postgres.sh dossier_calm-20260904T101500Z.dump
+#   infra/scripts/restore-postgres.sh defaa-20260904T101500Z.dump
 #
 # WARNING: this overwrites the current contents of the database. It stops the
 # application containers first so nothing writes during the restore, and leaves

@@ -5,7 +5,7 @@ import {
   partyListQuerySchema,
   partyUpdateSchema,
   type PartyValidationIssue,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

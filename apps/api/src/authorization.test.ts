@@ -1,8 +1,4 @@
-import type {
-  AuthzSubject,
-  DossierAccessContext,
-  FunctionalPermission,
-} from "@dossier-calm/contracts";
+import type { AuthzSubject, DossierAccessContext, FunctionalPermission } from "@defaa/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -131,7 +127,7 @@ describe("assertDossierAction", () => {
     }
 
     expect(body).toEqual({
-      type: "https://dossier-calm.invalid/problems/resource-not-found",
+      type: "https://defaa.invalid/problems/resource-not-found",
       title: "Not found",
       status: 404,
       code: "RESOURCE_NOT_FOUND",

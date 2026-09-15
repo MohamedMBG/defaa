@@ -13,7 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { useLegalAssistant } from "@/hooks/use-legal-assistant";
 
 export const Route = createFileRoute("/legal-assistant")({
-  head: () => ({ meta: [{ title: "المساعد القانوني — موكل" }] }),
+  head: () => ({ meta: [{ title: "المساعد القانوني — دفاع" }] }),
   component: LegalAssistantPage,
 });
 
@@ -90,7 +90,7 @@ function CorpusCoverage() {
 
 function LegalAssistantPage() {
   const { t } = useI18n();
-  const { messages, isLoading, error, sendMessage, currentFeature } = useLegalAssistant();
+  const { messages, isLoading, error, sendMessage, mode, setMode } = useLegalAssistant();
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -106,11 +106,18 @@ function LegalAssistantPage() {
     setInput("");
   };
 
-  const quickPrompts = [
-    t("legalAssistant.quickPrompt1"),
-    t("legalAssistant.quickPrompt2"),
-    t("legalAssistant.quickPrompt3"),
-  ];
+  const quickPrompts =
+    mode === "legal"
+      ? [
+          t("legalAssistant.legalPrompt1"),
+          t("legalAssistant.legalPrompt2"),
+          t("legalAssistant.legalPrompt3"),
+        ]
+      : [
+          t("legalAssistant.quickPrompt1"),
+          t("legalAssistant.quickPrompt2"),
+          t("legalAssistant.quickPrompt3"),
+        ];
 
   return (
     <AppLayout>
@@ -130,17 +137,39 @@ function LegalAssistantPage() {
           </div>
           <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
             <span className="inline-block h-2 w-2 rounded-full bg-success me-2" />
-            {currentFeature === "general" ? "جاهز للمساعدة" : "مساعدة حول الميزة الحالية"}
+            {mode === "legal"
+              ? t("legalAssistant.status.legal")
+              : t("legalAssistant.status.product")}
           </div>
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <Card className="flex min-h-[560px] flex-col">
-            <CardHeader className="border-b border-border">
+            <CardHeader className="flex flex-col gap-3 border-b border-border sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Bot className="h-5 w-5 text-teal" />
                 {t("legalAssistant.chatTitle")}
               </CardTitle>
+              <div className="flex gap-2" role="group" aria-label={t("legalAssistant.mode.label")}>
+                <Button
+                  type="button"
+                  variant={mode === "legal" ? "default" : "outline"}
+                  aria-pressed={mode === "legal"}
+                  disabled={isLoading}
+                  onClick={() => setMode("legal")}
+                >
+                  {t("legalAssistant.mode.legal")}
+                </Button>
+                <Button
+                  type="button"
+                  variant={mode === "product" ? "default" : "outline"}
+                  aria-pressed={mode === "product"}
+                  disabled={isLoading}
+                  onClick={() => setMode("product")}
+                >
+                  {t("legalAssistant.mode.product")}
+                </Button>
+              </div>
             </CardHeader>
 
             <CardContent className="flex flex-1 flex-col gap-4 p-4 md:p-6">
@@ -148,7 +177,11 @@ function LegalAssistantPage() {
                 {messages.length === 0 ? (
                   <div className="flex h-full min-h-[300px] flex-col items-center justify-center text-center text-muted-foreground">
                     <Bot className="mb-4 h-10 w-10 text-teal/70" />
-                    <p className="max-w-md text-sm">{t("legalAssistant.empty")}</p>
+                    <p className="max-w-md text-sm">
+                      {mode === "legal"
+                        ? t("legalAssistant.empty.legal")
+                        : t("legalAssistant.empty.product")}
+                    </p>
                     <div className="mt-5 flex flex-wrap justify-center gap-2">
                       {quickPrompts.map((prompt) => (
                         <button
@@ -236,8 +269,12 @@ function LegalAssistantPage() {
                         handleSubmit(e as unknown as React.FormEvent);
                       }
                     }}
-                    placeholder={t("legalAssistant.placeholder")}
-                    aria-label="رسالة"
+                    placeholder={
+                      mode === "legal"
+                        ? t("legalAssistant.placeholder.legal")
+                        : t("legalAssistant.placeholder.product")
+                    }
+                    aria-label={t("legalAssistant.message")}
                     rows={2}
                     disabled={isLoading}
                     className="disabled:opacity-50"
@@ -262,7 +299,9 @@ function LegalAssistantPage() {
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
                 <div>
-                  <p className="font-semibold text-foreground mb-1">تنبيهات الاستخدام:</p>
+                  <p className="font-semibold text-foreground mb-1">
+                    {t("legalAssistant.usageAlerts")}
+                  </p>
                   <ul className="space-y-1 text-xs">
                     <li>✓ {t("legalAssistant.guardrail1")}</li>
                     <li>✓ {t("legalAssistant.guardrail2")}</li>
@@ -270,16 +309,18 @@ function LegalAssistantPage() {
                   </ul>
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground mb-1">السياق الحالي:</p>
+                  <p className="font-semibold text-foreground mb-1">
+                    {t("legalAssistant.contextTitle")}
+                  </p>
                   <p className="text-xs">
-                    {currentFeature === "general"
-                      ? "عام — أساعدك في استعمال النظام والمراجع القانونية المفهرسة"
-                      : "سأركز على الميزة المفتوحة الآن والمراجع القانونية المفهرسة"}
+                    {mode === "legal"
+                      ? t("legalAssistant.contextLegal")
+                      : t("legalAssistant.contextProduct")}
                   </p>
                 </div>
                 <div className="rounded-lg bg-teal/5 p-3 border border-teal/20">
-                  <p className="text-xs text-teal font-medium">💡 نصيحة:</p>
-                  <p className="text-xs mt-1">كن محدداً في أسئلتك للحصول على إجابات أفضل</p>
+                  <p className="text-xs text-teal font-medium">{t("legalAssistant.tipTitle")}</p>
+                  <p className="text-xs mt-1">{t("legalAssistant.tip")}</p>
                 </div>
               </CardContent>
             </Card>

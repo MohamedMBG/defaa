@@ -1,5 +1,5 @@
 {
-  "name": "@dossier-calm/worker",
+  "name": "@defaa/worker",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,9 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@dossier-calm/config": "workspace:*",
-    "@dossier-calm/database": "workspace:*",
-    "@dossier-calm/observability": "workspace:*",
+    "@defaa/config": "workspace:*",
+    "@defaa/database": "workspace:*",
+    "@defaa/observability": "workspace:*",
     "@prisma/client": "^6.19.3",
     "bullmq": "^5.65.1",
     "nodemailer": "^9.1.0"

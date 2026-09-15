@@ -1,4 +1,4 @@
-import { isAllowedDocumentContentType, type DocumentContentType } from "@dossier-calm/contracts";
+import { isAllowedDocumentContentType, type DocumentContentType } from "@defaa/contracts";
 
 /**
  * Determines a document's type from its bytes rather than from what the

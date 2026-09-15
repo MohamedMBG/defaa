@@ -1,8 +1,8 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { buildLegalKnowledgeConfig, validateRuntimeEnv } from "@dossier-calm/config";
-import { createLogger } from "@dossier-calm/observability";
+import { buildLegalKnowledgeConfig, validateRuntimeEnv } from "@defaa/config";
+import { createLogger } from "@defaa/observability";
 
 import { PrismaService } from "../prisma.service.js";
 import { createEmbeddingProvider } from "./embedding.provider.js";

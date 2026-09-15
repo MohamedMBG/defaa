@@ -1,4 +1,4 @@
-import type { DossierCategory, DossierStage, PartyRole } from "@dossier-calm/contracts";
+import type { DossierCategory, DossierStage, PartyRole } from "@defaa/contracts";
 
 /**
  * Pure form state for opening a file, and the payload it becomes.

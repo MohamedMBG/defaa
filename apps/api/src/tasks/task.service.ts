@@ -8,7 +8,7 @@ import {
   type TaskReopen,
   type TaskStatus,
   type TaskUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 

@@ -19,19 +19,19 @@ jobs:
     name: Quality gates
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: postgresql://dossier_calm:replace-me-local-only@localhost:5432/dossier_calm
+      DATABASE_URL: postgresql://defaa:replace-me-local-only@localhost:5432/defaa
       REDIS_URL: redis://localhost:6379
     services:
       postgres:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_DB: dossier_calm
-          POSTGRES_USER: dossier_calm
+          POSTGRES_DB: defaa
+          POSTGRES_USER: defaa
           POSTGRES_PASSWORD: replace-me-local-only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U dossier_calm -d dossier_calm"
+          --health-cmd "pg_isready -U defaa -d defaa"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -63,7 +63,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Apply database migrations
-        run: pnpm --filter @dossier-calm/database prisma:deploy
+        run: pnpm --filter @defaa/database prisma:deploy
 
       - name: Format check
         run: pnpm format:check
@@ -86,7 +86,7 @@ jobs:
         run: pnpm build
 
       - name: Install browser
-        run: pnpm --filter @dossier-calm/e2e e2e:install
+        run: pnpm --filter @defaa/e2e e2e:install
 
       - name: Browser acceptance tests
         run: pnpm test:e2e
@@ -105,7 +105,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Migration schema validation
-        run: pnpm --filter @dossier-calm/database prisma:validate
+        run: pnpm --filter @defaa/database prisma:validate
 
       - name: Dependency audit
         run: pnpm audit --audit-level high
@@ -156,7 +156,7 @@ jobs:
             type=ref,event=tag
             type=raw,value=${{ github.sha }}
           labels: |
-            org.opencontainers.image.title=dossier-calm ${{ matrix.image }}
+            org.opencontainers.image.title=defaa ${{ matrix.image }}
 
       - name: Build ${{ matrix.image }} image
         uses: docker/build-push-action@v6

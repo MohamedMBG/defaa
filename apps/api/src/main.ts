@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
-import { validateRuntimeEnv } from "@dossier-calm/config";
-import { createLogger } from "@dossier-calm/observability";
+import { validateRuntimeEnv } from "@defaa/config";
+import { createLogger } from "@defaa/observability";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";

@@ -28,6 +28,10 @@ export * from "./settings.js";
 export * from "./notifications.js";
 export * from "./notification-files.js";
 export * from "./enforcement-files.js";
+// المقرر القضائي and the التبليغ/التنفيذ requests built from it. Kept in two
+// modules because a decision outlives every request made from it.
+export * from "./judicial-decisions.js";
+export * from "./procedural-documents.js";
 // قاعدة المعرفة القانونية — the retrieval, citation, and answer contract for
 // the Moroccan legal knowledge base. Vocabulary here mirrors the Prisma enums.
 export * from "./legal-knowledge.js";

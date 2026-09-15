@@ -1,4 +1,4 @@
-import { cabinetSettingsUpdateSchema } from "@dossier-calm/contracts";
+import { cabinetSettingsUpdateSchema } from "@defaa/contracts";
 import { Body, Controller, Get, Patch, Req } from "@nestjs/common";
 
 import { RequirePermission } from "../permissions.guard.js";

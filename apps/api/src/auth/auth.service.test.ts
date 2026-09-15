@@ -1,4 +1,4 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { AuthSessionConfig } from "@defaa/config";
 import { describe, expect, it, vi } from "vitest";
 
 import { AUTH_REQUEST_COOKIE, AuthService } from "./auth.service.js";
@@ -18,7 +18,7 @@ const config: AuthSessionConfig = {
   enabled: true,
   appBaseUrl: "https://app.test",
   issuerUrl: "https://idp.test",
-  clientId: "dossier-calm",
+  clientId: "defaa",
   clientSecret: "secret",
   scopes: ["openid"],
   sessionSecret: SECRET,

@@ -7,7 +7,7 @@ import {
   type DocumentStatusUpdate,
   type DocumentSource,
   type DocumentUpload,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";

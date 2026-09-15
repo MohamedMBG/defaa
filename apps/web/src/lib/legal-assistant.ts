@@ -1,5 +1,5 @@
 /**
- * Routing between the two assistants the interface offers.
+ * Text matching helpers for the explicit legal-assistant mode.
  *
  * The chat box answers two different kinds of question with two different
  * back-ends. "كيف أنشئ ملفاً جديداً؟" is product help: a model explains the
@@ -7,66 +7,10 @@
  * legal question, and it must go to `/legal/ask`, where it is answered only
  * from stored, cited Moroccan law.
  *
- * This module used to hold a small hard-coded index of Moroccan legal sources
- * and generate answers from it in the browser. That index is gone: the
- * knowledge base in the database is now the single source of truth, and a
- * second, differently-maintained copy of the law shipped in a JavaScript bundle
- * could only ever disagree with it. All that remains here is the routing
- * decision — which is a UI concern and belongs on this side.
+ * The interface lets the lawyer choose legal research or product guidance,
+ * rather than guessing from the words in a question. This helper handles a
+ * citation-only follow-up and Arabic matching; legal content stays server-side.
  */
-
-/**
- * Vocabulary that marks a question as being about the law rather than about
- * the software. Deliberately broad: a missed legal question falls through to
- * product help, which correctly refuses to interpret the law, whereas an
- * ambiguous one is better served by the grounded, cited path.
- */
-const LEGAL_QUESTION_SIGNALS = [
-  "القانون",
-  "قانوني",
-  "قانونية",
-  "الفصل",
-  "المادة",
-  "المسطرة",
-  "المحكمة",
-  "الاستئناف",
-  "الطعن",
-  "النقض",
-  "الحكم",
-  "القرار",
-  "القضية",
-  "القضائي",
-  "العقد",
-  "العقود",
-  "الالتزامات",
-  "الدين",
-  "المسؤولية",
-  "التعويض",
-  "الجريمة",
-  "الجنحة",
-  "العقوبة",
-  "الطلاق",
-  "النفقة",
-  "الإرث",
-  "التركة",
-  "الكراء",
-  "الشغل",
-  "الشركة",
-  "التجارة",
-  "التجاري",
-  "التنفيذ",
-  "التبليغ",
-  "الحجز",
-  "المزاد",
-  "التقادم",
-  "الدعوى",
-  "المرجع",
-  "المراجع",
-  "مدونة",
-  "الأسرة",
-  "اجتهاد",
-  "نص قانوني",
-];
 
 /**
  * Matching-only normalization. The original wording is what gets sent to the
@@ -87,12 +31,6 @@ export function normalizeArabic(value: string): string {
     .replace(/[^\p{L}\p{N}.]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-/** True when the question should be answered from the legal knowledge base. */
-export function isMoroccanLegalQuestion(question: string): boolean {
-  const normalized = normalizeArabic(question);
-  return LEGAL_QUESTION_SIGNALS.some((signal) => normalized.includes(normalizeArabic(signal)));
 }
 
 /**

@@ -5,8 +5,8 @@ import type {
   DeadlineListQuery,
   DossierAccessMode,
   FunctionalPermission,
-} from "@dossier-calm/contracts";
-import { deadlineCreateSchema } from "@dossier-calm/contracts";
+} from "@defaa/contracts";
+import { deadlineCreateSchema } from "@defaa/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AuditService } from "../audit/audit.service.js";

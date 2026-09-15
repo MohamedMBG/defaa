@@ -1,4 +1,4 @@
-import { clientUpdateSchema, type ClientUpdate } from "@dossier-calm/contracts";
+import { clientUpdateSchema, type ClientUpdate } from "@defaa/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";

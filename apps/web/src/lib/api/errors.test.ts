@@ -16,7 +16,7 @@ function problemResponse(status: number, body: unknown) {
 }
 
 const validProblem = {
-  type: "https://dossier-calm.invalid/problems/validation-failed",
+  type: "https://defaa.invalid/problems/validation-failed",
   title: "Validation failed",
   status: 422,
   code: "VALIDATION_FAILED",

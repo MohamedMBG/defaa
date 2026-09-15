@@ -1,4 +1,4 @@
-import type { AuthzSubject, DossierAccessMode } from "@dossier-calm/contracts";
+import type { AuthzSubject, DossierAccessMode } from "@defaa/contracts";
 import type { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 

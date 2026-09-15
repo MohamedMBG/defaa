@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, paymentCreateSchema, type PaymentMethod } from "@dossier-calm/contracts";
+import { PAYMENT_METHODS, paymentCreateSchema, type PaymentMethod } from "@defaa/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";

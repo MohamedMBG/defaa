@@ -6,7 +6,7 @@ import {
   type AuthzSubject,
   type DossierAccessMode,
   type FunctionalPermission,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { AuditService } from "../audit/audit.service.js";

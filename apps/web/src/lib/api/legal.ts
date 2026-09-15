@@ -1,5 +1,5 @@
-import type { LegalAnswer, LegalCodeSummary } from "@dossier-calm/contracts";
-import { legalAnswerSchema } from "@dossier-calm/contracts";
+import type { LegalAnswer, LegalCodeSummary, LegalConversationTurn } from "@defaa/contracts";
+import { legalAnswerSchema } from "@defaa/contracts";
 
 import { apiClient } from "./client";
 
@@ -14,7 +14,12 @@ import { apiClient } from "./client";
  */
 export async function askLegalQuestion(
   question: string,
-  options?: { includeHistorical?: boolean; asOfDate?: string; signal?: AbortSignal },
+  options?: {
+    includeHistorical?: boolean;
+    asOfDate?: string;
+    signal?: AbortSignal;
+    conversation?: readonly LegalConversationTurn[];
+  },
 ): Promise<LegalAnswer> {
   const payload = await apiClient.post<unknown>(
     "/legal/ask",
@@ -22,6 +27,7 @@ export async function askLegalQuestion(
       question,
       includeHistorical: options?.includeHistorical ?? false,
       ...(options?.asOfDate ? { asOfDate: options.asOfDate } : {}),
+      ...(options?.conversation?.length ? { conversation: options.conversation } : {}),
     },
     options?.signal ? { signal: options.signal } : undefined,
   );

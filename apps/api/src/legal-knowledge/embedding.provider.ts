@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { EmbeddingConfig } from "@dossier-calm/config";
+import type { EmbeddingConfig } from "@defaa/config";
 
 /**
  * Embedding generation for the legal corpus, behind one interface so the model

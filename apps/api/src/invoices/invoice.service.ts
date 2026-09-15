@@ -6,7 +6,7 @@ import {
   type InvoiceCancel,
   type InvoiceSummary,
   hasPermission,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 

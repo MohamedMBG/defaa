@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { buildStorageConfig, validateRuntimeEnv, type StorageConfig } from "@dossier-calm/config";
+import { buildStorageConfig, validateRuntimeEnv, type StorageConfig } from "@defaa/config";
 import {
   CreateBucketCommand,
   GetObjectCommand,

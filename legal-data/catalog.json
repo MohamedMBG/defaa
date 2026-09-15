@@ -11,10 +11,41 @@
       "officialReference": "ظهير 9 رمضان 1331 (12 غشت 1913)",
       "description": "القواعد العامة للالتزامات والعقود في القانون المدني المغربي.",
       "aliases": [
-        { "alias": "ق.ل.ع", "kind": "ABBREVIATION_AR" },
-        { "alias": "قانون الالتزامات و العقود", "kind": "FULL_TITLE_AR" },
-        { "alias": "DOC", "kind": "ABBREVIATION_FR", "language": "FR" },
-        { "alias": "COC", "kind": "ABBREVIATION_FR", "language": "FR" }
+        {
+          "alias": "ق.ل.ع",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "قانون الالتزامات و العقود",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
+          "alias": "DOC",
+          "kind": "ABBREVIATION_FR",
+          "language": "FR"
+        },
+        {
+          "alias": "COC",
+          "kind": "ABBREVIATION_FR",
+          "language": "FR"
+        },
+        {
+          "alias": "قانون الالتزامات والعقود المغربي",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
+          "alias": "ق ل ع",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
+          "alias": "ق ل ع المغربي",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
+          "alias": "Dahir des Obligations et Contrats",
+          "kind": "FULL_TITLE_FR",
+          "language": "FR"
+        }
       ]
     },
     {
@@ -28,9 +59,19 @@
       "officialReference": "القانون رقم 58.25 الصادر بتنفيذه الظهير الشريف رقم 1.26.07 (11 فبراير 2026)",
       "description": "قواعد التقاضي والإجراءات أمام المحاكم المدنية وطرق الطعن والتنفيذ.",
       "aliases": [
-        { "alias": "ق.م.م", "kind": "ABBREVIATION_AR" },
-        { "alias": "المسطرة المدنية", "kind": "ABBREVIATION_AR" },
-        { "alias": "CPC", "kind": "ABBREVIATION_FR", "language": "FR" }
+        {
+          "alias": "ق.م.م",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "المسطرة المدنية",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "CPC",
+          "kind": "ABBREVIATION_FR",
+          "language": "FR"
+        }
       ]
     },
     {
@@ -44,9 +85,19 @@
       "officialReference": "ظهير شريف رقم 1.59.413 (26 نونبر 1962)",
       "description": "تعريف الجرائم والعقوبات في القانون المغربي.",
       "aliases": [
-        { "alias": "ق.ج", "kind": "ABBREVIATION_AR" },
-        { "alias": "مجموعة القانون الجنائي", "kind": "FULL_TITLE_AR" },
-        { "alias": "Code penal", "kind": "FULL_TITLE_FR", "language": "FR" }
+        {
+          "alias": "ق.ج",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "مجموعة القانون الجنائي",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
+          "alias": "Code penal",
+          "kind": "FULL_TITLE_FR",
+          "language": "FR"
+        }
       ]
     },
     {
@@ -60,9 +111,19 @@
       "officialReference": "القانون رقم 22.01 الصادر بتنفيذه الظهير الشريف رقم 1.02.255 (3 أكتوبر 2002)",
       "description": "قواعد البحث والتحقيق والمحاكمة وطرق الطعن في المادة الجنائية.",
       "aliases": [
-        { "alias": "ق.م.ج", "kind": "ABBREVIATION_AR" },
-        { "alias": "المسطرة الجنائية", "kind": "ABBREVIATION_AR" },
-        { "alias": "CPP", "kind": "ABBREVIATION_FR", "language": "FR" }
+        {
+          "alias": "ق.م.ج",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "المسطرة الجنائية",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "CPP",
+          "kind": "ABBREVIATION_FR",
+          "language": "FR"
+        }
       ]
     },
     {
@@ -76,8 +137,14 @@
       "officialReference": "القانون رقم 15.95 الصادر بتنفيذه الظهير الشريف رقم 1.96.83 (فاتح غشت 1996)",
       "description": "التاجر والأصل التجاري والعقود التجارية وصعوبات المقاولة.",
       "aliases": [
-        { "alias": "القانون التجاري", "kind": "ABBREVIATION_AR" },
-        { "alias": "القانون رقم 15.95", "kind": "INTERNAL_CODE" }
+        {
+          "alias": "القانون التجاري",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "القانون رقم 15.95",
+          "kind": "INTERNAL_CODE"
+        }
       ]
     },
     {
@@ -91,9 +158,19 @@
       "officialReference": "القانون رقم 70.03 الصادر بتنفيذه الظهير الشريف رقم 1.04.22 (3 فبراير 2004)",
       "description": "الزواج والطلاق والنسب والنفقة والولاية والإرث.",
       "aliases": [
-        { "alias": "مدونة الأسرة المغربية", "kind": "FULL_TITLE_AR" },
-        { "alias": "القانون رقم 70.03", "kind": "INTERNAL_CODE" },
-        { "alias": "Moudawana", "kind": "ABBREVIATION_FR", "language": "FR" }
+        {
+          "alias": "مدونة الأسرة المغربية",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
+          "alias": "القانون رقم 70.03",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "Moudawana",
+          "kind": "ABBREVIATION_FR",
+          "language": "FR"
+        }
       ]
     },
     {
@@ -107,8 +184,14 @@
       "officialReference": "القانون رقم 65.99 الصادر بتنفيذه الظهير الشريف رقم 1.03.194 (11 شتنبر 2003)",
       "description": "عقد الشغل وشروط العمل والفصل والتعويضات ونزاعات الشغل.",
       "aliases": [
-        { "alias": "قانون الشغل", "kind": "ABBREVIATION_AR" },
-        { "alias": "القانون رقم 65.99", "kind": "INTERNAL_CODE" }
+        {
+          "alias": "قانون الشغل",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "القانون رقم 65.99",
+          "kind": "INTERNAL_CODE"
+        }
       ]
     },
     {
@@ -122,8 +205,14 @@
       "officialReference": "القانون رقم 17.95",
       "description": "تأسيس شركات المساهمة وأجهزتها ورأسمالها وتحولها وحلها.",
       "aliases": [
-        { "alias": "القانون رقم 17.95", "kind": "INTERNAL_CODE" },
-        { "alias": "قانون شركة المساهمة", "kind": "FULL_TITLE_AR" }
+        {
+          "alias": "القانون رقم 17.95",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "قانون شركة المساهمة",
+          "kind": "FULL_TITLE_AR"
+        }
       ]
     },
     {
@@ -137,9 +226,19 @@
       "officialReference": "القانون رقم 5.96",
       "description": "شركة التضامن والتوصية والشركة ذات المسؤولية المحدودة وشركة المحاصة.",
       "aliases": [
-        { "alias": "القانون رقم 5.96", "kind": "INTERNAL_CODE" },
-        { "alias": "قانون الشركة ذات المسؤولية المحدودة", "kind": "ABBREVIATION_AR" },
-        { "alias": "SARL", "kind": "ABBREVIATION_FR", "language": "FR" }
+        {
+          "alias": "القانون رقم 5.96",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "قانون الشركة ذات المسؤولية المحدودة",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "SARL",
+          "kind": "ABBREVIATION_FR",
+          "language": "FR"
+        }
       ]
     },
     {
@@ -153,8 +252,14 @@
       "officialReference": "القانون رقم 67.12",
       "description": "تنظيم العلاقات التعاقدية بين المكري والمكتري في المحلات المعدة للسكنى أو للاستعمال المهني.",
       "aliases": [
-        { "alias": "القانون رقم 67.12", "kind": "INTERNAL_CODE" },
-        { "alias": "قانون الكراء السكني", "kind": "ABBREVIATION_AR" }
+        {
+          "alias": "القانون رقم 67.12",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "قانون الكراء السكني",
+          "kind": "ABBREVIATION_AR"
+        }
       ]
     },
     {
@@ -168,8 +273,14 @@
       "officialReference": "القانون رقم 49.16",
       "description": "كراء العقارات أو المحلات المخصصة للاستعمال التجاري أو الصناعي أو الحرفي.",
       "aliases": [
-        { "alias": "القانون رقم 49.16", "kind": "INTERNAL_CODE" },
-        { "alias": "كراء المحلات التجارية", "kind": "ABBREVIATION_AR" }
+        {
+          "alias": "القانون رقم 49.16",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "كراء المحلات التجارية",
+          "kind": "ABBREVIATION_AR"
+        }
       ]
     },
     {
@@ -183,8 +294,14 @@
       "officialReference": "القانون رقم 39.08 الصادر بتنفيذه الظهير الشريف رقم 1.11.178 (22 نونبر 2011)",
       "description": "الملكية العقارية والحقوق العينية الأصلية والتبعية.",
       "aliases": [
-        { "alias": "القانون رقم 39.08", "kind": "INTERNAL_CODE" },
-        { "alias": "الحقوق العينية", "kind": "ABBREVIATION_AR" }
+        {
+          "alias": "القانون رقم 39.08",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "الحقوق العينية",
+          "kind": "ABBREVIATION_AR"
+        }
       ]
     },
     {
@@ -198,8 +315,14 @@
       "officialReference": "ظهير 12 غشت 1913 كما تم تغييره وتتميمه بالقانون رقم 14.07",
       "description": "مسطرة التحفيظ العقاري والرسوم العقارية والتعرضات.",
       "aliases": [
-        { "alias": "القانون رقم 14.07", "kind": "INTERNAL_CODE" },
-        { "alias": "التحفيظ العقاري", "kind": "ABBREVIATION_AR" }
+        {
+          "alias": "القانون رقم 14.07",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "التحفيظ العقاري",
+          "kind": "ABBREVIATION_AR"
+        }
       ]
     },
     {
@@ -214,8 +337,14 @@
       "officialReference": "القانون رقم 53.95",
       "description": "نُسخ ابتداء من 23 غشت 2026 بمقتضى المادة 644 من القانون رقم 58.25 المتعلق بالمسطرة المدنية، ويحتفظ به مرجعا تاريخيا فقط.",
       "aliases": [
-        { "alias": "القانون رقم 53.95", "kind": "INTERNAL_CODE" },
-        { "alias": "قانون المحاكم التجارية", "kind": "ABBREVIATION_AR" }
+        {
+          "alias": "القانون رقم 53.95",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "قانون المحاكم التجارية",
+          "kind": "ABBREVIATION_AR"
+        }
       ]
     },
     {
@@ -229,8 +358,14 @@
       "officialReference": "القانون رقم 38.15",
       "description": "تنظيم المحاكم ودرجات التقاضي وتشكيل الهيئات القضائية.",
       "aliases": [
-        { "alias": "القانون رقم 38.15", "kind": "INTERNAL_CODE" },
-        { "alias": "التنظيم القضائي", "kind": "ABBREVIATION_AR" }
+        {
+          "alias": "القانون رقم 38.15",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "التنظيم القضائي",
+          "kind": "ABBREVIATION_AR"
+        }
       ]
     },
     {
@@ -244,8 +379,48 @@
       "officialReference": "القانون رقم 28.08",
       "description": "شروط ممارسة مهنة المحاماة وواجبات المحامي والتأديب.",
       "aliases": [
-        { "alias": "القانون رقم 28.08", "kind": "INTERNAL_CODE" },
-        { "alias": "قانون المحاماة", "kind": "ABBREVIATION_AR" }
+        {
+          "alias": "القانون رقم 28.08",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "قانون المحاماة",
+          "kind": "ABBREVIATION_AR"
+        }
+      ]
+    },
+    {
+      "code": "HUISSIER",
+      "nameAr": "قانون مهنة المفوضين القضائيين",
+      "nameFr": "Loi organisant la profession d'huissier de justice",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "بوابة عدالة — وزارة العدل",
+      "officialSourceUrl": "https://adala.justice.gov.ma/",
+      "officialReference": "القانون رقم 46.21 الصادر بتنفيذه الظهير الشريف رقم 1.25.49 (6 يونيو 2025)",
+      "description": "تنظيم مهنة المفوضين القضائيين واختصاصاتهم في التبليغ والتنفيذ وإنجاز المعاينات والمحاضر.",
+      "aliases": [
+        {
+          "alias": "القانون رقم 46.21",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "قانون المفوضين القضائيين",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "قانون تنظيم مهنة المفوضين القضائيين",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
+          "alias": "المفوضون القضائيون",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "Loi 46.21",
+          "kind": "INTERNAL_CODE",
+          "language": "FR"
+        }
       ]
     }
   ]

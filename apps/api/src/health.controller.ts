@@ -1,4 +1,4 @@
-import { validateRuntimeEnv } from "@dossier-calm/config";
+import { validateRuntimeEnv } from "@defaa/config";
 import { Controller, Get, Res } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
 import { checkTcpDependency } from "./dependency-checks.js";

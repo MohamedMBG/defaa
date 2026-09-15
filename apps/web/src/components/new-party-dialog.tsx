@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { PartyCreate } from "@dossier-calm/contracts";
+import type { PartyCreate } from "@defaa/contracts";
 import { useState } from "react";
 import { toast } from "sonner";
 

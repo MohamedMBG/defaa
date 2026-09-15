@@ -5,12 +5,12 @@ import {
   type PartyDuplicateSignal,
   type PartyRole,
   type PartyType,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 /**
  * The single mapping from backend party vocabularies to the Arabic catalogue.
  *
- * The vocabularies themselves come from `@dossier-calm/contracts` — the same
+ * The vocabularies themselves come from `@defaa/contracts` — the same
  * source the API and the database enums use — so a role added there surfaces
  * here instead of drifting into a hand-maintained second list. Nothing in the UI
  * may switch on a raw type or role string; every component resolves its label

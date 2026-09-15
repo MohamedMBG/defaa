@@ -45,10 +45,11 @@ import {
   DocumentUploadDialog,
   formatDocumentSize,
 } from "@/components/document-upload-dialog";
-import { taskUrgency, type DocumentSource } from "@dossier-calm/contracts";
+import { taskUrgency, type DocumentSource } from "@defaa/contracts";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InvoicesTab } from "@/components/invoices-tab";
 import { DossierAccessRulesPanel } from "@/components/dossier-access-rules-panel";
+import { ProceduralDocumentWorkspace } from "@/components/procedural-document-workspace";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -73,12 +74,12 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/dossiers/$id")({
   head: ({ params }) => ({
     meta: [
-      { title: `الملف ${params.id} — موكل` },
+      { title: `الملف ${params.id} — دفاع` },
       {
         name: "description",
         content: `نظرة عامة على الملف ${params.id}: الجلسات والآجال والوثائق والمهام.`,
       },
-      { property: "og:title", content: `الملف ${params.id} — موكل` },
+      { property: "og:title", content: `الملف ${params.id} — دفاع` },
       { property: "og:description", content: "فهم الملف في دقيقة واحدة." },
     ],
   }),
@@ -683,6 +684,8 @@ export function DossierPage() {
           </TabsContent>
 
           <TabsContent value="documents" className="mt-6">
+            <ProceduralDocumentWorkspace dossierId={id} />
+            <div className="h-6" aria-hidden="true" />
             <Panel padded={false}>
               <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
                 <span className="text-xs text-muted-foreground">

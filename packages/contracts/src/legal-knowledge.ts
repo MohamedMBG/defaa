@@ -133,6 +133,7 @@ export const legalReferenceSchema = z.object({
   lawCode: z.string().min(1).optional(),
   /** Western-digit article number as written, e.g. `230` or `12-3`. */
   articleNumber: z.string().min(1).optional(),
+  provisionType: z.enum(["فصل", "مادة"]).optional(),
 });
 
 export type LegalReference = z.infer<typeof legalReferenceSchema>;
@@ -171,6 +172,13 @@ export const legalCitationSchema = z.object({
   publicationDate: z.string().optional(),
   version: z.number().int().positive(),
   versionLabel: z.string().min(1).optional(),
+  sourceTitle: z.string().optional(),
+  consolidationDate: z.string().optional(),
+  retrievedAt: z.string().optional(),
+  sourceSha256: z.string().optional(),
+  currencyStatus: z.enum(["unconfirmed"]).optional(),
+  pageStart: z.number().int().positive().optional(),
+  pageEnd: z.number().int().positive().optional(),
   language: legalLanguageSchema,
   /** Final rerank score in [0,1]. Comparative only; not a confidence measure. */
   score: z.number().min(0).max(1),
@@ -203,6 +211,20 @@ export const legalAnswerSchema = z.object({
 
 export type LegalAnswer = z.infer<typeof legalAnswerSchema>;
 
+/**
+ * Prior turns help resolve follow-up questions ("what should I do next?").
+ * They are context only, never legal evidence; the answer still has to cite
+ * sources retrieved for this request.
+ */
+export const legalConversationTurnSchema = z
+  .object({
+    role: z.enum(["user", "assistant"]),
+    content: z.string().trim().min(1).max(600),
+  })
+  .strict();
+
+export type LegalConversationTurn = z.infer<typeof legalConversationTurnSchema>;
+
 // ---------------------------------------------------------------------------
 // Request
 // ---------------------------------------------------------------------------
@@ -226,6 +248,8 @@ export const legalAskSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "asOfDate must be an ISO date (YYYY-MM-DD)")
       .optional(),
+    /** Bounded prior turns for legal follow-ups; never used as a source. */
+    conversation: z.array(legalConversationTurnSchema).max(6).optional(),
   })
   .strict();
 

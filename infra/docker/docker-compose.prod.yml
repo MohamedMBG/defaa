@@ -21,17 +21,17 @@
 # goes to a real relay, and no stateful service is reachable from outside the
 # Docker network.
 
-name: dossier-calm
+name: defaa
 
 # Persistent host journal; configure forwarding before accepting client data.
 x-logging: &durable-logs
   driver: journald
   options:
-    tag: "dossier-calm/{{.Name}}"
+    tag: "defaa/{{.Name}}"
 
 x-app-env: &app-env
   NODE_ENV: production
-  APP_NAME: ${APP_NAME:-dossier-calm}
+  APP_NAME: ${APP_NAME:-defaa}
   APP_VERSION: ${APP_VERSION:?set APP_VERSION to the deployed release}
   APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL to the public https URL}
   LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -42,7 +42,7 @@ x-app-env: &app-env
   SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET to at least 32 random characters}
   AUTH_SESSIONS_ENABLED: "true"
   NATIVE_AUTH_ENABLED: "true"
-  SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-dossier_calm_session}
+  SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-defaa_session}
   SESSION_COOKIE_SECURE: "true"
   SESSION_COOKIE_SAME_SITE: ${SESSION_COOKIE_SAME_SITE:-lax}
   SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-28800}
@@ -68,7 +68,7 @@ x-app-env: &app-env
   # cites unverified law. Enable it only after a person has accepted the corpus,
   # per the delivery gate.
   LEGAL_RESEARCH_ENABLED: ${LEGAL_RESEARCH_ENABLED:-false}
-  LEGAL_RESEARCH_MODEL: ${LEGAL_RESEARCH_MODEL:-llama-3.3-70b-versatile}
+  LEGAL_RESEARCH_MODEL: ${LEGAL_RESEARCH_MODEL:-openai/gpt-oss-120b}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
   GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
   EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-none}
@@ -176,7 +176,7 @@ services:
   # traffic. `migrate deploy` never generates or resets; it applies what is in
   # packages/database/prisma/migrations and stops on a mismatch.
   migrate:
-    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/dossier-calm}/api:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/defaa}/api:${IMAGE_TAG:-local}
     build:
       context: ../..
       dockerfile: infra/docker/api.Dockerfile
@@ -202,7 +202,7 @@ services:
         condition: service_healthy
 
   api:
-    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/dossier-calm}/api:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/defaa}/api:${IMAGE_TAG:-local}
     build:
       context: ../..
       dockerfile: infra/docker/api.Dockerfile
@@ -235,7 +235,7 @@ services:
       retries: 10
 
   worker:
-    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/dossier-calm}/worker:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/defaa}/worker:${IMAGE_TAG:-local}
     build:
       context: ../..
       dockerfile: infra/docker/worker.Dockerfile
@@ -252,7 +252,7 @@ services:
         condition: service_healthy
 
   web:
-    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/dossier-calm}/web:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-ghcr.io/mohamedmbg/defaa}/web:${IMAGE_TAG:-local}
     build:
       context: ../..
       dockerfile: infra/docker/web.Dockerfile

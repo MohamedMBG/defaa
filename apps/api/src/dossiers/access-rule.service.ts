@@ -13,7 +13,7 @@ import {
   hasPermission,
   isAccessRuleEffectiveAt,
   validateAccessRuleWindow,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 

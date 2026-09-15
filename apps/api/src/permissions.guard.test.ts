@@ -1,4 +1,4 @@
-import type { AuthzSubject, FunctionalPermission } from "@dossier-calm/contracts";
+import type { AuthzSubject, FunctionalPermission } from "@defaa/contracts";
 import type { ExecutionContext } from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-import type { PartyRole } from "@dossier-calm/contracts";
+import type { PartyRole } from "@defaa/contracts";
 
 /**
  * Pure form state for a party's involvement in ONE file: the legal role, whether

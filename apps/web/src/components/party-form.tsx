@@ -1,4 +1,4 @@
-import { isEntityPartyType, type PartyType } from "@dossier-calm/contracts";
+import { isEntityPartyType, type PartyType } from "@defaa/contracts";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { PARTY_TYPE_OPTIONS, nameFieldKey, partyTypeKey } from "@/lib/party-labe
  * commercial registration, ICE, and legal representative. The API rejects the
  * wrong identifier for a type, so offering it would only invite a 422.
  *
- * Validation is `partyCreateSchema` from `@dossier-calm/contracts` — the exact
+ * Validation is `partyCreateSchema` from `@defaa/contracts` — the exact
  * schema the API parses with, so the client cannot drift into accepting
  * something the server refuses.
  */

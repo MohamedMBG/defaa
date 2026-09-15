@@ -1,4 +1,4 @@
-import type { PartyRole, PartyType } from "@dossier-calm/contracts";
+import type { PartyRole, PartyType } from "@defaa/contracts";
 
 import { StatusChip } from "@/components/status-chip";
 import { useI18n } from "@/lib/i18n";

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { AuthzSubject } from "@dossier-calm/contracts";
+import type { AuthzSubject } from "@defaa/contracts";
 
 import type { ApiAuthorizationContext } from "./authorization.js";
 

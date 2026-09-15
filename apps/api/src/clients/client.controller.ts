@@ -4,7 +4,7 @@ import {
   clientListQuerySchema,
   clientUpdateSchema,
   type ClientValidationIssue,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

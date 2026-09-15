@@ -2,6 +2,55 @@
 
 ## Unreleased
 
+- Added a deterministic Arabic RTL workflow inside each dossier for طلبات
+  التبليغ والتنفيذ. Lawyers can choose a notification copy, executory copy, or
+  combined copy request, review prefilled dossier and decision data, save a
+  versioned draft, approve it, preview the A4 form, and download or print PDF
+  and editable Word output. Requests are tenant- and dossier-permission gated,
+  audited, and retained in dossier history.
+
+- Copy-request forms now keep the current preparation visible while typed values
+  are validated, and prefill applicant details from the dossier's firm client
+  when available. Each value remains editable for that document only.
+
+- Fixed draft saving under the tenant database role. Generated-document history
+  now resolves the creator's display name outside the tenant transaction, so
+  saving a request no longer fails with a database permission error on the
+  global identity table.
+
+- Rebranded the product, workspace packages, deployment configuration, login
+  theme, generated exports, and GitHub repository as DEFAA. New cabinet
+  licences use the `DEFAA1`/`defaa` identity; valid legacy licences remain
+  verifiable for their existing cabinet and expiry term.
+
+- Asking for a provision by its number now returns the provision. «أعطني نص
+  الفصل 230 من قانون الالتزامات والعقود» is answered from the stored official
+  wording, quoted whole with its source and version line, without asking a model
+  to reproduce law it half-remembers; research questions still go through the
+  grounded pipeline. The same question is understood written as ق.ل.ع، ق ل ع،
+  بالأرقام العربية، or by catalogue code. A number the corpus does not hold now
+  says which of the two things went wrong — the law was not recognised, or the
+  law was recognised and the text is not stored — instead of asking the user to
+  name a law they already named.
+
+- The legal assistant now opens in an explicit Moroccan-law analysis mode. It
+  can analyze anonymized facts, separate known facts from assumptions and
+  missing information, and suggest source-supported next steps with citations.
+  Up to six prior chat messages clarify follow-up questions but are not treated
+  as legal evidence; neither chat nor stored dossiers are changed. Product-use
+  guidance remains available as a separate mode.
+
+- قانون الالتزامات والعقود joins the corpus: 1,311 provisions parsed from the
+  Ministry's consolidated text, with source checksum and page references. Its
+  transcription remains `IMPORTED_UNVERIFIED` until compared article by
+  article; the version line also states that later amendments have not been
+  verified.
+
+- Fixed the legal assistant answering nothing at all: its default model,
+  `llama-3.3-70b-versatile`, had been decommissioned by Groq, so every research
+  question failed with a provider 404. The default is now
+  `openai/gpt-oss-120b`.
+
 - Closed every open dependency advisory before delivery: `qs`, which parses
   every query string the API receives, is pinned to 6.16.0 or later through an
   override, and the build tooling (`vitest`, `turbo`) is on its patched
@@ -15,11 +64,12 @@
   The harness supports Windows paths and starts its own isolated application
   servers. Production deployment acceptance remains a separate delivery gate.
 
-- Moroccan legal corpus: six codes are now stored under
+- Moroccan legal corpus: eight codes are now stored under
   `legal-data/legislation/` instead of the catalogue alone, so the assistant
-  answers from real text for family law, civil procedure, real rights, judicial
-  organisation, and the two lease laws. Every article is `IMPORTED_UNVERIFIED`
-  and the screen says so; the other ten catalogued codes still return a
+  answers from real text for obligations and contracts, civil procedure, family
+  law, real rights, judicial organisation, judicial officers, and two lease
+  laws. Every article is `IMPORTED_UNVERIFIED` and the screen says so; the other
+  nine catalogued codes still return a
   knowledge gap.
 - CI builds the api, worker, and web container images on every pull request, and
   publishes them to `ghcr.io` for `main` and every `v*` tag. The production host
@@ -328,7 +378,7 @@ surfaces remain explicitly fictional or incomplete.
   preserving the middleware's existing policy that leaves that refusal to the
   guard's `403`. No session id, token, OIDC claim, email, other membership, or
   internal column is returned, and the shared `sessionIdentitySchema` in
-  `@dossier-calm/contracts` is `.strict()` so the shape cannot grow silently.
+  `@defaa/contracts` is `.strict()` so the shape cannot grow silently.
   No permission was added, no preset widened, no model, migration, RLS policy, or
   database grant changed.
 
@@ -540,7 +590,7 @@ surfaces remain explicitly fictional or incomplete.
   the same **الصفة في الملف** + **موكل المكتب** step. Removing a party from a
   file unlinks it and says so — the party record is never deleted. Party types
   and legal roles resolve through one mapping over the `PARTY_TYPES`/`PARTY_ROLES`
-  vocabularies in `@dossier-calm/contracts`, and the create form validates with
+  vocabularies in `@defaa/contracts`, and the create form validates with
   the same `partyCreateSchema` the API parses with, so the client cannot accept
   what the server refuses. Reads are gated on `party.view` and writes on
   `party.manage`; a party's related files — and the count derived from them — are
@@ -687,20 +737,20 @@ surfaces remain explicitly fictional or incomplete.
   per-cabinet isolation, fail-closed behaviour when unscoped, and `WITH CHECK`
   rejection of cross-cabinet writes. CI now runs a Postgres service and applies
   migrations so the isolation test executes on every pull request.
-- Pure authorization core in `@dossier-calm/contracts`: functional permission
+- Pure authorization core in `@defaa/contracts`: functional permission
   vocabulary, role-preset default grants, dossier access modes, and
   `hasPermission` / `canAccessDossier` / `canPerformOnDossier` evaluation with
   auditable deny reasons (explicit-deny precedence, restricted-dossier allow
   requirement, owner emergency access).
-- Team membership administration policy in `@dossier-calm/contracts`: strict
+- Team membership administration policy in `@defaa/contracts`: strict
   update schema, mass-assignment rejection, self-modification denial, required
   `team.manage_roles` / `team.manage_access` gates, owner-preset protection, and
   unheld-permission grant checks.
-- Team invitation policy in `@dossier-calm/contracts`: strict invitation payload
+- Team invitation policy in `@defaa/contracts`: strict invitation payload
   schema, preset/explicit grant seeding, `team.invite` requirement, owner-preset
   protection, no-escalation grant checks, and an INVITED → ACTIVE acceptance
   guard that binds acceptance to the invited email.
-- Per-dossier access-rule policy in `@dossier-calm/contracts`: strict
+- Per-dossier access-rule policy in `@defaa/contracts`: strict
   allow/deny input schema (required audit reason, validity window), a
   `team.manage_access` gate, self-access denial, and an
   `isAccessRuleEffectiveAt` validity-window evaluator so expired allows/denies
@@ -709,7 +759,7 @@ surfaces remain explicitly fictional or incomplete.
   functional-permission denials, and dossier-access denials to standard
   problem-details responses, including non-disclosing `404` responses for
   inaccessible dossiers.
-- OIDC/session runtime configuration guard in `@dossier-calm/config`, including
+- OIDC/session runtime configuration guard in `@defaa/config`, including
   disabled-by-default local sessions, required issuer/client/session settings
   when enabled, and production HTTPS/secure-cookie validation.
 - pnpm/Turborepo workspace foundation with `apps/web`, `apps/api`,
@@ -742,7 +792,7 @@ surfaces remain explicitly fictional or incomplete.
   إظهار الروابط الرسمية المتحققة. لا تُرسل أسئلة تتضمن بيانات ملف أو موكل أو
   معرّفات شخصية، ولا يعرض المساعد رأياً قانونياً مخصصاً أو سنداً غير متحقق.
 
-- الهوية البصرية: اعتماد شعار MOWAKIL البحري على الخلفيات الفاتحة والشعار
+- الهوية البصرية: اعتماد شعار DEFAA البحري على الخلفيات الفاتحة والشعار
   الأبيض على الخلفيات الداكنة في واجهة التطبيق.
 
 - Moved the existing frontend prototype into `apps/web`.
@@ -798,4 +848,4 @@ surfaces remain explicitly fictional or incomplete.
 
 ## Unreleased
 
-- Refined the app-shell branding so the Arabic-first MOWAKIL lockup is the primary visual anchor and the approved flat symbol is used at small sizes.
+- Refined the app-shell branding so the Arabic-first DEFAA lockup is the primary visual anchor and the approved flat symbol is used at small sizes.

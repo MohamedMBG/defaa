@@ -1,5 +1,5 @@
 {
-  "name": "dossier-calm",
+  "name": "defaa",
   "private": true,
   "packageManager": "pnpm@10.33.1",
   "engines": {
@@ -7,12 +7,12 @@
     "pnpm": ">=10.33.1 <11"
   },
   "scripts": {
-    "license": "pnpm --filter @dossier-calm/contracts build && pnpm --filter @dossier-calm/api license",
-    "dev": "node --env-file-if-exists=.env infra/scripts/dev-infra.mjs && turbo dev --parallel",
+    "license": "pnpm --filter @defaa/contracts build && pnpm --filter @defaa/api license",
+    "dev": "node --env-file-if-exists=.env infra/scripts/dev-infra.mjs && turbo dev",
     "dev:infra": "node --env-file-if-exists=.env infra/scripts/dev-infra.mjs",
-    "dev:web": "pnpm --filter @dossier-calm/web dev",
-    "dev:api": "pnpm --filter @dossier-calm/api dev",
-    "dev:worker": "pnpm --filter @dossier-calm/worker dev",
+    "dev:web": "pnpm --filter @defaa/web dev",
+    "dev:api": "pnpm --filter @defaa/api dev",
+    "dev:worker": "pnpm --filter @defaa/worker dev",
     "build": "turbo build",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
@@ -22,17 +22,17 @@
     "infra:up": "docker compose --env-file .env -f infra/docker/docker-compose.yml up -d",
     "infra:down": "docker compose --env-file .env -f infra/docker/docker-compose.yml down",
     "infra:logs": "docker compose --env-file .env -f infra/docker/docker-compose.yml logs --tail 100",
-    "db:generate": "pnpm --filter @dossier-calm/database prisma:generate",
-    "db:migrate": "pnpm --filter @dossier-calm/database prisma:migrate",
-    "db:seed": "pnpm --filter @dossier-calm/api seed:dev",
+    "db:generate": "pnpm --filter @defaa/database prisma:generate",
+    "db:migrate": "pnpm --filter @defaa/database prisma:migrate",
+    "db:seed": "pnpm --filter @defaa/api seed:dev",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm legal:fetch:test && pnpm build",
     "ci": "pnpm run check",
-    "test:e2e": "pnpm --filter @dossier-calm/e2e e2e",
-    "legal:ingest": "pnpm --filter @dossier-calm/api legal:ingest",
+    "test:e2e": "pnpm --filter @defaa/e2e e2e",
+    "legal:ingest": "pnpm --filter @defaa/api legal:ingest",
     "legal:fetch": "node infra/scripts/legal-fetch.mjs",
     "legal:fetch:test": "node --test infra/scripts/legal-fetch.test.mjs",
-    "legal:reindex": "pnpm --filter @dossier-calm/api legal:reindex",
-    "legal:verify": "pnpm --filter @dossier-calm/api legal:verify"
+    "legal:reindex": "pnpm --filter @defaa/api legal:reindex",
+    "legal:verify": "pnpm --filter @defaa/api legal:verify"
   },
   "devDependencies": {
     "pdfjs-dist": "^6.3.289",

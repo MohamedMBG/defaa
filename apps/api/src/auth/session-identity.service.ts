@@ -1,4 +1,4 @@
-import type { FunctionalPermission, SessionIdentity } from "@dossier-calm/contracts";
+import type { FunctionalPermission, SessionIdentity } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../prisma.service.js";

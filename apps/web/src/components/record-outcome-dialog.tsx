@@ -2,7 +2,7 @@ import {
   HEARING_RESULT_STATUSES,
   hearingResultSchema,
   type HearingResultStatus,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";

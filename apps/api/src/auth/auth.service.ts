@@ -1,12 +1,8 @@
-import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { AuthSessionConfig } from "@defaa/config";
 import { Inject, Injectable } from "@nestjs/common";
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import {
-  FUNCTIONAL_PERMISSIONS,
-  type NativeLoginInput,
-  type SignupInput,
-} from "@dossier-calm/contracts";
+import { FUNCTIONAL_PERMISSIONS, type NativeLoginInput, type SignupInput } from "@defaa/contracts";
 
 import { PrismaService } from "../prisma.service.js";
 import { InvitationService } from "../team/invitation.service.js";

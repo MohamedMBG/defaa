@@ -157,6 +157,13 @@ alter the law another firm is answered from.
 
 ## Current state
 
-`legislation/` and `jurisprudence/` ship **empty**. Populating them requires
-official source documents that have to be obtained and reviewed by a person; see
+The current `legislation/` tree contains texts for eight codes: `DOC`, `CPC`,
+`BAIL_COM`, `BAIL_HAB`, `DR`, `HUISSIER`, `MOUDAWANA`, and `OJ`.
+`jurisprudence/` is empty. The eight legislation manifests are marked
+`IMPORTED_UNVERIFIED`: the publisher is official, but a person has not verified
+the transcription against the official publication article by article. Ingested
+citations carry that warning. `pnpm legal:verify` currently parses all eight
+documents without errors; this checks format and article boundaries, not the
+accuracy or continuing currency of every provision. Check official sources and
+update a manifest only after review. See
 `docs/architecture/moroccan-legal-knowledge-base.md` for the full runbook.

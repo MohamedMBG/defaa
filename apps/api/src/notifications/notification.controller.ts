@@ -1,4 +1,4 @@
-import { notificationListQuerySchema, notificationReadSchema } from "@dossier-calm/contracts";
+import { notificationListQuerySchema, notificationReadSchema } from "@defaa/contracts";
 import { Body, Controller, Get, HttpCode, Param, Patch, Query, Req } from "@nestjs/common";
 
 import { RequirePermission } from "../permissions.guard.js";

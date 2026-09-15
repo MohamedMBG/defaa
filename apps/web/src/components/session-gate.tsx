@@ -8,7 +8,7 @@ import { loginNative } from "@/lib/api/session";
 import { useSession } from "@/hooks/use-session";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { MowakilMark } from "@/components/brand";
+import { DefaaMark } from "@/components/brand";
 
 /** Reads `?auth_error=` once on mount and strips it from the visible URL. */
 function useAuthErrorKey(): AuthErrorMessageKey | null {
@@ -45,7 +45,7 @@ function LoadingScreen() {
         aria-live="polite"
         className="flex flex-col items-center gap-4 text-muted-foreground"
       >
-        <MowakilMark className="h-14 w-14" />
+        <DefaaMark className="h-14 w-14" />
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-teal" />
         <span className="text-sm">{t("auth.loading.title")}</span>
       </div>
@@ -87,7 +87,7 @@ function LoginScreen() {
 
   return (
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-navy px-12 py-14 text-navy-foreground lg:flex lg:flex-col lg:justify-between">
+      <aside className="relative hidden overflow-hidden bg-navy px-12 py-14 text-navy-foreground lg:flex lg:flex-col lg:justify-between xl:px-16 xl:py-16">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
@@ -96,18 +96,19 @@ function LoginScreen() {
               "radial-gradient(110% 80% at 100% 0%, color-mix(in oklab, var(--teal) 45%, transparent) 0%, transparent 60%), radial-gradient(80% 60% at 0% 100%, color-mix(in oklab, var(--gold) 14%, transparent) 0%, transparent 60%)",
           }}
         />
-        <div className="relative flex items-center gap-3">
-          <MowakilMark className="h-28 w-28" />
-          <div>
-            <p className="text-display text-2xl leading-none">{t("app.brand")}</p>
-            <p className="text-wordmark-latin mt-1.5 text-[10px] text-navy-muted">
-              {t("app.brand.latin")}
-            </p>
+        <div className="relative">
+          <div className="w-fit max-w-full rounded-3xl border border-white/15 bg-white/[0.07] p-5 shadow-2xl shadow-black/20 backdrop-blur-sm">
+            <DefaaMark className="h-32 w-72 max-w-full" variant="white" />
           </div>
         </div>
 
-        <div className="relative">
-          <h2 className="text-display max-w-md text-3xl leading-snug">{t("auth.login.pitch")}</h2>
+        <div className="relative max-w-md border-r-2 border-gold pr-6">
+          <p className="text-wordmark-latin text-xs tracking-[0.24em] text-gold">
+            {t("app.brand.latin")}
+          </p>
+          <h2 className="text-display mt-4 text-3xl leading-snug xl:text-4xl">
+            {t("auth.login.pitch")}
+          </h2>
           <ul className="mt-8 space-y-4">
             {LOGIN_HIGHLIGHTS.map(({ icon: Icon, key }) => (
               <li key={key} className="flex items-center gap-3 text-sm text-navy-foreground/85">
@@ -125,17 +126,9 @@ function LoginScreen() {
 
       <main className="flex min-h-screen items-center justify-center px-4 py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex flex-col items-center gap-3 text-center lg:hidden">
-            <MowakilMark className="h-24 w-24" />
-            <div>
-              <h1 className="text-display text-3xl leading-none text-foreground">
-                {t("app.brand")}
-              </h1>
-              <p className="text-wordmark-latin mt-2 text-[10px] text-muted-foreground">
-                {t("app.brand.latin")}
-              </p>
-              <p className="mt-2 text-sm text-muted-foreground">{t("app.brand.sub")}</p>
-            </div>
+          <div className="mb-8 flex flex-col items-center gap-4 text-center lg:hidden">
+            <DefaaMark className="h-24 w-56 max-w-full" variant="navy" />
+            <p className="max-w-xs text-sm text-muted-foreground">{t("app.brand.sub")}</p>
           </div>
 
           <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">

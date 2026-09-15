@@ -4,7 +4,7 @@ After=docker.service network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/srv/dossier-calm
+WorkingDirectory=/srv/defaa
 ExecStart=/bin/bash infra/docker/monitor.sh
 TimeoutStartSec=240
 UMask=0077

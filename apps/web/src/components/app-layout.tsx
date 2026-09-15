@@ -39,7 +39,7 @@ import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/hooks/use-session";
 import { NewMenu } from "./new-menu";
 import { GlobalSearch, useCommandK } from "./global-search";
-import { MowakilMark } from "./brand";
+import { DefaaMark } from "./brand";
 import { Menu } from "lucide-react";
 import { listNotifications, setNotificationRead } from "@/lib/api/notifications";
 import { can } from "@/lib/session";
@@ -99,7 +99,7 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
   return (
     <div className={collapsed ? "flex items-center justify-center px-4 py-6" : "px-6 py-6"}>
       <div className={collapsed ? "flex h-12 w-12 items-center justify-center" : "block"}>
-        <MowakilMark
+        <DefaaMark
           className={
             collapsed
               ? "h-12 w-12 shrink-0 object-cover"

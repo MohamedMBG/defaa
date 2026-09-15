@@ -1,4 +1,4 @@
-import { type DocumentSource } from "@dossier-calm/contracts";
+import { type DocumentSource } from "@defaa/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileText, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";

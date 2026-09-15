@@ -1,4 +1,4 @@
-import type { CasePartyCreate, CasePartyUpdate } from "@dossier-calm/contracts";
+import type { CasePartyCreate, CasePartyUpdate } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 

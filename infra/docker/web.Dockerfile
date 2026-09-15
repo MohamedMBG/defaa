@@ -8,7 +8,7 @@
 # reverse proxy in front of both (infra/docker/Caddyfile) — the web server has
 # no proxy of its own outside `vite dev`.
 #
-#   docker build -f infra/docker/web.Dockerfile -t dossier-calm/web .
+#   docker build -f infra/docker/web.Dockerfile -t defaa/web .
 
 ARG NODE_VERSION=24.15.0
 
@@ -39,7 +39,7 @@ COPY . .
 # Turbo resolves the build order from the workspace graph: config,
 # observability, contracts, and the Prisma client all have to exist before this
 # package compiles, and listing them by hand is how that drifts.
-RUN pnpm exec turbo run build --filter=@dossier-calm/web
+RUN pnpm exec turbo run build --filter=@defaa/web
 
 # --- runtime ----------------------------------------------------------------
 # Nitro bundles its own dependencies into .output, so the runtime image carries

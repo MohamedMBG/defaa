@@ -83,7 +83,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `pnpm --filter @dossier-calm/web dev --port ${webPort} --strictPort --host 127.0.0.1`,
+      command: `pnpm --filter @defaa/web dev --port ${webPort} --strictPort --host 127.0.0.1`,
       cwd: repoRoot,
       url: baseURL,
       env: serverEnv,

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   PARTY_PAGE_SIZE_MAX,
+  PARTY_ROLES,
+  PARTY_ROLE_LABELS_AR,
   casePartyCreateSchema,
   casePartyUpdateSchema,
   isEntityPartyType,
@@ -243,5 +245,14 @@ describe("partyListQuerySchema", () => {
       page: 3,
       pageSize: 10,
     });
+  });
+});
+
+describe("PARTY_ROLE_LABELS_AR", () => {
+  it("names every role, so a generated document can never print a raw enum", () => {
+    for (const role of PARTY_ROLES) {
+      expect(PARTY_ROLE_LABELS_AR[role]).toBeTruthy();
+    }
+    expect(Object.keys(PARTY_ROLE_LABELS_AR)).toHaveLength(PARTY_ROLES.length);
   });
 });

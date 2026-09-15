@@ -4,7 +4,7 @@ import {
   FUNCTIONAL_PERMISSIONS,
   type FunctionalPermission,
   type MembershipStatus,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 const KNOWN_PERMISSIONS = new Set<string>(FUNCTIONAL_PERMISSIONS);
 

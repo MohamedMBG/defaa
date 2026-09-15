@@ -1,4 +1,4 @@
-import { sessionIdentitySchema, type SessionIdentity } from "@dossier-calm/contracts";
+import { sessionIdentitySchema, type SessionIdentity } from "@defaa/contracts";
 
 import { apiClient } from "./client";
 import { ApiError } from "./errors";

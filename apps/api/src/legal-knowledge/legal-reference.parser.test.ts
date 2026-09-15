@@ -23,6 +23,7 @@ describe("parseLegalReferences", () => {
       {
         referenceType: "article",
         articleNumber: "230",
+        provisionType: "فصل",
         law: "قانون الالتزامات والعقود",
         lawCode: "DOC",
       },
@@ -32,7 +33,13 @@ describe("parseLegalReferences", () => {
   it("reads the Arabic abbreviation written directly after the number", () => {
     // «الفصل 230 ق.ل.ع» has no connector; the abbreviation still has to resolve.
     expect(parseLegalReferences("ما معنى الفصل 230 ق.ل.ع؟", resolver)).toEqual([
-      { referenceType: "article", articleNumber: "230", law: "ق.ل.ع", lawCode: "DOC" },
+      {
+        referenceType: "article",
+        articleNumber: "230",
+        provisionType: "فصل",
+        law: "ق.ل.ع",
+        lawCode: "DOC",
+      },
     ]);
   });
 
@@ -47,6 +54,7 @@ describe("parseLegalReferences", () => {
       {
         referenceType: "article",
         articleNumber: "49",
+        provisionType: "مادة",
         law: "مدونة الأسرة",
         lawCode: "MOUDAWANA",
       },
@@ -58,7 +66,7 @@ describe("parseLegalReferences", () => {
     // rather than guessed; retrieval widens across codes and the reranker uses
     // the rest of the question.
     expect(parseLegalReferences("وماذا عن المادة 32؟", resolver)).toEqual([
-      { referenceType: "article", articleNumber: "32" },
+      { referenceType: "article", articleNumber: "32", provisionType: "مادة" },
     ]);
   });
 
@@ -117,7 +125,11 @@ describe("parseLegalReferences", () => {
     // «الفصل 230 يقول إن…» names no law. Treating "يقول إن" as one would send
     // retrieval after a law that was never mentioned.
     const [reference] = parseLegalReferences("الفصل 230 ينص على قاعدة مهمة", resolver);
-    expect(reference).toEqual({ referenceType: "article", articleNumber: "230" });
+    expect(reference).toEqual({
+      referenceType: "article",
+      articleNumber: "230",
+      provisionType: "فصل",
+    });
   });
 
   it("works with no catalog loaded", () => {
@@ -125,6 +137,7 @@ describe("parseLegalReferences", () => {
       {
         referenceType: "article",
         articleNumber: "230",
+        provisionType: "فصل",
         law: "قانون الالتزامات والعقود",
       },
     ]);

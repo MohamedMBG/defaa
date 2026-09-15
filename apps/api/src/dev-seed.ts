@@ -4,7 +4,7 @@ import {
   CABINET_DEFAULT_TIME_ZONE,
   normalizePartyName,
   ROLE_PRESET_PERMISSIONS,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { PrismaClient } from "@prisma/client";
 
 /**

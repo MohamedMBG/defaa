@@ -1,4 +1,4 @@
-import type { RuntimeEnv, SmtpConfig } from "@dossier-calm/config";
+import type { RuntimeEnv, SmtpConfig } from "@defaa/config";
 import nodemailer from "nodemailer";
 
 export interface DeadlineReminderMail {

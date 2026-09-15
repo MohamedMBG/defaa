@@ -5,7 +5,7 @@ import {
   deadlineCompleteSchema,
   deadlineRescheduleSchema,
   deadlineUrgency,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlarmClock, AlertTriangle, CircleAlert, Loader2, ShieldCheck } from "lucide-react";

@@ -1,4 +1,4 @@
-import { dossierNoteCreateSchema } from "@dossier-calm/contracts";
+import { dossierNoteCreateSchema } from "@defaa/contracts";
 import { Body, Controller, Get, Param, Post, Req } from "@nestjs/common";
 
 import { RequirePermission } from "../permissions.guard.js";

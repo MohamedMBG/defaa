@@ -5,7 +5,7 @@ import type {
   DocumentListQuery,
   DossierAccessMode,
   FunctionalPermission,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AuditService } from "../audit/audit.service.js";

@@ -4,11 +4,11 @@ import {
   type InvitationDecision,
   canInviteMembership,
   resolveInvitedPermissions,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable, Optional } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import nodemailer from "nodemailer";
-import type { AuthSessionConfig } from "@dossier-calm/config";
+import type { AuthSessionConfig } from "@defaa/config";
 import { Inject } from "@nestjs/common";
 import { AUTH_SESSION_CONFIG } from "../auth/auth-session.config.js";
 

@@ -4,7 +4,7 @@ import {
   dossierListQuerySchema,
   dossierUpdateSchema,
   type DossierValidationIssue,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

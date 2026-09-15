@@ -8,14 +8,14 @@ import {
   type PartyDuplicateSignal,
   type PartyType,
   type PartyUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";
 
 /**
  * Response shapes for the الأطراف endpoints. No response schema is shared via
- * `@dossier-calm/contracts` (only the request-side query/write schemas are),
+ * `@defaa/contracts` (only the request-side query/write schemas are),
  * so the shapes here are validated against the actual `PartySummary`/
  * `PartyDetail`/`CasePartySummary` returned by `PartyService`/
  * `CasePartyService` in `apps/api` — never a fabricated field.

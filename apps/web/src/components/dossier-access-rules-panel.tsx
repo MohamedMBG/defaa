@@ -24,7 +24,7 @@ import { ApiError, messageKeyFor } from "@/lib/api/errors";
 import { listMemberships, type MembershipSummary } from "@/lib/api/team";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/hooks/use-session";
-import type { DossierAccessEffect } from "@dossier-calm/contracts";
+import type { DossierAccessEffect } from "@defaa/contracts";
 
 const rulesKey = (dossierId: string) => ["dossiers", dossierId, "access-rules"] as const;
 

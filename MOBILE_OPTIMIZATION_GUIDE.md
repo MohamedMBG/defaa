@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide documents the comprehensive mobile UX optimization applied to the Mowakil legal platform. The focus is on creating an intuitive, performant, and accessible mobile experience while maintaining the professional desktop interface.
+This guide documents the comprehensive mobile UX optimization applied to the Defaa legal platform. The focus is on creating an intuitive, performant, and accessible mobile experience while maintaining the professional desktop interface.
 
 ## Key Improvements
 

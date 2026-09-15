@@ -4,7 +4,7 @@
 # package cannot be installed without the lockfile and the manifests of every
 # package it depends on.
 #
-#   docker build -f infra/docker/api.Dockerfile -t dossier-calm/api .
+#   docker build -f infra/docker/api.Dockerfile -t defaa/api .
 
 ARG NODE_VERSION=24.15.0
 
@@ -38,7 +38,7 @@ COPY . .
 # Turbo resolves the build order from the workspace graph: config,
 # observability, contracts, and the Prisma client all have to exist before this
 # package compiles, and listing them by hand is how that drifts.
-RUN pnpm exec turbo run build --filter=@dossier-calm/api
+RUN pnpm exec turbo run build --filter=@defaa/api
 
 # --- runtime ----------------------------------------------------------------
 # The dependency tree is carried over from the build stage rather than
@@ -58,6 +58,10 @@ COPY --from=build --chown=node:node /repo/node_modules /repo/node_modules
 COPY --from=build --chown=node:node /repo/packages /repo/packages
 COPY --from=build --chown=node:node /repo/apps/api/node_modules /repo/apps/api/node_modules
 COPY --from=build --chown=node:node /repo/apps/api/dist /repo/apps/api/dist
+# The OFL Arabic font the PDF exporters embed. Shipped with the image so a
+# generated طلب تبليغ or طلب تنفيذ never depends on a host font — and never
+# silently loses its Arabic, its amounts, or its dates to a missing glyph.
+COPY --from=build --chown=node:node /repo/apps/api/assets /repo/apps/api/assets
 COPY --from=build --chown=node:node /repo/apps/api/package.json /repo/apps/api/package.json
 COPY --from=build --chown=node:node /repo/package.json /repo/package.json
 

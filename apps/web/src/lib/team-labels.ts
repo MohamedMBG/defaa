@@ -7,7 +7,7 @@ import {
   type FunctionalPermission,
   type MembershipStatus,
   type RolePreset,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 
 /**
  * The single mapping from the backend's team vocabulary to the Arabic

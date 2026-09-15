@@ -4,7 +4,7 @@ import {
   dossierAccessRuleUpdateSchema,
   dossierEmergencyAccessSchema,
   type DossierAccessRuleValidationIssue,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import {
   Body,
   Controller,

@@ -1,10 +1,6 @@
 import http from "node:http";
-import {
-  buildDeadlineReminderConfig,
-  buildSmtpConfig,
-  validateRuntimeEnv,
-} from "@dossier-calm/config";
-import { createLogger } from "@dossier-calm/observability";
+import { buildDeadlineReminderConfig, buildSmtpConfig, validateRuntimeEnv } from "@defaa/config";
+import { createLogger } from "@defaa/observability";
 import { PrismaClient } from "@prisma/client";
 
 import { DeadlineReminderService, PrismaDeadlineReminderStore } from "./deadline-reminders.js";

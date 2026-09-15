@@ -26,7 +26,7 @@ describe("PKCE", () => {
 describe("createAuthorizationRequest", () => {
   const input = {
     authorizationEndpoint: "https://idp.test/authorize",
-    clientId: "dossier-calm",
+    clientId: "defaa",
     redirectUri: "https://app.test/auth/callback",
     scopes: ["profile", "email"],
   };
@@ -37,7 +37,7 @@ describe("createAuthorizationRequest", () => {
 
     expect(url.origin + url.pathname).toBe("https://idp.test/authorize");
     expect(url.searchParams.get("response_type")).toBe("code");
-    expect(url.searchParams.get("client_id")).toBe("dossier-calm");
+    expect(url.searchParams.get("client_id")).toBe("defaa");
     expect(url.searchParams.get("redirect_uri")).toBe(input.redirectUri);
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("state")).toBe(request.state);
@@ -91,13 +91,13 @@ describe("validateIdTokenClaims", () => {
   const now = 1_000_000;
   const base: IdTokenExpectation = {
     issuer: "https://idp.test",
-    clientId: "dossier-calm",
+    clientId: "defaa",
     nonce: "n1",
     now,
   };
   const validClaims: IdTokenClaims = {
     iss: "https://idp.test",
-    aud: "dossier-calm",
+    aud: "defaa",
     exp: now + 300,
     iat: now - 5,
     nonce: "n1",
@@ -122,9 +122,9 @@ describe("validateIdTokenClaims", () => {
   });
 
   it("requires azp to match with multiple audiences", () => {
-    const multi = { ...validClaims, aud: ["dossier-calm", "other"], azp: "other" };
+    const multi = { ...validClaims, aud: ["defaa", "other"], azp: "other" };
     expect(validateIdTokenClaims(multi, base).ok).toBe(false);
-    expect(validateIdTokenClaims({ ...multi, azp: "dossier-calm" }, base).ok).toBe(true);
+    expect(validateIdTokenClaims({ ...multi, azp: "defaa" }, base).ok).toBe(true);
   });
 
   it("rejects an expired token beyond the clock skew", () => {

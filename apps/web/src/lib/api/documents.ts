@@ -7,7 +7,7 @@ import {
   documentStatusSchema,
   isAllowedDocumentContentType,
   type DocumentSource,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";

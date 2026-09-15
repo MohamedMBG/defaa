@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 
 import { CoreModule } from "../core/core.module.js";
 import { LegalAnswerService } from "./legal-answer.service.js";
+import { LegalBasisResolver } from "./legal-basis.resolver.js";
 import { LegalCatalogService } from "./legal-catalog.service.js";
 import { LegalChunkRepository } from "./legal-chunk.repository.js";
 import { LegalIngestionService } from "./legal-ingestion.service.js";
@@ -41,11 +42,18 @@ import { LegalRetrievalService } from "./legal-retrieval.service.js";
     },
     { provide: LEGAL_RERANKER, useClass: DeterministicLegalReranker },
     LegalChunkRepository,
+    LegalBasisResolver,
     LegalCatalogService,
     LegalRetrievalService,
     LegalAnswerService,
     LegalIngestionService,
   ],
-  exports: [LegalAnswerService, LegalCatalogService, LegalIngestionService, LegalRetrievalService],
+  exports: [
+    LegalAnswerService,
+    LegalBasisResolver,
+    LegalCatalogService,
+    LegalIngestionService,
+    LegalRetrievalService,
+  ],
 })
 export class LegalKnowledgeModule {}

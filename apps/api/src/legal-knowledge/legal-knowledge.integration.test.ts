@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { LegalKnowledgeConfig } from "@dossier-calm/config";
+import type { LegalKnowledgeConfig } from "@defaa/config";
 import type { Prisma } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

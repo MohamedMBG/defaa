@@ -1,4 +1,4 @@
-import { licenseActivationSchema } from "@dossier-calm/contracts";
+import { licenseActivationSchema } from "@defaa/contracts";
 import { Body, Controller, Get, Header, Post, Req } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { RequirePermission } from "../permissions.guard.js";

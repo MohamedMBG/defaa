@@ -1,4 +1,4 @@
-import { enforcementFileStatusSchema, type EnforcementFileCreate } from "@dossier-calm/contracts";
+import { enforcementFileStatusSchema, type EnforcementFileCreate } from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";

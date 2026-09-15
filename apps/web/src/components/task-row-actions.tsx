@@ -1,4 +1,4 @@
-import { taskCancelSchema, taskReopenSchema } from "@dossier-calm/contracts";
+import { taskCancelSchema, taskReopenSchema } from "@defaa/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";

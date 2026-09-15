@@ -4,7 +4,7 @@ import {
   legalLanguageSchema,
   legalSourceTypeSchema,
   legalVerificationSchema,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 /**
@@ -114,6 +114,8 @@ export const legalManifestSchema = z
      */
     version: z.number().int().positive().default(1),
     versionLabel: z.string().min(1).optional(),
+    /** Keep an independently quotable provision in one row (bounded at import). */
+    wholeProvisions: z.boolean().default(false),
     /** False for a superseded text kept for historical questions. */
     isCurrent: z.boolean().default(true),
     documents: z.array(legalDocumentEntrySchema).min(1),
@@ -160,6 +162,7 @@ export const legalStructuredFileSchema = z
           articleTitle: z.string().min(1).optional(),
           content: z.string().min(1),
           sectionPath: z.array(z.string().min(1)).optional(),
+          metadata: z.record(z.union([z.string(), z.number(), z.boolean()])).optional(),
         }),
       )
       .min(1),

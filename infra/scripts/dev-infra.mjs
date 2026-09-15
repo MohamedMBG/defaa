@@ -140,7 +140,7 @@ async function waitForServices() {
 
 /**
  * `--import-realm` only provisions a realm that does not exist yet, so realms
- * created before the MOWAKIL login theme was added still point at the stock
+ * created before the DEFAA login theme was added still point at the stock
  * Keycloak theme. Re-apply the branding settings on every start; the call is
  * idempotent and cheap.
  */
@@ -149,7 +149,7 @@ function applyRealmBranding() {
   const script = [
     `${kcadm} config credentials --server http://localhost:8080 --realm master`,
     '--user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"',
-    `&& ${kcadm} update realms/dossier-calm -s loginTheme=mowakil -s displayName=موكل`,
+    `&& ${kcadm} update realms/defaa -s loginTheme=defaa -s displayName=دفاع`,
   ].join(" ");
 
   const result = run(
@@ -176,7 +176,7 @@ function applyRealmBranding() {
     console.warn((result.stderr || result.stdout || "").trim().split(/\r?\n/).slice(-3).join("\n"));
     return;
   }
-  log("Keycloak login theme is set to mowakil.");
+  log("Keycloak login theme is set to defaa.");
 }
 
 /**
@@ -196,7 +196,7 @@ function pnpmRun(command) {
  */
 function applyMigrations() {
   log("Applying database migrations...");
-  const result = pnpmRun("--filter @dossier-calm/database prisma:deploy");
+  const result = pnpmRun("--filter @defaa/database prisma:deploy");
   if (result.status !== 0) {
     fail("`prisma migrate deploy` failed. See the output above.");
   }
@@ -243,7 +243,7 @@ function seedWhenEmpty() {
   }
 
   log("Empty database — seeding the development cabinet...");
-  const result = pnpmRun("--filter @dossier-calm/api seed:dev");
+  const result = pnpmRun("--filter @defaa/api seed:dev");
   if (result.status !== 0) {
     fail("`pnpm db:seed` failed. See the output above.");
   }

@@ -8,7 +8,7 @@ import {
   type PartyValidationIssue,
   normalizePartyName,
   validatePartyUpdateForType,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 

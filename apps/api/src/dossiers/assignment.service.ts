@@ -1,4 +1,4 @@
-import { hasPermission } from "@dossier-calm/contracts";
+import { hasPermission } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
@@ -28,7 +28,7 @@ import type { DossierContext } from "./dossier.service.js";
  * `isAssigned`; the assignee still needs their own functional permissions. And
  * it is not an override: an explicit DENY still wins over it, and a restricted
  * dossier still needs an explicit ALLOW. `canAccessDossier` in
- * `@dossier-calm/contracts` remains the authority (`canAccessDossier`).
+ * `@defaa/contracts` remains the authority (`canAccessDossier`).
  *
  * Every denial is reported as NOT_FOUND, except a missing `dossier.assign`,
  * which is the caller's own permission and discloses nothing about the file.

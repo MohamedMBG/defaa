@@ -6,7 +6,7 @@ import {
   type HearingResult,
   type HearingStatus,
   type HearingUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";
@@ -14,7 +14,7 @@ import { apiClient } from "./client";
 /**
  * Response shapes for the الجلسات endpoints.
  *
- * No response schema is shared through `@dossier-calm/contracts` (only the
+ * No response schema is shared through `@defaa/contracts` (only the
  * request-side query and write schemas are), so the shape below is validated
  * against the actual `HearingSummary` returned by `HearingService` in
  * `apps/api` — the explicit field list documented in `docs/api/README.md`, with
@@ -145,7 +145,7 @@ export type HearingCreateInput = HearingCreate & { dossierId: string };
 
 /**
  * Schedules a hearing. A new hearing is always `SCHEDULED`: the payload is
- * typed by `HearingCreate` from `@dossier-calm/contracts` — the very schema the
+ * typed by `HearingCreate` from `@defaa/contracts` — the very schema the
  * API parses it with — so a status, a result, a cabinet, or a version cannot be
  * mass-assigned from here.
  *

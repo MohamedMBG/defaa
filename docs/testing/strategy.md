@@ -29,10 +29,10 @@ legal corpus makes the knowledge-base suite refuse to run:
 ```sh
 docker compose --env-file .env -f infra/docker/docker-compose.yml up -d postgres
 docker compose --env-file .env -f infra/docker/docker-compose.yml exec postgres \
-  psql -U dossier_calm -d postgres -c "CREATE DATABASE dossier_calm_test OWNER dossier_calm;"
-DATABASE_URL=postgresql://dossier_calm:<password>@localhost:5432/dossier_calm_test \
-  pnpm --filter @dossier-calm/database prisma:deploy
-DATABASE_URL=postgresql://dossier_calm:<password>@localhost:5432/dossier_calm_test pnpm test
+  psql -U defaa -d postgres -c "CREATE DATABASE defaa_test OWNER defaa;"
+DATABASE_URL=postgresql://defaa:<password>@localhost:5432/defaa_test \
+  pnpm --filter @defaa/database prisma:deploy
+DATABASE_URL=postgresql://defaa:<password>@localhost:5432/defaa_test pnpm test
 ```
 
 The full procedure, including re-applying migrations after a pull, is

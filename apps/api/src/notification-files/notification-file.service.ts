@@ -6,7 +6,8 @@ import {
   type NotificationFileStatus,
   type NotificationFileUpdate,
   type NotificationStepUpdate,
-} from "@dossier-calm/contracts";
+  type ServiceResultRecord,
+} from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
@@ -320,6 +321,69 @@ export class NotificationFileService {
     return result;
   }
 
+  /**
+   * نتيجة الإجراء — what the attempt actually produced.
+   *
+   * This is the ONLY path that writes SERVED, FAILED, or RETURNED. Generating,
+   * approving, or exporting طلب تبليغ never touches these states: a request is
+   * what the practice asked for, and the result is what came back. The status
+   * follows from the recorded result code rather than being chosen separately,
+   * so the two can never disagree.
+   */
+  async recordResult(
+    context: NotificationFileContext,
+    id: string,
+    input: ServiceResultRecord,
+  ): Promise<NotificationFileOutcome> {
+    if (!hasPermission(context.actorSubject, "notification_file.manage"))
+      return { status: "NOT_FOUND" };
+    const result = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      const existing = await this.loadAccessible(tx, context, id);
+      if (!existing) return { status: "NOT_FOUND" } as const;
+      if (existing.status === "CANCELLED") {
+        return { status: "INVALID_STATUS", current: existing.status } as const;
+      }
+      if (input.returnedDocumentId) {
+        const document = await tx.document.findFirst({
+          where: { id: input.returnedDocumentId, dossierId: existing.dossierId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!document) return { status: "INVALID_REFERENCE" } as const;
+      }
+      const file = await tx.notificationFile.update({
+        where: { id },
+        data: {
+          resultCode: input.resultCode,
+          resultNotes: input.resultNotes ?? null,
+          serviceDate: input.serviceDate ?? null,
+          returnedDocumentId: input.returnedDocumentId ?? null,
+          status: input.resultCode === "SERVED" ? "SERVED" : "FAILED",
+          version: { increment: 1 },
+          updatedBy: context.actorUserId,
+        },
+        select: FILE_SELECT,
+      });
+      return { status: "OK", file } as const;
+    });
+    if (result.status === "OK") {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: "notification_file.result_recorded",
+        requestId: context.requestId,
+        metadata: {
+          notificationFileId: id,
+          dossierId: result.file.dossierId,
+          resultCode: input.resultCode,
+          serviceDate: input.serviceDate?.toISOString() ?? null,
+          returnedDocumentId: input.returnedDocumentId ?? null,
+        },
+      });
+      return { status: "OK", file: toSummary(result.file) };
+    }
+    return result;
+  }
+
   async attachDocument(
     context: NotificationFileContext,
     fileId: string,
@@ -420,13 +484,21 @@ export class NotificationFileService {
 function validTransition(current: NotificationFileStatus, next: NotificationFileStatus): boolean {
   if (current === "COMPLETED" || current === "CANCELLED") return false;
   if (next === "CANCELLED") return true;
+  // SERVED, FAILED and RETURNED are outcomes of a real service attempt. They
+  // are written from a returned شهادة التسليم, never by moving a status by
+  // hand, so this generic path refuses to reach them or to advance past them.
   const allowed: Record<
     Exclude<NotificationFileStatus, "CANCELLED">,
     NotificationFileStatus | null
   > = {
     DRAFT: "PREPARED",
     PREPARED: "IN_PROGRESS",
+    REQUESTED: "ASSIGNED",
+    ASSIGNED: "IN_PROGRESS",
     IN_PROGRESS: "COMPLETED",
+    SERVED: null,
+    FAILED: null,
+    RETURNED: null,
     COMPLETED: null,
   };
   return allowed[current] === next;

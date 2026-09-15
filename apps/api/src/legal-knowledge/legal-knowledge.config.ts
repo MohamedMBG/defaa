@@ -2,8 +2,8 @@ import {
   buildLegalKnowledgeConfig,
   validateRuntimeEnv,
   type LegalKnowledgeConfig,
-} from "@dossier-calm/config";
-import { createLogger } from "@dossier-calm/observability";
+} from "@defaa/config";
+import { createLogger } from "@defaa/observability";
 
 import { createEmbeddingProvider, type EmbeddingProvider } from "./embedding.provider.js";
 

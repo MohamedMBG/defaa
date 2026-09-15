@@ -1,4 +1,4 @@
-import { taskUrgency, type TaskStatus, type TaskUrgency } from "@dossier-calm/contracts";
+import { taskUrgency, type TaskStatus, type TaskUrgency } from "@defaa/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarClock, CircleAlert, Clock, Loader2, Plus, ShieldAlert } from "lucide-react";
@@ -30,7 +30,7 @@ import { can } from "@/lib/session";
 export const Route = createFileRoute("/taches")({
   head: () => ({
     meta: [
-      { title: "المهام — موكل" },
+      { title: "المهام — دفاع" },
       { name: "description", content: "تنظيم ومتابعة مهام المكتب." },
     ],
   }),

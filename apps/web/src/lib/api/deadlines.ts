@@ -10,7 +10,7 @@ import {
   type DeadlineReschedule,
   type DeadlineStatus,
   type DeadlineUpdate,
-} from "@dossier-calm/contracts";
+} from "@defaa/contracts";
 import { z } from "zod";
 
 import { apiClient } from "./client";
@@ -25,7 +25,7 @@ import { apiClient } from "./client";
  *
  * **There is no `isOverdue` field and there never will be**: overdue is
  * computed from `status`, `dueAt`, and an explicit instant by `isOverdue` /
- * `deadlineUrgency` in `@dossier-calm/contracts`, so a reminder job that fails
+ * `deadlineUrgency` in `@defaa/contracts`, so a reminder job that fails
  * to run can never make a missed period look met (AGENTS.md §2).
  */
 const deadlineSummarySchema = z.object({
@@ -158,7 +158,7 @@ export type DeadlineCreateInput = DeadlineCreate & { dossierId: string };
 
 /**
  * Records a deadline. A new deadline is always `PENDING`: the payload is typed
- * by `DeadlineCreate` from `@dossier-calm/contracts` — the very schema the API
+ * by `DeadlineCreate` from `@defaa/contracts` — the very schema the API
  * parses it with — so a status, a completion, a cancellation, or a verification
  * cannot be mass-assigned from here.
  *
