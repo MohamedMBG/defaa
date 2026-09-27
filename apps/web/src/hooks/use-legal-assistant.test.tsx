@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe("useLegalAssistant", () => {
-  it("starts in legal mode, keeps legal follow-up context, and sends product help only when selected", async () => {
+  it("starts in product mode and keeps legal follow-up context after legal analysis is selected", async () => {
     mockedAskLegalQuestion.mockImplementation(async (question) => ({
       answer: `جواب عن ${question}`,
       citations: [],
@@ -43,7 +43,8 @@ describe("useLegalAssistant", () => {
     vi.stubGlobal("fetch", fetch);
     render(<Probe />);
 
-    expect(assistant.mode).toBe("legal");
+    expect(assistant.mode).toBe("product");
+    act(() => assistant.setMode("legal"));
     await act(async () => assistant.sendMessage("ما أثر الفصل 230؟"));
     expect(mockedAskLegalQuestion).toHaveBeenLastCalledWith("ما أثر الفصل 230؟", {
       conversation: [],

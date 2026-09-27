@@ -41,6 +41,20 @@ not invent a billing agreement. Use `--permanent` instead of `--expires` for a
 permanent licence. A monthly licence is the same mechanism with a monthly expiry.
 No charges are collected automatically.
 
+Check the file on the operator machine before it leaves it:
+
+```sh
+pnpm license verify --license /secure/first-cabinet.license --public-key /secure/licence-issuer/issuer.license-public.txt --cabinet <cabinet-uuid>
+```
+
+It prints `ACCEPTED` with the licence id, status and expiry, or `REJECTED`, and
+exits non-zero on anything a cabinet would refuse. This is the same verifier the
+API runs, so it is also how the delivery gate's "an altered or foreign key
+fails" evidence is produced: re-run it against a licence issued for another
+cabinet, against a byte-edited copy, and against a different issuer's public
+key. All three must print `REJECTED`. Never produce that evidence by pasting a
+bad licence into a running cabinet.
+
 Deliver only the `.license` file to the cabinet administrator through the agreed
 private channel. Paste its complete contents into مفتاح الترخيص and activate.
 The status must become active, show the expected expiry in Moroccan local time,

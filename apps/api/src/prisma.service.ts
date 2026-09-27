@@ -44,4 +44,29 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       return work(tx);
     });
   }
+
+  /**
+   * Runs `work` on the auth bootstrap role (migration
+   * `20260916120000_auth_bootstrap_role`), for the queries that necessarily
+   * precede a tenant context: resolving a session from its id, finding the
+   * membership an email signs in to, consuming an invitation, and creating the
+   * cabinet a sign-up will then be scoped to.
+   *
+   * `dossier_auth` holds permissive policies on exactly those tables — users,
+   * cabinets, memberships, permission grants, sessions, invitations — and
+   * nothing else. `SET LOCAL` confines the role change to this transaction, so
+   * the privilege is never held by a connection outside it, and no query that
+   * has a cabinet to be scoped to should use this: that is {@link withTenant}.
+   *
+   * This replaces an earlier implicit arrangement where the same queries ran on
+   * the base connection and worked only because that connection was a
+   * superuser. A managed database gives the application the database owner
+   * instead, and `FORCE ROW LEVEL SECURITY` binds the owner too.
+   */
+  async withAuthBootstrap<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe("SET LOCAL ROLE dossier_auth");
+      return work(tx);
+    });
+  }
 }

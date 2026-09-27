@@ -111,7 +111,10 @@ export class AuthService {
     const email = input.email.trim().toLowerCase();
     const passwordHash = await hashPassword(input.password);
     try {
-      const result = await this.prisma.$transaction(async (tx) => {
+      // Sign-up creates the cabinet it will be scoped to, so there is no tenant
+      // context to run under yet: the whole transaction takes the auth
+      // bootstrap role (see `PrismaService.withAuthBootstrap`).
+      const result = await this.prisma.withAuthBootstrap(async (tx) => {
         const user = await tx.user.create({
           data: { email, displayName: input.displayName.trim(), passwordHash },
         });
@@ -188,16 +191,22 @@ export class AuthService {
 
   async loginNative(input: NativeLoginInput, now = Math.floor(Date.now() / 1000)) {
     if (!this.config.enabled) return { ok: false as const, reason: "DISABLED" as const };
-    const user = await this.prisma.user.findUnique({
-      where: { email: input.email.trim().toLowerCase() },
-      select: { id: true, passwordHash: true },
-    });
+    const user = await this.prisma.withAuthBootstrap((tx) =>
+      tx.user.findUnique({
+        where: { email: input.email.trim().toLowerCase() },
+        select: { id: true, passwordHash: true },
+      }),
+    );
     if (!user?.passwordHash || !(await verifyPassword(input.password, user.passwordHash)))
       return { ok: false as const, reason: "INVALID_CREDENTIALS" as const };
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId: user.id, status: "ACTIVE", deletedAt: null },
-      select: { id: true, cabinetId: true },
-    });
+    // Which cabinet the address belongs to is what this query answers, so it
+    // cannot itself be cabinet-scoped.
+    const membership = await this.prisma.withAuthBootstrap((tx) =>
+      tx.membership.findFirst({
+        where: { userId: user.id, status: "ACTIVE", deletedAt: null },
+        select: { id: true, cabinetId: true },
+      }),
+    );
     if (!membership) return { ok: false as const, reason: "NO_ACTIVE_MEMBERSHIP" as const };
     return this.createNativeSession(user.id, membership, now);
   }
@@ -255,28 +264,33 @@ export class AuthService {
     const verified = await this.oidc.verifyIdToken(idToken, request.nonce);
     if (!verified.ok) return { ok: false, reason: verified.reason };
 
-    const user = await this.prisma.user.upsert({
-      where: { oidcSubject: verified.identity.subject },
-      create: {
-        oidcSubject: verified.identity.subject,
-        email: verified.identity.email ?? `${verified.identity.subject}@users.noreply`,
-        displayName: verified.identity.name ?? verified.identity.email ?? verified.identity.subject,
-      },
-      update: {
-        email: verified.identity.email ?? undefined,
-        displayName: verified.identity.name ?? undefined,
-      },
-      select: { id: true },
-    });
+    const user = await this.prisma.withAuthBootstrap((tx) =>
+      tx.user.upsert({
+        where: { oidcSubject: verified.identity.subject },
+        create: {
+          oidcSubject: verified.identity.subject,
+          email: verified.identity.email ?? `${verified.identity.subject}@users.noreply`,
+          displayName:
+            verified.identity.name ?? verified.identity.email ?? verified.identity.subject,
+        },
+        update: {
+          email: verified.identity.email ?? undefined,
+          displayName: verified.identity.name ?? undefined,
+        },
+        select: { id: true },
+      }),
+    );
 
     // A user may hold memberships in several cabinets; cabinet selection is a
     // later slice. For now the first active membership scopes the session. A
     // first-time invitee has no membership yet — consume a pending invitation
     // matching their verified email to create and activate one.
-    let membership = await this.prisma.membership.findFirst({
-      where: { userId: user.id, status: "ACTIVE" },
-      select: { id: true, cabinetId: true },
-    });
+    let membership = await this.prisma.withAuthBootstrap((tx) =>
+      tx.membership.findFirst({
+        where: { userId: user.id, status: "ACTIVE" },
+        select: { id: true, cabinetId: true },
+      }),
+    );
     if (!membership && verified.identity.email) {
       membership = await this.invitations.acceptForLogin(
         user.id,

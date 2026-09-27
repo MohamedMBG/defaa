@@ -372,6 +372,14 @@ export class DossierService {
           { title: { contains: search, mode: "insensitive" } },
           { internalReference: { contains: search, mode: "insensitive" } },
           { courtReference: { contains: search, mode: "insensitive" } },
+          {
+            caseParties: {
+              some: {
+                deletedAt: null,
+                party: { displayName: { contains: search, mode: "insensitive" } },
+              },
+            },
+          },
         ],
       });
     }

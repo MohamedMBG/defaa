@@ -57,13 +57,15 @@ export class SessionIdentityService {
 
     // `users` is global identity by design — no cabinet column, no RLS policy,
     // and no grant to the tenant role — so it cannot be joined from inside the
-    // tenant transaction. Read it by primary key on the base connection, the
-    // same pattern session resolution itself already uses for `sessions`. The id
-    // comes from the session, never from the request.
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, displayName: true },
-    });
+    // tenant transaction. Read it by primary key under the auth bootstrap role,
+    // the same pattern session resolution itself already uses for `sessions`.
+    // The id comes from the session, never from the request.
+    const user = await this.prisma.withAuthBootstrap((tx) =>
+      tx.user.findUnique({
+        where: { id: userId },
+        select: { id: true, displayName: true },
+      }),
+    );
     if (!user) return null;
 
     return {

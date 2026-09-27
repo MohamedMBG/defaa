@@ -1,0 +1,38 @@
+# The background worker. Optional: nothing in this stack requires it until a
+# background job that only the worker runs — deadline reminders or document
+# malware scanning — is turned on. DEADLINE_REMINDERS_ENABLED stays "false"
+# here for the same reason it defaults to false everywhere else in this
+# repository (see docs/runbooks/deployment.md): the legal-research and
+# reminder posture is a delivery decision, not a deploy default.
+#
+# Not web-facing, so there is deliberately no [http_service] or [[services]]
+# block here — the worker exposes WORKER_HEALTH_PORT for a process-level
+# health probe, not a routable HTTP service, and nothing proxies to it.
+#
+# Needs its own secrets before it is ever deployed:
+#   flyctl secrets set DATABASE_URL=... REDIS_URL=... -a defaa-worker
+#
+# Deploy from the repository root, because the Dockerfile needs the whole
+# pnpm workspace as its build context:
+#   flyctl deploy --config fly/worker/fly.toml --remote-only .
+#
+# The dockerfile path below is written relative to this file, because that is
+# how flyctl resolves it; the build context stays the repository root.
+app = "defaa-worker"
+
+# Same region as the rest of the stack.
+primary_region = "iad"
+
+[build]
+  dockerfile = "../../infra/docker/worker.Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  WORKER_HEALTH_PORT = "3002"
+  DEADLINE_REMINDERS_ENABLED = "false"
+  LOG_LEVEL = "info"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"

@@ -58,19 +58,18 @@ The sidebar lists only modules with a working route — no disabled placeholders
 Section order follows `AGENTS.md` §4; unimplemented entries are omitted, not
 stubbed.
 
-| Sidebar (Arabic)  | Route                    | Section          |
-| ----------------- | ------------------------ | ---------------- |
-| لوحة التحكم       | `index.tsx`              | core work        |
-| الموكلون          | `clients.index.tsx`      | core work        |
-| الأطراف           | `parties.index.tsx`      | core work        |
-| الملفات           | `dossiers.index.tsx`     | core work        |
-| الجلسات والمواعيد | `calendrier.tsx`         | core work        |
-| المهام            | `taches.tsx`             | core work        |
-| الوثائق           | `documents.tsx`          | core work        |
-| التبليغ           | `notification-files.tsx` | core work        |
-| التنفيذ           | `enforcement-files.tsx`  | core work        |
-| المساعدون         | `equipe.tsx`             | office (divider) |
-| الإعدادات         | `parametres.tsx`         | pinned bottom    |
+| Sidebar (Arabic)  | Route                      | Section          |
+| ----------------- | -------------------------- | ---------------- |
+| لوحة التحكم       | `index.tsx`                | core work        |
+| الموكلون          | `clients.index.tsx`        | core work        |
+| الأطراف           | `parties.index.tsx`        | core work        |
+| الملفات           | `dossiers.index.tsx`       | core work        |
+| الجلسات والمواعيد | `calendrier.tsx`           | core work        |
+| المهام            | `taches.tsx`               | core work        |
+| الوثائق           | `documents.tsx`            | core work        |
+| التبليغ والتنفيذ  | `procedural-documents.tsx` | core work        |
+| المساعدون         | `equipe.tsx`               | office (divider) |
+| الإعدادات         | `parametres.tsx`           | pinned bottom    |
 
 Hearings and appointments share one screen (`الجلسات والمواعيد`) because there is
 one calendar route; splitting them into `الجلسات` and `المواعيد` waits for a
@@ -80,7 +79,8 @@ is disabled only while that request is in flight.
 
 Not in the sidebar because they are not built: النماذج القانونية،
 التقارير، الأرشيف. Reusable procedural requests are available inside a
-dossier's Documents tab; see `docs/features/procedural-documents.md`.
+dossier's Documents tab and from the unified التبليغ والتنفيذ page; see
+`docs/features/procedural-documents.md`.
 
 Routes keep their existing English/French file names (`clients`, `dossiers`,
 `calendrier`, `taches`, `equipe`, `parametres`). Route identifiers are source
@@ -314,12 +314,11 @@ dossier-scoped workflows; `رفع وثيقة` opens the real upload dialog, and
 `إضافة طرف` lands on a tab whose own add control is disabled until the
 case-party writes are wired.
 
-`إنشاء ملف تبليغ` and `إنشاء ملف تنفيذ` are still rendered **disabled** here,
-with a tooltip saying the module is not active yet. Both modules now exist —
-model, service, permissions, API, and their own Arabic screens under
-`/notification-files` and `/enforcement-files` — but creating one **from the
-file screen**, pre-filled with this dossier, is not wired. The tooltip
-overstates the gap and the buttons stay inert until that path is built.
+`إنشاء طلب تبليغ أو تنفيذ` opens the Documents tab and the unified request
+workflow, preselected to this dossier. The global `التبليغ والتنفيذ` page offers
+the same three request types and a debounced dossier search. The older
+`/notification-files` and `/enforcement-files` routes remain compatibility
+surfaces for the legacy records and their existing exports.
 
 ### الآجال tab
 
@@ -386,13 +385,12 @@ here, because no client does.
   is a representation decision made on the client screens
   (`POST /clients/:id/dossiers`). A party is never promoted to a client as a side
   effect of being linked to a file.
-- Not wired: editing a role and unlinking. `PATCH` and `DELETE` on
-  `/dossiers/:dossierId/parties/:casePartyId` are implemented in the API; no
-  row-level control is shown rather than simulating a write.
-
-When those land: **تعديل الصفة** edits the involvement only, and **إزالة من
-الملف** unlinks with a confirmation that says plainly that the party's record is
-not deleted. There is no global party deletion in the UI.
+- Implemented: editing a role and unlinking. `PATCH` and `DELETE` on
+  `/dossiers/:dossierId/parties/:casePartyId` are wired to row-level controls in
+  `CasePartiesPanel`. **تعديل الصفة** edits the involvement only, and **إزالة من
+  الملف** unlinks with an explicit confirmation dialog stating that the party's
+  record is not deleted from the system. Global party deletion remains an audited
+  archive action.
 
 ## الجلسات والمواعيد
 
@@ -508,8 +506,8 @@ history view of one document's versions.
 Notification and enforcement files have tenant-scoped APIs, Arabic index and
 create screens, document attachments, and audited Arabic-font PDF and
 Word-compatible exports. A richer template editor and additional procedural
-request types remain future work. The dossier Documents tab now exposes the
-versioned copy-request workflow described in
+request types remain future work. The dossier Documents tab and the unified
+`التبليغ والتنفيذ` page expose the versioned request workflow described in
 `docs/features/procedural-documents.md`.
 
 The procedural-document module prepares, reviews, approves, audits, and exports
@@ -528,9 +526,10 @@ and this catalogue distinguishes them per screen:
 - **No backend at all** — none of the shipped screens is in this state any
   more. Documents, settings, notifications, and dossier activity are all
   backed by the API.
-- **Backend implemented, UI not wired** — dossier assignments and emergency
-  access recovery. Client, party, invitation, ordinary dossier-access, hearing,
-  deadline, and task writes are wired.
+- **Backend implemented, UI not wired** — emergency access recovery (ADR 0012).
+  Client, party (including role update and unlinking), invitation, ordinary
+  dossier-access, dossier assignment, hearing, deadline, and task writes are
+  wired.
 
 ## المساعد القانوني
 

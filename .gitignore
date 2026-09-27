@@ -58,3 +58,7 @@ MASTER_IMPLEMENTATION_PLAN.md
 /apps/e2e/playwright-report
 /apps/e2e/test-results
 /apps/e2e/blob-report
+
+# Python bytecode from the legal PDF layout helper.
+__pycache__/
+*.pyc

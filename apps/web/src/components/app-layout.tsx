@@ -8,7 +8,6 @@ import {
   CheckSquare,
   FileText,
   Send,
-  Gavel,
   UserCog,
   Settings,
   Search,
@@ -50,12 +49,12 @@ type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
   labelKey: string;
   permission?: Parameters<typeof can>[0];
+  permissions?: Parameters<typeof can>[0][];
 };
 
 /**
- * Sidebar sections. Only modules with a working route appear here — future ones
- * (التبليغ، التنفيذ، النماذج القانونية، المصاريف والأتعاب، التقارير، الأرشيف)
- * are added when their routes exist, never as disabled placeholders.
+ * Sidebar sections. The two legacy procedure modules remain reachable by their
+ * old URLs, while the daily entry point is one unified request workspace.
  */
 const NAV_WORK: NavItem[] = [
   { to: "/", icon: Home, labelKey: "nav.dashboard" },
@@ -66,16 +65,10 @@ const NAV_WORK: NavItem[] = [
   { to: "/taches", icon: CheckSquare, labelKey: "nav.tasks" },
   { to: "/documents", icon: FileText, labelKey: "nav.documents" },
   {
-    to: "/notification-files",
+    to: "/procedural-documents",
     icon: Send,
-    labelKey: "nav.notificationFiles",
-    permission: "notification_file.view",
-  },
-  {
-    to: "/enforcement-files",
-    icon: Gavel,
-    labelKey: "nav.enforcementFiles",
-    permission: "enforcement.view",
+    labelKey: "nav.proceduralDocuments",
+    permissions: ["procedural_document.view", "notification_file.view", "enforcement.view"],
   },
   { to: "/legal-assistant", icon: Bot, labelKey: "nav.legalAssistant" },
   { to: "/finances", icon: WalletCards, labelKey: "nav.finance" },
@@ -129,7 +122,11 @@ function NavList({
   return (
     <>
       {items
-        .filter((item) => !item.permission || can(item.permission))
+        .filter(
+          (item) =>
+            (!item.permission || can(item.permission)) &&
+            (!item.permissions || item.permissions.some((permission) => can(permission))),
+        )
         .map(({ to, icon: Icon, labelKey }) => {
           const active = isActive(to);
           const cls = [

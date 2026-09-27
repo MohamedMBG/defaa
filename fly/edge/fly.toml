@@ -1,0 +1,51 @@
+# Public entry point. Caddy (infra/docker/fly.Caddyfile) reverse-proxies
+# /api/v1/* to defaa-api and everything else to defaa-web over their private
+# flycast addresses, so the browser only ever talks to one public origin —
+# the same requirement the Render deployment has, because the web client
+# calls the API at the relative path /api/v1 and needs both served from one
+# origin.
+#
+# The Dockerfile needs the whole pnpm workspace as its build context, so this
+# app must be deployed from the repository root, not from this directory:
+#
+#   flyctl deploy --config fly/edge/fly.toml --remote-only .
+#
+# The dockerfile path below is written relative to this file, because that is
+# how flyctl resolves it; the build context stays the repository root.
+app = "defaa-edge"
+
+# iad (Ashburn) is chosen for proximity to the database rather than to the
+# users: the Neon Postgres instance lives in AWS us-east-2, and one page view
+# makes many round trips to Postgres but only one to the browser.
+primary_region = "iad"
+
+[build]
+  dockerfile = "../../infra/docker/fly-edge.Dockerfile"
+
+[env]
+  PORT = "8080"
+  # Port 80, not the container's internal port: an [http_service] app publishes
+  # 80 and 443 through the Fly proxy and maps them to internal_port itself, so
+  # a flycast connection to 3001 or 3000 reaches a port the proxy does not
+  # serve and is reset.
+  API_UPSTREAM = "http://defaa-api.flycast"
+  WEB_UPSTREAM = "http://defaa-web.flycast"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/"
+    protocol = "http"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

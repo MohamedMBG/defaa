@@ -1,0 +1,40 @@
+# ClamAV, deployed only to satisfy the runtime configuration guard that
+# refuses to start the API in production without a malware scanner to send
+# uploaded documents to (packages/config/src/index.ts, the CLAMAV_HOST check).
+#
+# Nothing in the application connects to it yet: document scanning is not
+# implemented in this repository, so the guard currently protects a call site
+# that does not exist. That is why this app scales to zero and stays there — a
+# stopped machine costs only its root volume — rather than the API being
+# pointed at a hostname that resolves to nothing, which would satisfy the same
+# guard with a scanner that could never answer. When scanning is implemented,
+# the service is already addressable at defaa-clamav.flycast:3310 and the only
+# change needed is min_machines_running, because clamd takes roughly a minute
+# to load its signature database on a cold start.
+#
+#   flyctl deploy --config fly/clamav/fly.toml --remote-only .
+app = "defaa-clamav"
+
+primary_region = "iad"
+
+[build]
+  image = "clamav/clamav:stable"
+
+[[services]]
+  protocol = "tcp"
+  internal_port = 3310
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # Addressed over flycast only, so the published port can be clamd's own
+  # rather than being squeezed into the 80/443 pair a public service uses.
+  [[services.ports]]
+    port = 3310
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  # clamd holds the whole signature database in memory; below 2 GB it is
+  # killed by the OOM reaper while loading it.
+  memory = "2gb"

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/app-layout";
 import { CasePartiesPanel } from "@/components/case-parties-panel";
 import { DossierClientPanel } from "@/components/dossier-client-panel";
+import { DossierAssignmentsPanel } from "@/components/dossier-assignments-panel";
 import { DossierArchiveAction } from "@/components/dossier-archive-action";
 import { DeadlinesPanel } from "@/components/deadlines-panel";
 import { HearingDialog } from "@/components/hearing-dialog";
@@ -61,7 +62,6 @@ import {
   CheckSquare,
   FileUp,
   Send,
-  Gavel,
   ChevronLeft,
   FileText,
   Users,
@@ -377,24 +377,11 @@ export function DossierPage() {
                   <Users className="me-1.5 h-4 w-4" /> {t("caseParties.add")}
                 </Button>
               )}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled
-                title={t("dossier.action.soon")}
-                aria-disabled="true"
-              >
-                <Send className="me-1.5 h-4 w-4" /> {t("dossier.action.notification")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled
-                title={t("dossier.action.soon")}
-                aria-disabled="true"
-              >
-                <Gavel className="me-1.5 h-4 w-4" /> {t("dossier.action.enforcement")}
-              </Button>
+              {can("procedural_document.view") && (
+                <Button variant="outline" size="sm" onClick={() => setTab("documents")}>
+                  <Send className="me-1.5 h-4 w-4" /> {t("dossier.action.procedural")}
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -591,9 +578,7 @@ export function DossierPage() {
                 {/* من نمثل؟ — answered on the first screen of the file, not
                     only inside the parties tab. */}
                 <DossierClientPanel dossierId={d.id} />
-                <Panel title={t("dossier.responsible")}>
-                  <p className="text-sm text-muted-foreground">{t("dossier.responsible.empty")}</p>
-                </Panel>
+                <DossierAssignmentsPanel dossierId={d.id} />
               </div>
             </div>
           </TabsContent>

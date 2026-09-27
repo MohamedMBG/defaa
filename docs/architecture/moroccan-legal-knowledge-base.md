@@ -153,7 +153,7 @@ shared corpus runs out of band as the migration role.
 | Variable                       | Default               | Purpose                                                 |
 | ------------------------------ | --------------------- | ------------------------------------------------------- |
 | `GROQ_API_KEY`                 | —                     | Answer generation. Server-side only.                    |
-| `LEGAL_RESEARCH_ENABLED`       | `true`                | Master switch for legal answering                       |
+| `LEGAL_RESEARCH_ENABLED`       | `false`               | Master switch for legal answering                       |
 | `LEGAL_RESEARCH_MODEL`         | `openai/gpt-oss-120b` | Model that writes the answer                            |
 | `EMBEDDING_PROVIDER`           | `none`                | `none` / `deterministic` / `openai` / `cohere` / `jina` |
 | `EMBEDDING_MODEL`              | provider default      | Must have a documented width                            |

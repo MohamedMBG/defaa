@@ -57,9 +57,14 @@ function oidcStub(overrides: Partial<OidcClient> = {}): OidcClient {
 }
 
 function prismaStub(membership: { id: string; cabinetId: string } | null): PrismaService {
+  // The OIDC callback reads identity and membership before a cabinet is known,
+  // so both go through `withAuthBootstrap`.
   return {
-    user: { upsert: vi.fn(async () => ({ id: "user-1" })) },
-    membership: { findFirst: vi.fn(async () => membership) },
+    withAuthBootstrap: async (work: (tx: unknown) => Promise<unknown>) =>
+      work({
+        user: { upsert: vi.fn(async () => ({ id: "user-1" })) },
+        membership: { findFirst: vi.fn(async () => membership) },
+      }),
   } as unknown as PrismaService;
 }
 

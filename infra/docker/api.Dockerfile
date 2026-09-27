@@ -62,11 +62,18 @@ COPY --from=build --chown=node:node /repo/apps/api/dist /repo/apps/api/dist
 # generated طلب تبليغ or طلب تنفيذ never depends on a host font — and never
 # silently loses its Arabic, its amounts, or its dates to a missing glyph.
 COPY --from=build --chown=node:node /repo/apps/api/assets /repo/apps/api/assets
+# The legal-ingestion CLI reads reviewed source text from this directory. Keep
+# it in the API image so an operator can perform the audited, idempotent import
+# against the deployed database without copying a corpus through a browser or
+# exposing it through an HTTP endpoint.
+COPY --from=build --chown=node:node /repo/legal-data /repo/legal-data
 COPY --from=build --chown=node:node /repo/apps/api/package.json /repo/apps/api/package.json
 COPY --from=build --chown=node:node /repo/package.json /repo/package.json
+COPY --from=build --chown=node:node /repo/infra/docker/api-entrypoint.sh /usr/local/bin/defaa-api-entrypoint
+RUN chmod 755 /usr/local/bin/defaa-api-entrypoint
 
 EXPOSE 3001
 WORKDIR /repo/apps/api
-# No shell form: PID 1 is node, so SIGTERM reaches it and the process can shut
-# its database pool down.
-CMD ["node", "dist/main.js"]
+# The entrypoint keeps migrations and application startup in one image-owned
+# command. It execs Node after migration, so PID 1 still receives SIGTERM.
+CMD ["/usr/local/bin/defaa-api-entrypoint"]

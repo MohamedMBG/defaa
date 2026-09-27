@@ -68,6 +68,8 @@ writing a row into another cabinet.
   Wiring the API connection and per-request GUC lands with the tenant-context
   guard slice; **superusers bypass RLS by design** (migrations, seeds, admin).
 - When the setting is unset the policy matches no rows (fail-closed).
+- The pre-tenant auth path is the one exception, and it is explicit rather than
+  implied by a superuser connection: see "The auth bootstrap role" below.
 
 Behaviour is pinned by `packages/database/prisma/rls.integration.test.ts`
 (per-cabinet isolation, fail-closed reads, and `WITH CHECK` write rejection),
@@ -506,6 +508,30 @@ directly and the role change is a harmless no-op.
 `apps/api/src/prisma.service.integration.test.ts` (read isolation, cross-cabinet
 write rejection, non-UUID rejection), which runs against the CI Postgres service
 and skips when no `DATABASE_URL` is configured.
+
+### The auth bootstrap role
+
+Four things necessarily happen before a cabinet is known: resolving a session
+from the id in its cookie, finding which cabinet an email signs in to,
+consuming an invitation, and creating the cabinet a sign-up will be scoped to.
+None of them can run under `withTenant`, and all of them touch tenant-owned
+tables.
+
+Those queries used to run on the base connection and worked only because the
+connection happened to be a superuser — `FORCE ROW LEVEL SECURITY` subjects the
+table owner to the tenant policies too, so on a managed database, where the
+application connects as the database owner, every one of them failed with
+Postgres `42501`.
+
+Migration `20260916120000_auth_bootstrap_role` makes the privilege explicit
+instead of implied. The `dossier_auth` role holds permissive policies on exactly
+six tables — `users`, `cabinets`, `memberships`, `permission_grants`,
+`sessions`, `invitations` — and `PrismaService.withAuthBootstrap(work)` enters
+it with `SET LOCAL ROLE dossier_auth` for the duration of one transaction. The
+runtime roles hold their membership in it `WITH INHERIT FALSE`, so a connection
+carries the privilege only inside a transaction that asked for it; every other
+query stays under `tenant_isolation`. Anything that has a cabinet to be scoped
+to uses `withTenant`, never this.
 
 Deciding which cabinet a request is scoped to — reading it from the caller's
 resolved membership — is `AuthContextMiddleware`'s job; `withTenant` is the

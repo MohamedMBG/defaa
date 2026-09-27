@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- Legal answering is now off by default everywhere rather than only in the
+  production Compose file. The bundled corpus is `IMPORTED_UNVERIFIED`, so a
+  deployment that forgets the variable no longer serves unread legal text to a
+  lawyer. The Render and Fly previews set it off explicitly as well.
+- `pnpm license verify` checks a licence file offline against the issuer public
+  key and a cabinet identifier, reporting status and expiry. The delivery gate's
+  "an altered or foreign key fails" evidence is produced with it, instead of by
+  pasting a bad licence into a running cabinet.
+- Documented the client delivery target explicitly: the single-host Compose
+  stack. The Render and Fly runbooks and configuration now say in their own
+  headers that they are previews carrying no storage, scanning, mail, licensing
+  or backup obligations, and that no real cabinet data belongs on them.
+- Added `docs/security/incident-response.md` (severities, per-incident
+  procedures, and the controller/processor split under loi 09-08),
+  `docs/product/delivery-agreement.md` (delivered and excluded scope, licence
+  and renewal, support, backup ownership, CNDP and processing-agreement
+  prerequisites, termination export), and
+  `docs/runbooks/delivery-evidence-log.md` (the per-install record that the
+  delivery gate was walked).
+
+- The legal assistant now opens in «استخدام النظام» mode, so greetings and
+  how-to questions are answered as product guidance rather than being treated
+  as unsupported legal research. Legal analysis remains an explicit mode.
+- API deployment images now include the legal corpus source files for the
+  audited, out-of-band ingestion command; normal application startup still
+  never writes legal-corpus records.
+
+- Unified طلبات التبليغ والتنفيذ into one Arabic RTL workflow. Requests can now
+  be started from a dossier's Documents tab or the global التبليغ والتنفيذ page,
+  with one request-type selector, searchable dossier selection, shared dossier
+  prefill, type-aware validation, and the existing PDF/DOCX generation path.
+  Legacy notification and enforcement records remain accessible and retain their
+  existing permissions and exports.
+
+- Fixed the Render free-preview containers: the edge image no longer carries
+  the low-port Caddy capability rejected by Render, and the API now runs its
+  migration-and-start sequence from an image-owned entrypoint.
+
 - Added a deterministic Arabic RTL workflow inside each dossier for طلبات
   التبليغ والتنفيذ. Lawyers can choose a notification copy, executory copy, or
   combined copy request, review prefilled dossier and decision data, save a

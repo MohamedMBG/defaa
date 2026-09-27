@@ -1,0 +1,26 @@
+# Fly terminates TLS at its edge and forwards plain HTTP to this machine's
+# internal port, so this Caddyfile — unlike a Caddyfile fronting the public
+# internet directly — never has to obtain or renew a certificate of its own.
+{
+	auto_https off
+}
+
+:{$PORT} {
+	encode zstd gzip
+
+	# reverse_proxy forwards the client's original Host header and sets
+	# X-Forwarded-For/X-Forwarded-Proto by default, so no header_up overrides
+	# are needed to preserve them for the upstreams.
+	handle /api/v1/* {
+		reverse_proxy {$API_UPSTREAM}
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

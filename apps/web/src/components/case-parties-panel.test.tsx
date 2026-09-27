@@ -233,3 +233,39 @@ describe("linking a party", () => {
     expect(screen.queryByRole("button", { name: ar["caseParties.add"] })).not.toBeInTheDocument();
   });
 });
+
+describe("managing existing case parties", () => {
+  it("offers edit and unlink actions when caller has party.manage", async () => {
+    mockedListDossierParties.mockResolvedValue([link()]);
+    renderPanel(true, true);
+
+    expect(
+      await screen.findByRole("button", { name: ar["caseParties.dialog.edit"] }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ar["caseParties.remove"] })).toBeInTheDocument();
+  });
+
+  it("hides edit and unlink actions when caller lacks party.manage", async () => {
+    mockedListDossierParties.mockResolvedValue([link()]);
+    renderPanel(true, false);
+
+    await screen.findByText("شركة الأطلس");
+    expect(
+      screen.queryByRole("button", { name: ar["caseParties.dialog.edit"] }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: ar["caseParties.remove"] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens unlink dialog with clear explanation that party record is kept", async () => {
+    mockedListDossierParties.mockResolvedValue([link()]);
+    renderPanel(true, true);
+
+    const unlinkBtn = await screen.findByRole("button", { name: ar["caseParties.remove"] });
+    fireEvent.click(unlinkBtn);
+
+    expect(await screen.findByText(ar["caseParties.remove.title"])).toBeInTheDocument();
+    expect(screen.getByText(ar["caseParties.remove.desc"])).toBeInTheDocument();
+  });
+});

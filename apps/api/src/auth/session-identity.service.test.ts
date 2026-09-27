@@ -31,10 +31,15 @@ function fakePrisma(overrides: { membership?: unknown; user?: unknown } = {}): P
               : overrides.membership,
         },
       }),
-    user: {
-      findUnique: async () =>
-        overrides.user === undefined ? { id: userId, displayName: "الأستاذ أمين" } : overrides.user,
-    },
+    withAuthBootstrap: async (work: (tx: unknown) => Promise<unknown>) =>
+      work({
+        user: {
+          findUnique: async () =>
+            overrides.user === undefined
+              ? { id: userId, displayName: "الأستاذ أمين" }
+              : overrides.user,
+        },
+      }),
   } as unknown as PrismaService;
 }
 

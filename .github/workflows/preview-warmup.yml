@@ -1,0 +1,41 @@
+# Keeps the free Render preview services awake during working hours.
+#
+# Render free web services spin down after 15 minutes of inactivity, and the
+# preview stack chains three of them (edge -> web + api), so a cold first
+# request pays three sequential Docker boots: measured at ~370 seconds.
+#
+# Render's free tier grants 750 instance-hours per month across the account.
+# Three services therefore afford roughly 250 hours each, which is why this
+# runs on weekdays only and inside a ten-hour window rather than around the
+# clock. Widening the window risks exhausting the quota before month end.
+name: Warm up Render preview
+
+on:
+  schedule:
+    # Every 10 minutes, 07:00-16:50 UTC (08:00-17:50 Africa/Casablanca), Mon-Fri.
+    - cron: "*/10 7-16 * * 1-5"
+  workflow_dispatch:
+
+concurrency:
+  group: preview-warmup
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - https://defaa-api-preview.onrender.com/api/v1/health/live
+          - https://defaa-web-preview.onrender.com/
+          - https://defaa-edge-preview.onrender.com/api/v1/health/live
+    steps:
+      - name: Ping ${{ matrix.target }}
+        run: |
+          # A sleeping service needs the whole boot to answer, so allow far more
+          # than a warm request would ever take before giving up.
+          code=$(curl -sS -o /dev/null -m 300 -w '%{http_code}' '${{ matrix.target }}')
+          echo "status=$code"
+          test "$code" = "200"

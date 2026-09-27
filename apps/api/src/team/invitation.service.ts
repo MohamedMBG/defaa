@@ -150,28 +150,32 @@ export class InvitationService {
   /**
    * Consumes a pending invitation for a user who just signed in with a matching
    * email, creating (or activating) their membership and seeding its grants. Runs
-   * on the base connection: it spans the global users table and matches by email
-   * before the tenant context exists. Returns the membership to scope the session,
-   * or null when there is no usable pending invitation.
+   * under the auth bootstrap role: it spans the global users table and matches by
+   * email before the tenant context exists. Returns the membership to scope the
+   * session, or null when there is no usable pending invitation.
    */
   async acceptForLogin(
     userId: string,
     email: string,
     now: Date,
   ): Promise<{ id: string; cabinetId: string } | null> {
-    const invitation = await this.prisma.invitation.findFirst({
-      where: { email: email.trim().toLowerCase(), status: "PENDING" },
-      orderBy: { createdAt: "asc" },
-    });
+    const invitation = await this.prisma.withAuthBootstrap((tx) =>
+      tx.invitation.findFirst({
+        where: { email: email.trim().toLowerCase(), status: "PENDING" },
+        orderBy: { createdAt: "asc" },
+      }),
+    );
     if (!invitation) return null;
     if (invitation.expiresAt && invitation.expiresAt <= now) return null;
 
-    const existing = await this.prisma.membership.findFirst({
-      where: { cabinetId: invitation.cabinetId, userId },
-      select: { id: true, cabinetId: true, status: true },
-    });
+    const existing = await this.prisma.withAuthBootstrap((tx) =>
+      tx.membership.findFirst({
+        where: { cabinetId: invitation.cabinetId, userId },
+        select: { id: true, cabinetId: true, status: true },
+      }),
+    );
 
-    const membership = await this.prisma.$transaction(async (tx) => {
+    const membership = await this.prisma.withAuthBootstrap(async (tx) => {
       if (existing) {
         if (existing.status !== "ACTIVE") {
           await tx.membership.update({

@@ -138,10 +138,18 @@ infra/docker/
 - `docs/architecture/decisions/` - accepted architecture decisions.
 - `docs/product/domain-model.md` - canonical domain hierarchy.
 - `docs/product/features.md` - implemented and deferred feature catalogue.
+- `docs/product/delivery-agreement.md` - what a cabinet buys, what it does not,
+  and the commercial and data-protection prerequisites of a first install.
 - `docs/runbooks/local-development.md` - local setup and health checks.
-- `docs/runbooks/deployment.md` - production stack, releases, and backups.
+- `docs/runbooks/deployment.md` - production stack, releases, and backups. This
+  is the client delivery target; the Render and Fly runbooks are previews.
+- `docs/runbooks/first-client-delivery.md` - the delivery gate.
+- `docs/runbooks/delivery-evidence-log.md` - the per-install record that the
+  gate was walked.
 - `docs/security/permissions.md` - current authorization status and target
   evaluation order.
+- `docs/security/incident-response.md` - severities, procedures, and the
+  controller/processor split when something goes wrong.
 - `docs/testing/strategy.md` - current and upcoming test coverage.
 
 ## Safety Rules

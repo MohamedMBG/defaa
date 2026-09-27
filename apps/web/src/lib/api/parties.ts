@@ -204,4 +204,27 @@ export async function linkDossierParty(
   return casePartySchema.parse(body);
 }
 
+/** Updates a party's involvement in a dossier (role, firm-client flag, notes). */
+export async function updateDossierParty(
+  dossierId: string,
+  casePartyId: string,
+  input: CasePartyUpdate,
+): Promise<CaseParty> {
+  const body = await apiClient.patch<unknown>(
+    `/dossiers/${dossierId}/parties/${casePartyId}`,
+    input,
+  );
+  return casePartySchema.parse(body);
+}
+
+/**
+ * Removes a party from a dossier.
+ *
+ * This only unlinks the representation in this dossier; the party identity
+ * record survives.
+ */
+export async function unlinkDossierParty(dossierId: string, casePartyId: string): Promise<void> {
+  await apiClient.delete<void>(`/dossiers/${dossierId}/parties/${casePartyId}`);
+}
+
 export { PARTY_PAGE_SIZE_DEFAULT };

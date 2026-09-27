@@ -51,7 +51,11 @@ export function useLegalAssistant() {
   const location = useLocation();
   const { t } = useI18n();
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
-  const [mode, setMode] = useState<AssistantMode>("legal");
+  // Product guidance is the safest useful first interaction: a greeting or a
+  // how-to question should not be treated as an unsupported legal query.
+  // Legal analysis remains an explicit mode because it is grounded only in
+  // the corpus, and must never be selected from wording alone.
+  const [mode, setMode] = useState<AssistantMode>("product");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Read inside the send handler rather than closed over, so `sendMessage`

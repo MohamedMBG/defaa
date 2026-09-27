@@ -62,3 +62,19 @@ The current configuration uses `EMBEDDING_PROVIDER=none`, so legal questions
 use deterministic reference lookup and full-text retrieval. Configure an
 embedding provider for semantic search; see the knowledge-base runbook for
 supported providers and corpus reindexing.
+
+### Importing the deployed corpus
+
+The API runtime image includes the reviewed `legal-data/` source directory, but
+does not import it during normal startup. An operator must review the source
+status and run the import out of band with the database migration role. From
+the API container's working directory (`/repo/apps/api`), run:
+
+```sh
+node dist/legal-knowledge/legal-cli.js verify
+node dist/legal-knowledge/legal-cli.js ingest
+```
+
+The first command writes nothing. The second is idempotent and records an
+ingestion run; it imports only the source text shipped in that exact image.
+Do not load test fixtures or unreviewed material into a cabinet deployment.

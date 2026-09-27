@@ -1,8 +1,15 @@
-import { createPrivateKey, generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import {
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  randomUUID,
+  sign,
+} from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { licenseClaimsSchema } from "@defaa/contracts";
+import { licenseStatus, verifyLicense } from "./license-policy.js";
 
 // Operator-only tooling. The signing key must never be installed on a client host.
 try {
@@ -15,9 +22,11 @@ try {
       expires: { type: "string" },
       permanent: { type: "boolean" },
       output: { type: "string" },
+      license: { type: "string" },
+      "public-key": { type: "string" },
     },
   });
-  if (positionals.length !== 1) throw new Error("Specify keygen or issue");
+  if (positionals.length !== 1) throw new Error("Specify keygen, issue or verify");
   if (positionals[0] === "keygen") {
     if (!values.directory)
       throw new Error(
@@ -65,7 +74,35 @@ try {
     process.stdout.write(
       "Licence written. Deliver the activation file to the cabinet administrator.\n",
     );
-  } else throw new Error("Unknown command; use keygen or issue");
+  } else if (positionals[0] === "verify") {
+    // The delivery gate asks an operator to prove that an altered or foreign
+    // key fails. Without this, the only way to try is to paste the file into a
+    // running cabinet, which is the one place a bad licence must not be tested.
+    if (!values.license || !values["public-key"] || !values.cabinet)
+      throw new Error("verify requires --license, --public-key and --cabinet");
+    const publicKey = createPublicKey({
+      key: Buffer.from(readFileSync(values["public-key"], "utf8").trim(), "base64"),
+      format: "der",
+      type: "spki",
+    });
+    const claims = verifyLicense(
+      readFileSync(values.license, "utf8").trim(),
+      publicKey,
+      values.cabinet,
+    );
+    if (!claims) {
+      process.stdout.write(
+        "REJECTED. The signature, the issuer key or the cabinet does not match this licence.\n",
+      );
+      process.exitCode = 1;
+    } else {
+      const status = licenseStatus(values.cabinet, claims, new Date());
+      process.stdout.write(
+        `ACCEPTED. licence ${status.licenseId}, cabinet ${status.cabinetId}, status ${status.status}, expires ${status.expiresAt ?? "never"}, writes ${status.canWrite ? "allowed" : "blocked"}.\n`,
+      );
+      if (!status.canWrite) process.exitCode = 1;
+    }
+  } else throw new Error("Unknown command; use keygen, issue or verify");
 } catch {
   // Do not echo arguments or file contents: they can contain signing material.
   process.stderr.write(

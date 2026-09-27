@@ -63,9 +63,12 @@ missing records.
 
 ### Procedural copy requests — طلبات التبليغ والتنفيذ
 
-The dossier Documents tab exposes the versioned notification-copy, executory-copy,
-and combined-copy request workflow. Its routes, permissions, validation, and
-frozen template rules are documented in
+The unified `/procedural-documents` page exposes the same versioned
+طلب تبليغ، طلب تنفيذ، and طلب تبليغ وتنفيذ workflow globally and from a dossier's
+Documents tab. Both entry points use the same preparation, validation, create,
+approval, and export routes. Existing notification/enforcement records remain
+available through the legacy routes above and are also shown on the unified page.
+The procedural routes, permissions, validation, and frozen template rules are documented in
 [`procedural-documents.md`](procedural-documents.md).
 
 ### Internal assistant

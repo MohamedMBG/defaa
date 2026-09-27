@@ -12,6 +12,7 @@ import {
   type ProceduralDocumentGenerate,
   type ProceduralDocumentListQuery,
   type ProceduralDocumentPrepare,
+  type ProceduralDocumentRequestType,
   type ProceduralDocumentPreparation,
   type ProceduralDocumentUpdate,
   type ProceduralDocumentView,
@@ -103,6 +104,9 @@ const DOCUMENT_SELECT = {
   batchId: true,
   approvedAt: true,
   createdAt: true,
+  dossier: { select: { internalReference: true, title: true, court: true } },
+  client: { select: { party: { select: { displayName: true } } } },
+  decision: { select: { number: true, decisionDate: true } },
   targetParty: { select: { displayName: true } },
   // Memberships are tenant-scoped and can be read under `dossier_app`, but the
   // related identity row lives in the global `users` table.  Selecting the user
@@ -828,6 +832,7 @@ export class ProceduralDocumentService {
         principalAmountMad: true,
         compensationAmountMad: true,
         costsAmountMad: true,
+        sourceDocument: { select: { id: true, name: true } },
         createdAt: true,
       },
       orderBy: [{ decisionDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
@@ -859,6 +864,7 @@ export class ProceduralDocumentService {
               principalAmountMad: true,
               compensationAmountMad: true,
               costsAmountMad: true,
+              sourceDocument: { select: { id: true, name: true } },
               createdAt: true,
             },
           })
@@ -1023,8 +1029,19 @@ export class ProceduralDocumentService {
         type: candidate.type,
         number: candidate.number,
         decisionDate: candidate.decisionDate,
+        sourceDocumentId: candidate.sourceDocument?.id ?? null,
+        sourceDocumentName: candidate.sourceDocument?.name ?? null,
       })),
       clientId,
+      partyOptions: caseParties.map((link) => ({
+        id: link.party.id,
+        displayName: link.party.displayName,
+        roleAr:
+          link.role === "OTHER" && link.roleLabel
+            ? link.roleLabel
+            : (PARTY_ROLE_LABELS_AR[link.role as keyof typeof PARTY_ROLE_LABELS_AR] ?? link.role),
+        isFirmClient: link.isFirmClient,
+      })),
       perParty,
       previousAttemptByParty,
       enforcementFileByParty,
@@ -1071,13 +1088,17 @@ export class ProceduralDocumentService {
       templateCode: template.code,
       templateVersion: template.version,
       category: template.category,
+      requestType: requestTypeForTemplate(template),
       titleAr: template.titleAr,
+      partyOptions: loaded.partyOptions,
       decisionOptions: loaded.decisionOptions.map((candidate) => ({
         id: candidate.id,
         type: candidate.type,
         typeAr: JUDICIAL_DECISION_TYPE_LABELS_AR[candidate.type],
         number: candidate.number,
         decisionDate: candidate.decisionDate?.toISOString() ?? null,
+        sourceDocumentId: candidate.sourceDocumentId,
+        sourceDocumentName: candidate.sourceDocumentName,
       })),
       selectedDecisionId: loaded.decision?.id ?? null,
       perParty,
@@ -1160,8 +1181,16 @@ interface LoadedPreparation {
     type: JudicialDecisionType;
     number: string | null;
     decisionDate: Date | null;
+    sourceDocumentId: string | null;
+    sourceDocumentName: string | null;
   }>;
   clientId: string | null;
+  partyOptions: Array<{
+    id: string;
+    displayName: string;
+    roleAr: string;
+    isFirmClient: boolean;
+  }>;
   perParty: LoadedParty[];
   previousAttemptByParty: Map<string, { id: string; attemptNumber: number }>;
   enforcementFileByParty: Map<string, { id: string }>;
@@ -1239,6 +1268,7 @@ function toTemplateView(
     code: template.code,
     version: template.version,
     category: template.category,
+    requestType: requestTypeForTemplate(template),
     titleAr: template.titleAr,
     descriptionAr: template.descriptionAr,
     applicableCourtTypes: [...template.applicableCourtTypes],
@@ -1280,6 +1310,10 @@ function toView(row: DocumentRow, createdByName: string | null = null): Procedur
     id: row.id,
     dossierId: row.dossierId,
     category: row.category,
+    requestType: requestTypeForTemplate({
+      category: row.category,
+      code: row.templateCode,
+    }),
     templateCode: row.templateCode,
     templateVersion: row.templateVersion,
     titleAr: row.titleAr,
@@ -1296,9 +1330,27 @@ function toView(row: DocumentRow, createdByName: string | null = null): Procedur
     approvedAt: row.approvedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     createdByName,
+    dossier: row.dossier,
+    clientName: row.client?.party.displayName ?? null,
+    decisionNumber: row.decision?.number ?? null,
+    decisionDate: row.decision?.decisionDate?.toISOString() ?? null,
     fields: snapshot.fields ?? [],
     legalBasis: snapshot.legalBasis ?? [],
   };
+}
+
+/**
+ * Keep the user-facing three-way type stable while templates remain extensible.
+ * The combined copy template is the one intentional exception to the
+ * category-to-type mapping and predates the global wizard.
+ */
+function requestTypeForTemplate(
+  template: Pick<ProceduralTemplate, "category" | "code">,
+): ProceduralDocumentRequestType {
+  if (template.code === "SERVICE_AND_EXECUTORY_COPY_REQUEST") {
+    return "notification_and_enforcement";
+  }
+  return template.category === "SERVICE" ? "notification" : "enforcement";
 }
 
 /** Re-exported so the controller can name the version a stored row was built from. */

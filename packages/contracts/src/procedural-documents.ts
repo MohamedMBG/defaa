@@ -25,6 +25,30 @@ export const PROCEDURAL_DOCUMENT_CATEGORIES = ["SERVICE", "ENFORCEMENT"] as cons
 export const proceduralDocumentCategorySchema = z.enum(PROCEDURAL_DOCUMENT_CATEGORIES);
 export type ProceduralDocumentCategory = z.infer<typeof proceduralDocumentCategorySchema>;
 
+/**
+ * The three choices presented by the unified request wizard.  A combined
+ * request remains a single procedural-document request; the template registry
+ * decides whether it produces one combined paper or a compatible set of
+ * outputs.  The legacy procedure rows keep their own lifecycle below this
+ * request layer.
+ */
+export const PROCEDURAL_DOCUMENT_REQUEST_TYPES = [
+  "notification",
+  "enforcement",
+  "notification_and_enforcement",
+] as const;
+export const proceduralDocumentRequestTypeSchema = z.enum(PROCEDURAL_DOCUMENT_REQUEST_TYPES);
+export type ProceduralDocumentRequestType = z.infer<typeof proceduralDocumentRequestTypeSchema>;
+
+export const PROCEDURAL_DOCUMENT_REQUEST_TYPE_LABELS_AR: Record<
+  ProceduralDocumentRequestType,
+  string
+> = {
+  notification: "طلب تبليغ",
+  enforcement: "طلب تنفيذ",
+  notification_and_enforcement: "طلب تبليغ وتنفيذ",
+};
+
 export const PROCEDURAL_DOCUMENT_CATEGORY_LABELS_AR: Record<ProceduralDocumentCategory, string> = {
   SERVICE: "التبليغ",
   ENFORCEMENT: "التنفيذ",
@@ -176,6 +200,7 @@ export interface ProceduralTemplateView {
   code: string;
   version: number;
   category: ProceduralDocumentCategory;
+  requestType: ProceduralDocumentRequestType;
   titleAr: string;
   descriptionAr: string;
   /** Court types this template is written for; empty means any. */
@@ -303,7 +328,15 @@ export interface ProceduralDocumentPreparation {
   templateCode: string;
   templateVersion: number;
   category: ProceduralDocumentCategory;
+  requestType: ProceduralDocumentRequestType;
   titleAr: string;
+  /** Parties in the selected dossier that can be addressed by the request. */
+  partyOptions: Array<{
+    id: string;
+    displayName: string;
+    roleAr: string;
+    isFirmClient: boolean;
+  }>;
   /** Recorded decisions available on the dossier for an explicit choice. */
   decisionOptions?: Array<{
     id: string;
@@ -311,6 +344,8 @@ export interface ProceduralDocumentPreparation {
     typeAr: string;
     number: string | null;
     decisionDate: string | null;
+    sourceDocumentId: string | null;
+    sourceDocumentName: string | null;
   }>;
   /** The sole recorded decision is selected automatically; otherwise null. */
   selectedDecisionId?: string | null;
@@ -334,6 +369,7 @@ export interface ProceduralDocumentView {
   id: string;
   dossierId: string;
   category: ProceduralDocumentCategory;
+  requestType: ProceduralDocumentRequestType;
   templateCode: string;
   templateVersion: number;
   titleAr: string;
@@ -350,6 +386,14 @@ export interface ProceduralDocumentView {
   approvedAt: string | null;
   createdAt: string;
   createdByName: string | null;
+  dossier: {
+    internalReference: string;
+    title: string;
+    court: string | null;
+  };
+  clientName: string | null;
+  decisionNumber: string | null;
+  decisionDate: string | null;
   fields: CollectedField[];
   legalBasis: LegalBasisReference[];
 }

@@ -1,0 +1,47 @@
+# The Arabic web application (TanStack Start / Nitro node-server). Private
+# like the API: no public IP, reachable only over flycast at
+# http://defaa-web.flycast:3000. The edge app (fly/edge/fly.toml) is the only
+# thing that talks to it directly; browsers never reach it except through the
+# edge's public origin. Allocate the private address once with
+# `flyctl ips allocate-v6 --private -a defaa-web` before the first deploy.
+#
+# Deploy from the repository root, because the Dockerfile needs the whole
+# pnpm workspace as its build context:
+#   flyctl deploy --config fly/web/fly.toml --remote-only .
+#
+# The dockerfile path below is written relative to this file, because that is
+# how flyctl resolves it; the build context stays the repository root.
+app = "defaa-web"
+
+# Same region as the edge and API apps, so flycast hops stay within one
+# region.
+primary_region = "iad"
+
+[build]
+  dockerfile = "../../infra/docker/web.Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+
+[http_service]
+  internal_port = 3000
+  # No public listener to redirect: this service is not reachable from the
+  # public internet at all.
+  force_https = false
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  # The web server itself holds no state, so scaling to zero when idle costs
+  # only the next request's cold-start latency.
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/"
+    protocol = "http"
+
+[[vm]]
+  memory = "512mb"

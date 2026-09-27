@@ -1,7 +1,14 @@
-# Procedural copy requests
+# Unified notification and enforcement requests
 
-The dossier Documents tab contains an internal workflow for **طلبات التبليغ
-والتنفيذ**. The first templates are:
+**طلبات التبليغ والتنفيذ** are internal cabinet requests. A lawyer can start the
+same workflow from either `/procedural-documents` or a dossier's Documents tab.
+The workflow begins with one of three request types:
+
+- `notification` — طلب تبليغ
+- `enforcement` — طلب تنفيذ
+- `notification_and_enforcement` — طلب تبليغ وتنفيذ
+
+The first templates are:
 
 - `SERVICE_ORDINARY_COPY_REQUEST` — طلب سحب نسخة تبليغية
 - `ENFORCEMENT_EXECUTORY_COPY_REQUEST` — طلب سحب نسخة تنفيذية
@@ -17,19 +24,32 @@ history.
 ## Workflow
 
 From a dossier, a member with `procedural_document.view` and
-`procedural_document.create` opens **الوثائق → طلبات التبليغ والتنفيذ**, chooses a
-request type, reviews the prefilled fields, fills gaps, and saves a draft. The
-server validates the dossier, court, decision, references, and Moroccan-facing
-dates before creating the row. A draft can be edited by a member with
-`procedural_document.update`, approved with `procedural_document.finalize`, and
-exported or printed with `procedural_document.export`.
+`procedural_document.create` opens **الوثائق → إنشاء طلب**, chooses the request
+type, reviews the dossier-backed values, fills only the gaps, and saves a draft.
+From the sidebar, the member opens **التبليغ والتنفيذ → طلب جديد**, chooses the
+type, searches the server-side dossier selector by internal reference, client or
+party name, title, court, or tribunal reference, and then enters the same form.
+After the dossier is known, both paths use the same preparation endpoint,
+`ProceduralDocumentWorkspace`, validation, persistence, and PDF/DOCX generation.
+
+The server validates the dossier, court, decision, references, selected parties,
+and Moroccan-facing dates before creating the row. A draft can be edited by a
+member with `procedural_document.update`, approved with
+`procedural_document.finalize`, and exported or printed with
+`procedural_document.export`.
+
+Preparation returns the firm's client separately from the other case parties.
+Existing court, client, party, address, dossier-reference, decision, and linked
+document metadata are shown for review; only required values missing from the
+dossier are requested. A selected judgment, decision, or order document supplies
+its available type, number, date, and source metadata.
 
 When the dossier has one recorded judicial decision it is selected automatically.
 When it has several, the form requires the lawyer to choose one; if no decision
 has been recorded, the three decision fields remain editable so the lawyer can
 complete the request manually without inventing a database record.
 
-For copy requests, the applicant name, address, province, and national ID start
+For request templates, the applicant name, address, province, and national ID start
 from the dossier's firm client when those facts exist. They are ordinary editable
 document overrides, so correcting the request does not rewrite the client or
 dossier record. While an override is being typed, the previous preparation stays
@@ -69,6 +89,14 @@ then resolves dossier access. A denied dossier is treated as not found and is
 absent from counts and lists. Field overrides are scoped to one generated
 document and never update a party or dossier record. Export actions are audited;
 PDF/DOCX metadata contains only a generic document title.
+
+## Compatibility
+
+The older `/notification-files` and `/enforcement-files` screens and APIs remain
+available for existing internal records and workflows. They are not separate
+sidebar entries anymore: the unified page lists those legacy records alongside
+`ProceduralDocument` requests. Their existing permissions, audit events, and
+Arabic PDF/Word exports are unchanged.
 
 ## Adding a template
 

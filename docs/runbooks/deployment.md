@@ -10,6 +10,13 @@ This is a single-host deployment. It is honest about that: one machine, one
 database, backups on the same disk until you copy them off it (see
 [Backups](#backups)).
 
+**This runbook is the client delivery target.** The repository also carries a
+Render preview (`render.yaml`, `docs/runbooks/render-preview.md`) and a Fly
+topology (`fly/`, `docs/runbooks/fly-deploy.md`). Both exist to smoke-test a
+branch on free infrastructure: no document object storage, no malware scanning,
+no SMTP, no licence enforcement, no backups. Neither is an install path for a
+cabinet, and no real client data belongs on either.
+
 ## What the deployment expects
 
 - A Docker host with `docker compose` v2 and outbound network access for image
@@ -36,7 +43,7 @@ refuses to start without them rather than falling back to a default.
 | `SMTP_URL`, `SMTP_FROM`                               | The mail relay deadline reminders are sent through.                                 |
 | `GROQ_API_KEY`, `EMBEDDING_*`                         | Only needed if `LEGAL_RESEARCH_ENABLED=true`.                                       |
 
-`LEGAL_RESEARCH_ENABLED` defaults to **false** in production, and that default is
+`LEGAL_RESEARCH_ENABLED` defaults to **false** everywhere, and that default is
 the delivery position. Every article in the corpus is `IMPORTED_UNVERIFIED` —
 extracted from the official PDF, never read against the publication article by
 article — and the two codes a Moroccan firm reaches for first, قانون الالتزامات

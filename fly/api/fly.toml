@@ -1,0 +1,76 @@
+# The API. Deliberately private: it has no public IP and is reachable only
+# over flycast, the private IPv6 network Fly machines in the same
+# organization share, at http://defaa-api.flycast:3001. The edge app
+# (fly/edge/fly.toml) is the only thing that talks to it directly. Allocate
+# the private address once with `flyctl ips allocate-v6 --private -a
+# defaa-api` before the first deploy; flycast resolution and machine wake-up
+# both depend on it.
+#
+# Secrets are never written here. Before the first deploy, set:
+#   flyctl secrets set DATABASE_URL=... SESSION_SECRET=... GROQ_API_KEY=... \
+#     -a defaa-api
+# See docs/runbooks/fly-deploy.md for the full list and what each one is.
+#
+# Deploy from the repository root, because the Dockerfile needs the whole
+# pnpm workspace as its build context:
+#   flyctl deploy --config fly/api/fly.toml --remote-only .
+#
+# The dockerfile path below is written relative to this file, because that is
+# how flyctl resolves it; the build context stays the repository root.
+app = "defaa-api"
+
+# Same region as the edge and web apps: flycast traffic between them stays
+# inside one region instead of crossing one to reach another.
+primary_region = "iad"
+
+[build]
+  dockerfile = "../../infra/docker/api.Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  APP_NAME = "defaa"
+  APP_VERSION = "fly"
+  API_PORT = "3001"
+  APP_BASE_URL = "https://defaa-edge.fly.dev"
+  LICENSE_ENFORCEMENT_ENABLED = "false"
+  # Preview only, and off: the corpus is IMPORTED_UNVERIFIED.
+  LEGAL_RESEARCH_ENABLED = "false"
+  AUTH_SESSIONS_ENABLED = "true"
+  NATIVE_AUTH_ENABLED = "true"
+  SESSION_COOKIE_SECURE = "true"
+  SESSION_COOKIE_SAME_SITE = "lax"
+  DEADLINE_REMINDERS_ENABLED = "false"
+  # The runtime configuration refuses to start in production without somewhere
+  # to send uploaded documents for malware scanning. fly/clamav/fly.toml is
+  # that somewhere; read its comment for why it is deployed scaled to zero.
+  CLAMAV_HOST = "defaa-clamav.flycast"
+  CLAMAV_PORT = "3310"
+  LOG_LEVEL = "info"
+
+[http_service]
+  internal_port = 3001
+  # No public listener to redirect: this service is not reachable from the
+  # public internet at all, so there is no plain-http request to force.
+  force_https = false
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  # A cabinet dossier request against a stopped API machine has to wait for a
+  # cold start; zero keeps a private, low-traffic service from being billed
+  # while idle, at the cost of that first-request latency.
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    # The entrypoint runs `prisma migrate deploy` before the API starts
+    # listening (infra/docker/api-entrypoint.sh); a generous grace period
+    # keeps Fly from restarting the machine mid-migration on a slow start.
+    grace_period = "30s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/api/v1/health/live"
+    protocol = "http"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "1gb"

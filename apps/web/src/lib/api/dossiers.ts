@@ -201,4 +201,41 @@ export async function revokeDossierAccessRule(dossierId: string, ruleId: string)
   await apiClient.delete<void>(`/dossiers/${dossierId}/access-rules/${ruleId}`);
 }
 
+const dossierAssignmentSchema = z.object({
+  id: z.string().uuid(),
+  dossierId: z.string().uuid(),
+  membershipId: z.string().uuid(),
+  createdAt: z.coerce.date(),
+});
+
+export type DossierAssignment = z.infer<typeof dossierAssignmentSchema>;
+
+/** List team members assigned to this dossier. */
+export async function listDossierAssignments(
+  dossierId: string,
+  signal?: AbortSignal,
+): Promise<DossierAssignment[]> {
+  const body = await apiClient.get<unknown>(`/dossiers/${dossierId}/assignments`, signal);
+  return z.array(dossierAssignmentSchema).parse(body);
+}
+
+/** Assigns a team member to this dossier. */
+export async function assignDossierMember(
+  dossierId: string,
+  membershipId: string,
+): Promise<DossierAssignment> {
+  const body = await apiClient.post<unknown>(`/dossiers/${dossierId}/assignments`, {
+    membershipId,
+  });
+  return dossierAssignmentSchema.parse(body);
+}
+
+/** Removes a team member's assignment from this dossier. */
+export async function unassignDossierMember(
+  dossierId: string,
+  membershipId: string,
+): Promise<void> {
+  await apiClient.delete<void>(`/dossiers/${dossierId}/assignments/${membershipId}`);
+}
+
 export { DOSSIER_PAGE_SIZE_DEFAULT };

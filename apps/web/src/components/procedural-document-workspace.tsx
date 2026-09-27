@@ -1,11 +1,13 @@
 import {
+  PROCEDURAL_DOCUMENT_REQUEST_TYPE_LABELS_AR,
   PROCEDURAL_DOCUMENT_STATUS_LABELS_AR,
   FIELD_SOURCE_LABELS_AR,
   type CollectedField,
+  type ProceduralDocumentRequestType,
   type ProceduralDocumentView,
-  type ProceduralTemplateView,
   type ValidationIssue,
 } from "@defaa/contracts";
+import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -36,23 +38,35 @@ import {
   prepareProceduralDocument,
   updateProceduralDocument,
 } from "@/lib/api/procedural-documents";
+import { DOSSIER_PAGE_SIZE_DEFAULT, listDossiers, type DossierSummary } from "@/lib/api/dossiers";
 import { uiLocale, useI18n } from "@/lib/i18n";
 import { can } from "@/lib/session";
 
-const COPY_TEMPLATE_CODES = [
-  "SERVICE_ORDINARY_COPY_REQUEST",
-  "ENFORCEMENT_EXECUTORY_COPY_REQUEST",
-  "SERVICE_AND_EXECUTORY_COPY_REQUEST",
-] as const;
-
-type CopyTemplateCode = (typeof COPY_TEMPLATE_CODES)[number];
 type ExportFormat = "pdf" | "docx";
 
+export type ProceduralDocumentWorkspaceSource = "dossier" | "sidebar";
+
 interface ProceduralDocumentWorkspaceProps {
-  dossierId: string;
+  dossierId?: string;
+  source?: ProceduralDocumentWorkspaceSource;
 }
 
-export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWorkspaceProps) {
+const REQUEST_TYPES: ProceduralDocumentRequestType[] = [
+  "notification",
+  "enforcement",
+  "notification_and_enforcement",
+];
+
+const DEFAULT_TEMPLATE_BY_TYPE: Record<ProceduralDocumentRequestType, string> = {
+  notification: "SERVICE_DECISION_REQUEST",
+  enforcement: "ENFORCEMENT_TITLE_REQUEST",
+  notification_and_enforcement: "SERVICE_AND_EXECUTORY_COPY_REQUEST",
+};
+
+export function ProceduralDocumentWorkspace({
+  dossierId,
+  source = dossierId ? "dossier" : "sidebar",
+}: ProceduralDocumentWorkspaceProps) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const canView = can("procedural_document.view");
@@ -61,7 +75,12 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
   const canFinalize = can("procedural_document.finalize");
   const canExport = can("procedural_document.export");
   const [creating, setCreating] = useState(false);
-  const [templateCode, setTemplateCode] = useState<CopyTemplateCode | null>(null);
+  const [requestType, setRequestType] = useState<ProceduralDocumentRequestType | null>(null);
+  const [templateCode, setTemplateCode] = useState<string | null>(null);
+  const [selectedDossierId, setSelectedDossierId] = useState(dossierId ?? "");
+  const [selectedDossier, setSelectedDossier] = useState<DossierSummary | null>(null);
+  const [targetPartyIds, setTargetPartyIds] = useState<string[]>([]);
+  const [dossierSearch, setDossierSearch] = useState("");
   const [decisionId, setDecisionId] = useState<string | null>(null);
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [acknowledgeWarnings, setAcknowledgeWarnings] = useState(false);
@@ -69,6 +88,12 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
   const [editingDocumentId, setEditingDocumentId] = useState<string | null>(null);
   const [editedBody, setEditedBody] = useState("");
   const debouncedOverrides = useDebouncedValue(overrides, 250);
+  const debouncedDossierSearch = useDebouncedValue(dossierSearch, 250);
+
+  useEffect(() => {
+    setSelectedDossierId(dossierId ?? "");
+    setSelectedDossier(null);
+  }, [dossierId]);
 
   const templatesQuery = useQuery({
     queryKey: ["procedural-document-templates"],
@@ -77,25 +102,47 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
     staleTime: 60_000,
   });
   const historyQuery = useQuery({
-    queryKey: ["procedural-documents", dossierId],
-    queryFn: ({ signal }) => listProceduralDocuments({ dossierId, page: 1, pageSize: 100 }, signal),
+    queryKey: ["procedural-documents", dossierId ?? "all"],
+    queryFn: ({ signal }) =>
+      listProceduralDocuments(
+        { ...(dossierId ? { dossierId } : {}), page: 1, pageSize: 100 },
+        signal,
+      ),
     enabled: canView,
+  });
+  const dossiersQuery = useQuery({
+    queryKey: ["dossiers", "procedural-request-targets", debouncedDossierSearch],
+    queryFn: ({ signal }) =>
+      listDossiers(
+        {
+          ...(debouncedDossierSearch.trim() ? { search: debouncedDossierSearch.trim() } : {}),
+          page: 1,
+          pageSize: DOSSIER_PAGE_SIZE_DEFAULT,
+        },
+        signal,
+      ),
+    enabled:
+      source === "sidebar" &&
+      creating &&
+      !selectedDossierId &&
+      debouncedDossierSearch.trim().length >= 2,
   });
   const preparationQuery = useQuery({
     queryKey: [
       "procedural-document-prepare",
-      dossierId,
+      selectedDossierId,
       templateCode,
       decisionId,
+      targetPartyIds,
       debouncedOverrides,
     ],
     queryFn: ({ signal }) =>
       prepareProceduralDocument(
         {
-          dossierId,
+          dossierId: selectedDossierId,
           templateCode: templateCode!,
           ...(decisionId ? { decisionId } : {}),
-          targetPartyIds: [],
+          targetPartyIds,
           overrides: Object.entries(debouncedOverrides).map(([key, value]) => ({
             key,
             value,
@@ -104,7 +151,7 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
         },
         signal,
       ),
-    enabled: creating && templateCode !== null,
+    enabled: creating && selectedDossierId.length > 0 && templateCode !== null,
     // Editing one field changes the preparation key. Keep the last complete
     // preparation on screen while the debounced server validation catches up;
     // otherwise the form briefly unmounts on every pause in typing and feels
@@ -112,12 +159,21 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
     placeholderData: keepPreviousData,
   });
 
-  const templates = useMemo(
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
+  const typeTemplates = useMemo(
     () =>
-      (templatesQuery.data ?? []).filter((template) =>
-        COPY_TEMPLATE_CODES.includes(template.code as CopyTemplateCode),
-      ),
-    [templatesQuery.data],
+      requestType === "notification_and_enforcement"
+        ? templates.filter((template) => template.code === DEFAULT_TEMPLATE_BY_TYPE[requestType])
+        : requestType === "notification"
+          ? templates.filter(
+              (template) =>
+                template.code !== "SERVICE_AND_EXECUTORY_COPY_REQUEST" &&
+                (template.requestType === "notification" || template.category === "SERVICE"),
+            )
+          : requestType === "enforcement"
+            ? templates.filter((template) => template.requestType === "enforcement")
+            : [],
+    [requestType, templates],
   );
   const activeTemplate = templates.find((template) => template.code === templateCode) ?? null;
   const preparation = preparationQuery.data ?? null;
@@ -154,10 +210,10 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
   const generateMutation = useMutation({
     mutationFn: () =>
       generateProceduralDocument({
-        dossierId,
+        dossierId: selectedDossierId,
         templateCode: templateCode!,
         ...(selectedDecisionId ? { decisionId: selectedDecisionId } : {}),
-        targetPartyIds: [],
+        targetPartyIds,
         overrides: generationOverrides.map(([key, value]) => ({
           key,
           value,
@@ -167,12 +223,14 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
       }),
     onSuccess: async (documents) => {
       setCreating(false);
+      setRequestType(null);
       setTemplateCode(null);
       setDecisionId(null);
+      setTargetPartyIds([]);
       setOverrides({});
       setAcknowledgeWarnings(false);
       setPreviewDocumentId(documents[0]?.id ?? null);
-      await queryClient.invalidateQueries({ queryKey: ["procedural-documents", dossierId] });
+      await queryClient.invalidateQueries({ queryKey: ["procedural-documents"] });
       toast.success(t("proceduralDocuments.saved"));
     },
     onError: () => toast.error(t("proceduralDocuments.error.generate")),
@@ -183,7 +241,7 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
     onSuccess: async (document) => {
       setEditingDocumentId(null);
       setPreviewDocumentId(document.id);
-      await queryClient.invalidateQueries({ queryKey: ["procedural-documents", dossierId] });
+      await queryClient.invalidateQueries({ queryKey: ["procedural-documents"] });
       toast.success(t("proceduralDocuments.updated"));
     },
     onError: () => toast.error(t("proceduralDocuments.error.update")),
@@ -193,7 +251,7 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
     mutationFn: (id: string) => approveProceduralDocument(id),
     onSuccess: async (document) => {
       setPreviewDocumentId(document.id);
-      await queryClient.invalidateQueries({ queryKey: ["procedural-documents", dossierId] });
+      await queryClient.invalidateQueries({ queryKey: ["procedural-documents"] });
       toast.success(t("proceduralDocuments.approved"));
     },
     onError: () => toast.error(t("proceduralDocuments.error.approve")),
@@ -213,8 +271,12 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
 
   const startNewRequest = () => {
     setCreating(true);
+    setRequestType(null);
     setTemplateCode(null);
     setDecisionId(null);
+    setSelectedDossierId(dossierId ?? "");
+    setTargetPartyIds([]);
+    setDossierSearch("");
     setOverrides({});
     setAcknowledgeWarnings(false);
     setPreviewDocumentId(null);
@@ -223,8 +285,11 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
 
   const openEditor = (document: ProceduralDocumentView) => {
     setCreating(false);
+    setRequestType(document.requestType);
     setTemplateCode(null);
     setDecisionId(null);
+    setSelectedDossierId(document.dossierId);
+    setTargetPartyIds([]);
     setPreviewDocumentId(document.id);
     setEditingDocumentId(document.id);
     setEditedBody(document.bodyText);
@@ -232,8 +297,10 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
 
   const closeEditor = () => {
     setCreating(false);
+    setRequestType(null);
     setTemplateCode(null);
     setDecisionId(null);
+    setTargetPartyIds([]);
     setEditingDocumentId(null);
     setOverrides({});
   };
@@ -288,6 +355,24 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
     setAcknowledgeWarnings(false);
   };
 
+  const chooseRequestType = (value: ProceduralDocumentRequestType) => {
+    setRequestType(value);
+    setTemplateCode(DEFAULT_TEMPLATE_BY_TYPE[value]);
+    setDecisionId(null);
+    setTargetPartyIds([]);
+    setOverrides({});
+    setAcknowledgeWarnings(false);
+  };
+
+  const chooseDossier = (value: DossierSummary) => {
+    setSelectedDossierId(value.id);
+    setSelectedDossier(value);
+    setTargetPartyIds([]);
+    setDecisionId(null);
+    setOverrides({});
+    setAcknowledgeWarnings(false);
+  };
+
   return (
     <section className="space-y-5" aria-labelledby="procedural-documents-heading" dir="rtl">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -302,31 +387,47 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
         {canCreate && !creating && !editingDocument && (
           <Button type="button" onClick={startNewRequest}>
             <Plus className="h-4 w-4" aria-hidden />
-            {t("proceduralDocuments.create")}
+            {t(
+              source === "sidebar" ? "proceduralDocuments.createNew" : "proceduralDocuments.create",
+            )}
           </Button>
         )}
       </div>
 
-      {creating && !templateCode && (
+      {creating && !requestType && (
         <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
           <h3 className="text-sm font-semibold">{t("proceduralDocuments.chooseType")}</h3>
           {templatesQuery.isPending && <Skeleton className="h-10 w-full" />}
           {templatesQuery.isError && (
-            <p className="text-sm text-destructive">{t("proceduralDocuments.error.templates")}</p>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+              <span>{t("proceduralDocuments.error.templates")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void templatesQuery.refetch()}
+              >
+                {t("proceduralDocuments.retry")}
+              </Button>
+            </div>
           )}
           <div className="grid gap-3 md:grid-cols-3">
-            {templates.map((template) => (
+            {REQUEST_TYPES.map((value) => (
               <button
-                key={template.code}
+                key={value}
                 type="button"
                 className="rounded-lg border border-border bg-background p-4 text-start transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => setTemplateCode(template.code as CopyTemplateCode)}
+                onClick={() => chooseRequestType(value)}
               >
                 <span className="block text-sm font-semibold text-foreground">
-                  {templateTitle(template, t)}
+                  {PROCEDURAL_DOCUMENT_REQUEST_TYPE_LABELS_AR[value]}
                 </span>
                 <span className="mt-2 block text-xs leading-6 text-muted-foreground">
-                  {templateDescription(template, t)}
+                  {t(
+                    value === "notification_and_enforcement"
+                      ? "proceduralDocuments.type.combinedDescription"
+                      : `proceduralDocuments.type.${value}Description`,
+                  )}
                 </span>
               </button>
             ))}
@@ -337,7 +438,72 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
         </div>
       )}
 
-      {(creating && templateCode) || editingDocument ? (
+      {creating && requestType && source === "sidebar" && !selectedDossierId && (
+        <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">{t("proceduralDocuments.chooseDossier")}</h3>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setRequestType(null)}>
+              {t("proceduralDocuments.backToType")}
+            </Button>
+          </div>
+          <Label htmlFor="procedural-dossier-search">
+            {t("proceduralDocuments.dossierSearch")}
+          </Label>
+          <Input
+            id="procedural-dossier-search"
+            value={dossierSearch}
+            onChange={(event) => setDossierSearch(event.target.value)}
+            placeholder={t("proceduralDocuments.dossierSearchPlaceholder")}
+            autoComplete="off"
+          />
+          {dossierSearch.trim().length < 2 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("proceduralDocuments.dossierSearchHint")}
+            </p>
+          ) : dossiersQuery.isPending ? (
+            <FormSkeleton />
+          ) : dossiersQuery.isError ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+              <span>{t("proceduralDocuments.dossierSearchError")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void dossiersQuery.refetch()}
+              >
+                {t("proceduralDocuments.retry")}
+              </Button>
+            </div>
+          ) : dossiersQuery.data?.items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("proceduralDocuments.dossierSearchEmpty")}
+            </p>
+          ) : (
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {dossiersQuery.data?.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-start hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => chooseDossier(item)}
+                >
+                  <span className="block text-sm font-medium">{item.title}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {item.internalReference}
+                    {item.courtReference ? ` — ${item.courtReference}` : ""}
+                    {item.court ? ` — ${item.court}` : ""}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          <Button type="button" variant="outline" size="sm" onClick={closeEditor}>
+            {t("proceduralDocuments.cancel")}
+          </Button>
+        </div>
+      )}
+
+      {(creating && requestType && selectedDossierId && templateCode) || editingDocument ? (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(330px,0.88fr)_minmax(0,1.12fr)]">
           <div className="space-y-4 rounded-lg border border-border bg-surface p-4">
             {creating ? (
@@ -349,16 +515,90 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
                   </Button>
                 </div>
                 <p className="rounded-md bg-background px-3 py-2 text-sm font-medium">
-                  {activeTemplate ? templateTitle(activeTemplate, t) : ""}
+                  {requestType ? PROCEDURAL_DOCUMENT_REQUEST_TYPE_LABELS_AR[requestType] : ""}
+                  {selectedDossier && (
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      {t("proceduralDocuments.selectedDossier")}:{" "}
+                      {selectedDossier.internalReference} — {selectedDossier.title}
+                    </span>
+                  )}
                 </p>
+                {typeTemplates.length > 1 && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="procedural-template">{t("proceduralDocuments.template")}</Label>
+                    <select
+                      id="procedural-template"
+                      dir="rtl"
+                      value={templateCode ?? ""}
+                      onChange={(event) => {
+                        setTemplateCode(event.target.value);
+                        setDecisionId(null);
+                        setTargetPartyIds([]);
+                        setOverrides({});
+                        setAcknowledgeWarnings(false);
+                      }}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {typeTemplates.map((template) => (
+                        <option key={template.code} value={template.code}>
+                          {template.titleAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 {preparationQuery.isPending && !preparedEntry && <FormSkeleton />}
                 {preparationQuery.isError && (
-                  <p className="text-sm text-destructive">
-                    {t("proceduralDocuments.error.prepare")}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+                    <span>{t("proceduralDocuments.error.prepare")}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void preparationQuery.refetch()}
+                    >
+                      {t("proceduralDocuments.retry")}
+                    </Button>
+                  </div>
                 )}
                 {preparedEntry && (
                   <>
+                    {activeTemplate?.requiresTargetParty !== false && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="procedural-target-party">
+                          {t("proceduralDocuments.field.targetParty")}
+                          <span
+                            className="ms-1 text-destructive"
+                            aria-label={t("proceduralDocuments.required")}
+                          >
+                            *
+                          </span>
+                        </Label>
+                        <select
+                          id="procedural-target-party"
+                          dir="rtl"
+                          multiple
+                          value={targetPartyIds}
+                          onChange={(event) =>
+                            setTargetPartyIds(
+                              Array.from(event.target.selectedOptions, (option) => option.value),
+                            )
+                          }
+                          className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {(preparation?.partyOptions ?? [])
+                            .filter((party) => !party.isFirmClient)
+                            .map((party) => (
+                              <option key={party.id} value={party.id}>
+                                {party.displayName} — {party.roleAr}
+                              </option>
+                            ))}
+                        </select>
+                        <p className="text-[11px] text-muted-foreground">
+                          {t("proceduralDocuments.targetPartyHint")}
+                        </p>
+                      </div>
+                    )}
                     {decisionOptions.length > 0 && (
                       <div className="space-y-1.5">
                         <Label htmlFor="procedural-decision">
@@ -391,6 +631,9 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
                               {decision.number ? ` — ${decision.number}` : ""}
                               {decision.decisionDate
                                 ? ` (${formatDecisionDate(decision.decisionDate)})`
+                                : ""}
+                              {decision.sourceDocumentName
+                                ? ` — ${decision.sourceDocumentName}`
                                 : ""}
                             </option>
                           ))}
@@ -513,6 +756,50 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
           <div className="rounded-lg border border-border bg-surface p-4">
             <h3 className="text-sm font-semibold">{t("proceduralDocuments.actions")}</h3>
             <p className="mt-2 text-sm text-muted-foreground">{selectedDocument.titleAr}</p>
+            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <DetailItem
+                label={t("proceduralDocuments.typeColumn")}
+                value={PROCEDURAL_DOCUMENT_REQUEST_TYPE_LABELS_AR[selectedDocument.requestType]}
+              />
+              <div>
+                <span className="block text-xs text-muted-foreground">
+                  {t("proceduralDocuments.fileColumn")}
+                </span>
+                <Link
+                  className="mt-1 block font-medium text-primary hover:underline"
+                  to="/dossiers/$id"
+                  params={{ id: selectedDocument.dossierId }}
+                >
+                  {selectedDocument.dossier.internalReference} — {selectedDocument.dossier.title}
+                </Link>
+              </div>
+              <DetailItem
+                label={t("proceduralDocuments.clientColumn")}
+                value={selectedDocument.clientName ?? t("proceduralDocuments.notAvailable")}
+              />
+              <DetailItem
+                label={t("proceduralDocuments.partyColumn")}
+                value={selectedDocument.targetPartyName ?? t("proceduralDocuments.notApplicable")}
+              />
+              <DetailItem
+                label={t("proceduralDocuments.statusColumn")}
+                value={PROCEDURAL_DOCUMENT_STATUS_LABELS_AR[selectedDocument.status]}
+              />
+              <DetailItem
+                label={t("proceduralDocuments.createdAt")}
+                value={formatCreatedAt(selectedDocument.createdAt)}
+              />
+              {(selectedDocument.decisionNumber || selectedDocument.decisionDate) && (
+                <DetailItem
+                  label={t("proceduralDocuments.decisionColumn")}
+                  value={`${selectedDocument.decisionNumber ?? "—"}${selectedDocument.decisionDate ? ` — ${formatDecisionDate(selectedDocument.decisionDate)}` : ""}`}
+                />
+              )}
+              <DetailItem
+                label={t("proceduralDocuments.createdBy")}
+                value={selectedDocument.createdByName ?? t("proceduralDocuments.unknownAuthor")}
+              />
+            </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {canUpdate && selectedDocument.status === "DRAFT" && (
                 <Button
@@ -598,8 +885,16 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
             </li>
           )}
           {historyQuery.isError && (
-            <li className="p-4 text-sm text-destructive">
-              {t("proceduralDocuments.error.history")}
+            <li className="flex flex-wrap items-center gap-2 p-4 text-sm text-destructive">
+              <span>{t("proceduralDocuments.error.history")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void historyQuery.refetch()}
+              >
+                {t("proceduralDocuments.retry")}
+              </Button>
             </li>
           )}
           {historyQuery.isSuccess && history.length === 0 && (
@@ -611,9 +906,15 @@ export function ProceduralDocumentWorkspace({ dossierId }: ProceduralDocumentWor
             <li key={document.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{document.titleAr}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate text-sm font-medium">{document.titleAr}</p>
+                  <span className="rounded-full bg-navy/10 px-2 py-0.5 text-[11px] font-medium text-navy">
+                    {PROCEDURAL_DOCUMENT_REQUEST_TYPE_LABELS_AR[document.requestType]}
+                  </span>
+                </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {formatCreatedAt(document.createdAt)} ·{" "}
+                  {document.dossier.internalReference} · {document.clientName ?? "—"} ·{" "}
+                  {document.targetPartyName ?? "—"} · {formatCreatedAt(document.createdAt)} ·{" "}
                   {document.createdByName ?? t("proceduralDocuments.unknownAuthor")} ·{" "}
                   {PROCEDURAL_DOCUMENT_STATUS_LABELS_AR[document.status]} ·{" "}
                   {t("proceduralDocuments.version", { version: document.templateVersion })}
@@ -702,7 +1003,10 @@ function CopyRequestField({
   onChange: (value: string) => void;
   t: ReturnType<typeof useI18n>["t"];
 }) {
-  const fieldLabel = t(`proceduralDocuments.field.${field.key}`);
+  const translatedFieldLabel = t(`proceduralDocuments.field.${field.key}`);
+  const fieldLabel = translatedFieldLabel.startsWith("proceduralDocuments.field.")
+    ? field.labelAr
+    : translatedFieldLabel;
   const isBlocking = issue?.severity === "BLOCKING";
   const isWarning = issue?.severity === "WARNING";
   return (
@@ -721,6 +1025,7 @@ function CopyRequestField({
         value={value}
         aria-required={field.requirement === "REQUIRED"}
         aria-invalid={isBlocking}
+        readOnly={!field.editable}
         placeholder={
           field.key === "documentDate" ? t("proceduralDocuments.datePlaceholder") : undefined
         }
@@ -747,6 +1052,15 @@ function CopyRequestField({
           {issue.messageAr}
         </p>
       )}
+    </div>
+  );
+}
+
+function DetailItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <span className="block text-xs text-muted-foreground">{label}</span>
+      <span className="mt-1 block font-medium text-foreground">{value}</span>
     </div>
   );
 }
@@ -831,28 +1145,6 @@ function renderBidiLine(line: string) {
       part
     ),
   );
-}
-
-function templateTitle(
-  template: ProceduralTemplateView,
-  t: ReturnType<typeof useI18n>["t"],
-): string {
-  if (template.code === "SERVICE_ORDINARY_COPY_REQUEST")
-    return t("proceduralDocuments.type.notification");
-  if (template.code === "ENFORCEMENT_EXECUTORY_COPY_REQUEST")
-    return t("proceduralDocuments.type.enforcement");
-  return t("proceduralDocuments.type.combined");
-}
-
-function templateDescription(
-  template: ProceduralTemplateView,
-  t: ReturnType<typeof useI18n>["t"],
-): string {
-  if (template.code === "SERVICE_ORDINARY_COPY_REQUEST")
-    return t("proceduralDocuments.type.notificationDescription");
-  if (template.code === "ENFORCEMENT_EXECUTORY_COPY_REQUEST")
-    return t("proceduralDocuments.type.enforcementDescription");
-  return t("proceduralDocuments.type.combinedDescription");
 }
 
 function formatCreatedAt(value: string): string {

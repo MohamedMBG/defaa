@@ -56,7 +56,14 @@ export const runtimeEnvSchema = z
     LICENSE_PUBLIC_KEY_BASE64: z.string().min(1).optional(),
     GROQ_API_KEY: z.string().min(1).optional(),
     GROQ_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
-    LEGAL_RESEARCH_ENABLED: booleanEnvSchema.default(true),
+    /**
+     * Off unless a deployment turns it on. The corpus ships
+     * `IMPORTED_UNVERIFIED`: extracted from the official PDFs and never read
+     * back against the publication article by article. A default of `true`
+     * meant every deployment path that forgot this variable served unread legal
+     * text to a lawyer, and the safe direction for that mistake is off.
+     */
+    LEGAL_RESEARCH_ENABLED: booleanEnvSchema.default(false),
     /**
      * Groq model used to write the grounded legal answer. It reasons over the
      * passages the retriever selected and never supplies law text of its own,

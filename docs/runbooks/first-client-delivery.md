@@ -2,7 +2,14 @@
 
 This is a release checklist, not a declaration that production has passed it.
 Use fictional data for every rehearsal. Record the release commit, environment,
-date, operator and evidence for each gate before accepting legal records.
+date, operator and evidence for each gate before accepting legal records —
+`docs/runbooks/delivery-evidence-log.md` is the form for that record.
+
+The gate is technical. The commercial and data-protection prerequisites of a
+first install — scope and exclusions in writing, licence term, support and
+outage continuity, off-host backup ownership, the cabinet's CNDP declaration,
+the processing agreement, and termination terms — are in
+`docs/product/delivery-agreement.md` and must be settled as well.
 
 ## Repository gate
 

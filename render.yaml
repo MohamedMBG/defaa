@@ -1,0 +1,108 @@
+# Free Render preview for the Defaa monorepo.
+#
+# This is intentionally a preview deployment: document object storage,
+# malware scanning, SMTP reminders, licence enforcement, and legal answering
+# all stay off. The client delivery target is the single-host Compose stack in
+# infra/docker/docker-compose.prod.yml (docs/runbooks/deployment.md).
+# Do not use this stack for real cabinet or client data.
+
+previews:
+  generation: off
+
+services:
+  - type: web
+    name: defaa-edge-preview
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: infra/docker/render-edge.Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /api/v1/health/live
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: PUBLIC_HOSTNAME
+        value: ":10000"
+      - key: API_UPSTREAM
+        value: https://defaa-api-preview.onrender.com
+      - key: WEB_UPSTREAM
+        value: https://defaa-web-preview.onrender.com
+
+  - type: web
+    name: defaa-api-preview
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: infra/docker/api.Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /api/v1/health/live
+    envVars:
+      - key: NODE_ENV
+        value: development
+      - key: APP_NAME
+        value: defaa
+      - key: APP_VERSION
+        value: render-preview
+      - key: APP_BASE_URL
+        value: https://defaa-edge-preview.onrender.com
+      - key: API_PORT
+        value: "10000"
+      - key: LICENSE_ENFORCEMENT_ENABLED
+        value: "false"
+      # Preview only, and off: the corpus is IMPORTED_UNVERIFIED.
+      - key: LEGAL_RESEARCH_ENABLED
+        value: "false"
+      - key: AUTH_SESSIONS_ENABLED
+        value: "true"
+      - key: NATIVE_AUTH_ENABLED
+        value: "true"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SESSION_COOKIE_SAME_SITE
+        value: lax
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: defaa-preview-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: defaa-preview-redis
+          type: keyvalue
+          property: connectionString
+      - key: DEADLINE_REMINDERS_ENABLED
+        value: "false"
+      - key: LOG_LEVEL
+        value: info
+  - type: web
+    name: defaa-web-preview
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: infra/docker/web.Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+
+  - type: keyvalue
+    name: defaa-preview-redis
+    plan: free
+    region: oregon
+    ipAllowList: []
+    persistenceMode: off
+
+databases:
+  - name: defaa-preview-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "16"
+    databaseName: defaa
+    user: defaa
