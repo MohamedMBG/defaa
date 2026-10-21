@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed the in-app assistant failing on every question: the default Groq model
+  reasons before replying and its reasoning used the whole reply budget, so the
+  reply came back empty. Reasoning is now kept low and the budget raised.
 - Added an Arabic calendar picker beside all editable date and date-time fields,
   including hearings, deadlines, tasks, dossiers, clients, finances, and reports.
   Date-time pickers include a time control.

@@ -44,7 +44,11 @@ export class AssistantService {
             { role: "system", content: this.systemPrompt(input.feature) },
             { role: "user", content: input.message },
           ],
-          max_tokens: 360,
+          // gpt-oss models reason before answering, and reasoning tokens count
+          // against this budget: a tight cap let reasoning consume all of it
+          // and return an empty reply. Low effort keeps how-to answers fast.
+          max_completion_tokens: 1500,
+          ...(/gpt-oss/.test(this.config.model) ? { reasoning_effort: "low" } : {}),
           temperature: 0.2,
         }),
         signal: AbortSignal.timeout(15_000),

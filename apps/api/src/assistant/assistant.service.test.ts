@@ -49,7 +49,12 @@ describe("AssistantService", () => {
       expect.objectContaining({ method: "POST" }),
     );
     const request = fetch.mock.calls[0]?.[1] as RequestInit;
-    expect(request.body).toContain("openai/gpt-oss-20b");
+    // Reasoning must not be able to spend the whole reply budget.
+    expect(JSON.parse(request.body as string)).toMatchObject({
+      model: "openai/gpt-oss-20b",
+      reasoning_effort: "low",
+      max_completion_tokens: 1500,
+    });
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "assistant.chat.completed",
