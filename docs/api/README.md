@@ -961,6 +961,46 @@ configuration. With `S3_ENDPOINT`, `S3_BUCKET`,
 routes answer `503 SERVICE_UNAVAILABLE` rather than failing inside the S3
 client; listing still works, because the rows are in the database.
 
+### Invoices and payments (الأتعاب والدفعات)
+
+Implemented in `apps/api/src/invoices/`. An invoice always belongs to one
+dossier, and a payment to one invoice; functional permission and per-dossier
+access are checked on every request.
+
+| Method | Path                                   | Permission       |
+| ------ | -------------------------------------- | ---------------- |
+| GET    | `/api/v1/invoices`                     | `invoice.view`   |
+| GET    | `/api/v1/invoices/:id`                 | `invoice.view`   |
+| GET    | `/api/v1/invoices/:id/pdf`             | `invoice.view`   |
+| GET    | `/api/v1/dossiers/:dossierId/invoices` | `invoice.view`   |
+| POST   | `/api/v1/dossiers/:dossierId/invoices` | `invoice.manage` |
+| PATCH  | `/api/v1/invoices/:id`                 | `invoice.manage` |
+| POST   | `/api/v1/invoices/:id/issue`           | `invoice.manage` |
+| POST   | `/api/v1/invoices/:id/cancel`          | `invoice.manage` |
+| GET    | `/api/v1/invoices/:id/payments`        | `invoice.view`   |
+| POST   | `/api/v1/invoices/:id/payments`        | `invoice.manage` |
+
+Every route resolves the invoice's dossier through `DossierAccessResolver`. The
+global list builds the caller's accessible dossier-id set before it fetches the
+page and counts, so an invoice on a file the caller may not open contributes
+neither rows nor `total`; a `dossierId` filter naming such a file yields an empty
+page. By-id reads, the PDF export, edits, issuing, cancelling, recording a
+payment, and listing payments answer `404 RESOURCE_NOT_FOUND` with the same body
+for a missing, cross-cabinet, or inaccessible invoice. `GET` and `POST` on
+`/dossiers/:dossierId/invoices` answer the same `404` for a missing or
+inaccessible dossier, and creating an invoice checks access before the dossier's
+archived state, so the `409 DOSSIER_ARCHIVED` answer never reveals a denied
+file. An explicit DENY wins over the role preset, an assignment, and the access
+mode. No delete endpoint exists.
+
+Invoice exports: `GET /api/v1/invoices/:id/pdf` returns an attachment named with
+the generated cabinet invoice number and records an `invoice.download` audit
+event; a refused export records nothing. The export includes the cabinet name,
+current lawyer name, dossier client name, DEFAA mark, issue date, and VAT
+breakdown. Invoice creation generates the number; callers must not provide one.
+The `vatEnabled` field applies a fixed 20% VAT to the subtotal. Partial payments
+are recorded independently and there is no invoice due-date field.
+
 ## Error Shape
 
 Feature endpoints must use the standard problem-details shape implemented in
@@ -1009,10 +1049,3 @@ routes that need the decision mapped straight onto a response. It maps:
   `403 AUTHORIZATION_DENIED`;
 - dossier access denial to `404 RESOURCE_NOT_FOUND` without exposing whether
   the dossier exists.
-  Invoice exports: `GET /api/v1/invoices/:id/pdf` requires `invoice.view`, returns
-  an attachment named with the generated cabinet invoice number, and records an
-  `invoice.download` audit event. The export includes the cabinet name, current
-  lawyer name, dossier client name, DEFAA mark, issue date, and VAT breakdown.
-  Invoice creation generates the number; callers must not provide one. The
-  `vatEnabled` field applies a fixed 20% VAT to the subtotal. Partial payments are
-  recorded independently and there is no invoice due-date field.

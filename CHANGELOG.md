@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Security fix: invoices and payments now honour per-dossier access. A member
+  holding finance permissions could previously list, read, export, edit, issue,
+  cancel, and record or list payments on invoices of a dossier they were
+  explicitly denied. Every such operation now answers exactly as for a
+  nonexistent invoice, and invoice lists and their totals leave out files the
+  member may not open. `GET /dossiers/:dossierId/invoices` now answers `404`
+  for a missing or inaccessible file instead of an empty page.
 - Fixed the in-app assistant failing on every question: the default Groq model
   reasons before replying and its reasoning used the whole reply budget, so the
   reply came back empty. Reasoning is now kept low and the budget raised.

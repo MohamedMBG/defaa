@@ -131,8 +131,10 @@ export class InvoiceController {
   @Get("invoices/:id")
   @RequirePermission("invoice.view")
   async findOne(@Req() request: TenantRequest, @Param("id") id: string) {
+    const requestId = resolveRequestId(request);
+    if (!UUID_PATTERN.test(id)) throw notFound(requestId);
     const invoice = await this.invoices.findById(this.invoiceContext(request), id);
-    if (!invoice) throw notFound(resolveRequestId(request));
+    if (!invoice) throw notFound(requestId);
     return invoice;
   }
 
@@ -212,6 +214,7 @@ export class InvoiceController {
   @RequirePermission("invoice.manage")
   async update(@Req() request: TenantRequest, @Param("id") id: string, @Body() body: unknown) {
     const requestId = resolveRequestId(request);
+    if (!UUID_PATTERN.test(id)) throw notFound(requestId);
     const parsed = invoiceUpdateSchema.safeParse(body);
     if (!parsed.success) throw validationFailed(requestId, parsed.error.issues);
 
@@ -233,6 +236,7 @@ export class InvoiceController {
   @RequirePermission("invoice.manage")
   async issue(@Req() request: TenantRequest, @Param("id") id: string) {
     const requestId = resolveRequestId(request);
+    if (!UUID_PATTERN.test(id)) throw notFound(requestId);
     const outcome = await this.invoices.issue(this.invoiceContext(request), id);
     if (outcome.status === "NOT_FOUND") throw notFound(requestId);
     return outcome.invoice;
@@ -242,6 +246,7 @@ export class InvoiceController {
   @RequirePermission("invoice.manage")
   async cancel(@Req() request: TenantRequest, @Param("id") id: string, @Body() body: unknown) {
     const requestId = resolveRequestId(request);
+    if (!UUID_PATTERN.test(id)) throw notFound(requestId);
     const parsed = invoiceCancelSchema.safeParse(body);
     if (!parsed.success) throw validationFailed(requestId, parsed.error.issues);
 
@@ -273,7 +278,14 @@ export class InvoiceController {
     const parsed = invoiceListQuerySchema.safeParse({ ...queryObject, dossierId });
     if (!parsed.success) throw validationFailed(requestId, parsed.error.issues);
 
-    return this.invoices.list(this.invoiceContext(request), parsed.data);
+    // A file the caller may not open answers exactly as a nonexistent one.
+    const outcome = await this.invoices.listForDossier(
+      this.invoiceContext(request),
+      dossierId,
+      parsed.data,
+    );
+    if (outcome.status === "DOSSIER_NOT_FOUND") throw notFound(requestId);
+    return outcome.page;
   }
 
   @Post("invoices/:invoiceId/payments")
@@ -337,10 +349,12 @@ export class InvoiceController {
       );
     }
 
-    // Verify invoice exists
-    const invoice = await this.invoices.findById(this.invoiceContext(request), invoiceId);
-    if (!invoice) throw notFound(requestId);
-
-    return this.payments.getInvoicePayments(this.paymentContext(request), invoiceId);
+    // Missing, cross-cabinet, and denied-dossier invoices are all null here.
+    const payments = await this.payments.getInvoicePayments(
+      this.paymentContext(request),
+      invoiceId,
+    );
+    if (!payments) throw notFound(requestId);
+    return payments;
   }
 }

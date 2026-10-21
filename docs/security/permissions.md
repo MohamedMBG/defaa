@@ -286,6 +286,30 @@ prevent two concurrent transitions from both succeeding. Creation, edits,
 completion, cancellation, and reopening are audited; task title/description are
 not copied into audit metadata.
 
+## Invoices and payments (implemented)
+
+الأتعاب reuse `invoice.view` (reads, the invoice PDF export, and payment
+history) and `invoice.manage` (creation, correction, issuing, cancelling, and
+recording a payment). No permission was added and no preset was widened.
+
+Holding a finance permission is never sufficient. Every invoice and payment
+route additionally resolves the invoice's dossier through
+`DossierAccessResolver`:
+
+- the global invoice list resolves the accessible dossier-id set before it
+  fetches or counts, so an explicitly denied or otherwise inaccessible file
+  contributes neither rows nor `total`;
+- every by-id operation — read, PDF export, edit, issue, cancel, record a
+  payment, list payments — answers the same `404` body for a missing,
+  cross-cabinet, or inaccessible invoice, and changes and audits nothing;
+- `GET`/`POST /dossiers/:dossierId/invoices` answer the same `404` for a missing
+  or inaccessible file, and access is checked before the archived-file conflict
+  so a `409` cannot confirm a denied file exists.
+
+An explicit DENY wins over the role preset (including `FINANCE_EMPLOYEE`), an
+assignment, an explicit allow elsewhere, and the `ALL_EXCEPT_DENIED` mode. The
+regression suite is `apps/api/src/invoices/finance-dossier-access.integration.test.ts`.
+
 ## Party visibility (implemented)
 
 A party (الطرف) is deliberately reachable across matters, which makes it a

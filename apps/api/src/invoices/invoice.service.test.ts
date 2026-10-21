@@ -50,7 +50,12 @@ describe("InvoiceService.download", () => {
       }),
     );
     const prisma = { withTenant, user: { findUnique: findActor } };
-    const service = new InvoiceService(prisma as never, { record: recordAudit } as never);
+    const dossierAccess = { canAccess: vi.fn().mockResolvedValue(true) };
+    const service = new InvoiceService(
+      prisma as never,
+      { record: recordAudit } as never,
+      dossierAccess as never,
+    );
 
     await expect(service.download(context(), invoiceId)).resolves.toMatchObject({
       businessName: "مكتب الاختبار",
@@ -66,5 +71,41 @@ describe("InvoiceService.download", () => {
     expect(recordAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "invoice.download", metadata: { invoiceId } }),
     );
+  });
+
+  it("answers null and audits nothing for an invoice on a dossier the caller may not open", async () => {
+    const dossierId = randomUUID();
+    const findFirst = vi.fn().mockResolvedValue({
+      id: invoiceId,
+      dossierId,
+      invoiceNumber: "INV-2026-0002",
+      amount: { toString: () => "500" },
+      vatEnabled: false,
+      status: "ISSUED",
+      issuedAt: null,
+      notes: null,
+      payments: [],
+      cabinet: { name: "مكتب الاختبار" },
+      dossier: { caseParties: [] },
+    });
+    const withTenant = vi.fn(async (_cabinetId: string, work: (tx: unknown) => Promise<unknown>) =>
+      work({ invoice: { findFirst } }),
+    );
+    const recordAudit = vi.fn();
+    const canAccess = vi.fn().mockResolvedValue(false);
+    const service = new InvoiceService(
+      { withTenant, user: { findUnique: vi.fn() } } as never,
+      { record: recordAudit } as never,
+      { canAccess } as never,
+    );
+
+    await expect(service.download(context(), invoiceId)).resolves.toBeNull();
+    expect(canAccess).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.any(String),
+      dossierId,
+    );
+    expect(recordAudit).not.toHaveBeenCalled();
   });
 });

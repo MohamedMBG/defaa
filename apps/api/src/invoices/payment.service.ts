@@ -3,7 +3,16 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
 import { AuditService } from "../audit/audit.service.js";
+import { DossierAccessResolver } from "../parties/dossier-access.resolver.js";
 import { PrismaService } from "../prisma.service.js";
+
+/**
+ * دفعات — payments against an invoice, gated like the invoice itself: the
+ * functional permission on the route, then access to the invoice's DOSSIER
+ * through {@link DossierAccessResolver}. A payment on a file the caller may not
+ * open cannot be recorded or listed, and the refusal is indistinguishable from
+ * a nonexistent invoice.
+ */
 
 export interface PaymentContext {
   cabinetId: string;
@@ -83,6 +92,7 @@ export class PaymentService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly dossierAccess: DossierAccessResolver,
   ) {}
 
   async recordPayment(
@@ -96,6 +106,7 @@ export class PaymentService {
         where: { id: invoiceId },
         select: {
           id: true,
+          dossierId: true,
           amount: true,
           vatEnabled: true,
           status: true,
@@ -104,6 +115,13 @@ export class PaymentService {
       });
 
       if (!invoice) return { status: "INVOICE_NOT_FOUND" } as const;
+      const canAccess = await this.dossierAccess.canAccess(
+        tx,
+        context.actorSubject,
+        context.actorMembershipId,
+        invoice.dossierId,
+      );
+      if (!canAccess) return { status: "INVOICE_NOT_FOUND" } as const;
 
       const invoiceAmount = Number(invoice.amount);
       const vatAmount = invoice.vatEnabled ? Math.round(invoiceAmount * 0.2 * 100) / 100 : 0;
@@ -166,8 +184,29 @@ export class PaymentService {
     return created;
   }
 
-  async getInvoicePayments(context: PaymentContext, invoiceId: string): Promise<PaymentRecord[]> {
+  /**
+   * The payments of one invoice, or null when the invoice is missing, in
+   * another cabinet, or on a dossier the caller may not open — the controller
+   * turns every one of those into the same 404.
+   */
+  async getInvoicePayments(
+    context: PaymentContext,
+    invoiceId: string,
+  ): Promise<PaymentRecord[] | null> {
     const payments = await this.prisma.withTenant(context.cabinetId, async (tx) => {
+      const invoice = await tx.invoice.findFirst({
+        where: { id: invoiceId },
+        select: { dossierId: true },
+      });
+      if (!invoice) return null;
+      const canAccess = await this.dossierAccess.canAccess(
+        tx,
+        context.actorSubject,
+        context.actorMembershipId,
+        invoice.dossierId,
+      );
+      if (!canAccess) return null;
+
       return tx.payment.findMany({
         where: { invoiceId },
         select: {
@@ -183,6 +222,7 @@ export class PaymentService {
         orderBy: { paidAt: "desc" },
       });
     });
+    if (!payments) return null;
 
     return payments.map((payment) => ({
       id: payment.id,
