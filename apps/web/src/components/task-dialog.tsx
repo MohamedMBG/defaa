@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -192,7 +193,9 @@ export function TaskDialog({ open, onOpenChange, dossierId, task }: TaskDialogPr
           <div className="mt-5 space-y-4">
             {!dossierId && !isEdit && (
               <div className="space-y-2">
-                <Label htmlFor="task-dossier-search">{t("tasks.field.dossier")}</Label>
+                <Label htmlFor="task-dossier-search" required>
+                  {t("tasks.field.dossier")}
+                </Label>
                 <Input
                   id="task-dossier-search"
                   value={dossierSearch}
@@ -200,7 +203,7 @@ export function TaskDialog({ open, onOpenChange, dossierId, task }: TaskDialogPr
                   placeholder={t("tasks.dossier.search")}
                 />
                 <Select value={selectedDossierId} onValueChange={setSelectedDossierId}>
-                  <SelectTrigger aria-label={t("tasks.field.dossier")}>
+                  <SelectTrigger aria-label={t("tasks.field.dossier")} aria-required="true">
                     <SelectValue placeholder={t("tasks.dossier.select")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -220,7 +223,9 @@ export function TaskDialog({ open, onOpenChange, dossierId, task }: TaskDialogPr
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="task-title">{t("tasks.field.title")}</Label>
+              <Label htmlFor="task-title" required>
+                {t("tasks.field.title")}
+              </Label>
               <Input
                 id="task-title"
                 value={title}
@@ -260,12 +265,14 @@ export function TaskDialog({ open, onOpenChange, dossierId, task }: TaskDialogPr
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="task-due-at">{t("tasks.field.dueAt")}</Label>
-                <Input
+                <Label htmlFor="task-due-at" required>
+                  {t("tasks.field.dueAt")}
+                </Label>
+                <DateTimeInput
                   id="task-due-at"
                   type="datetime-local"
                   value={dueAt}
-                  onChange={(event) => setDueAt(event.target.value)}
+                  onChange={setDueAt}
                   required
                 />
               </div>

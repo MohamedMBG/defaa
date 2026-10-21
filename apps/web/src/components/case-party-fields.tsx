@@ -38,9 +38,11 @@ export function CasePartyFields({
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor="case-party-role">{t("caseParties.field.role")} *</Label>
+        <Label htmlFor="case-party-role" required>
+          {t("caseParties.field.role")}
+        </Label>
         <Select value={values.role} onValueChange={(v) => set("role", v as PartyRole)}>
-          <SelectTrigger id="case-party-role">
+          <SelectTrigger id="case-party-role" aria-required="true">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

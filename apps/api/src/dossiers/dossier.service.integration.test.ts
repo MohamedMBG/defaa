@@ -5,6 +5,7 @@ import {
   type AuthzSubject,
   type DossierAccessMode,
   type FunctionalPermission,
+  normalizePartyName,
 } from "@defaa/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -313,6 +314,412 @@ describeDb("dossiers", () => {
     expect(
       await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
     ).toBeNull();
+  });
+
+  // --- Intake with parties ----------------------------------------------------
+
+  /** Everything intake may need: the dossier, party, and client permissions. */
+  const intakePermissions: FunctionalPermission[] = [...fullDossierPermissions, "client.create"];
+
+  /** A fictional party in cabinet A with no client row. */
+  async function createPartyA(displayName: string): Promise<string> {
+    const party = await prisma.party.create({
+      data: { cabinetId: cabinetA, type: "PERSON", displayName, searchName: displayName },
+      select: { id: true },
+    });
+    return party.id;
+  }
+
+  /** Parties carrying `marker` in their name — how a refusal is shown to write none. */
+  const partiesNamed = (marker: string) =>
+    prisma.party.count({ where: { displayName: { contains: marker } } });
+
+  it("opens a file with a new client identity, a new opponent, and an existing one in one write", async () => {
+    const marker = `intake-${randomUUID().slice(0, 8)}`;
+    const existingOpponent = await createPartyA(`خصم قائم ${marker}`);
+    const openedAt = new Date("2026-02-01T00:00:00.000Z");
+
+    const outcome = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference: nextReference(),
+      title: "ملف بأطرافه",
+      openedAt,
+      client: {
+        party: { type: "PERSON", displayName: `موكل جديد ${marker}` },
+        role: "PLAINTIFF",
+      },
+      parties: [
+        {
+          party: {
+            type: "COMPANY",
+            displayName: `شركة خصم ${marker}`,
+            registrationNumber: "RC-TEST-1",
+          },
+          role: "DEFENDANT",
+          notes: "ملاحظة",
+        },
+        { partyId: existingOpponent, role: "OTHER", roleLabel: "مسؤول مدني" },
+      ],
+    } as never);
+    expect(outcome.status).toBe("OK");
+    if (outcome.status !== "OK") return;
+
+    const links = await prisma.caseParty.findMany({
+      where: { dossierId: outcome.dossier.id },
+      select: {
+        partyId: true,
+        role: true,
+        roleLabel: true,
+        isFirmClient: true,
+        notes: true,
+        cabinetId: true,
+        party: {
+          select: { displayName: true, searchName: true, type: true, cabinetId: true },
+        },
+      },
+    });
+    expect(links).toHaveLength(3);
+    for (const link of links) {
+      expect(link.cabinetId).toBe(cabinetA);
+      expect(link.party.cabinetId).toBe(cabinetA);
+    }
+
+    const clientLink = links.find((link) => link.isFirmClient)!;
+    expect(clientLink.role).toBe("PLAINTIFF");
+    expect(clientLink.party.displayName).toBe(`موكل جديد ${marker}`);
+    // The same search key PartyService.create writes.
+    expect(clientLink.party.searchName).toBe(normalizePartyName(`موكل جديد ${marker}`));
+    const client = await prisma.client.findFirstOrThrow({
+      where: { partyId: clientLink.partyId },
+      select: { cabinetId: true, status: true, clientSince: true, archivedAt: true },
+    });
+    expect(client).toMatchObject({ cabinetId: cabinetA, status: "ACTIVE", archivedAt: null });
+    expect(client.clientSince?.toISOString()).toBe(openedAt.toISOString());
+
+    const opponents = links.filter((link) => !link.isFirmClient);
+    const company = opponents.find((link) => link.party.type === "COMPANY")!;
+    expect(company).toMatchObject({ role: "DEFENDANT", notes: "ملاحظة", roleLabel: null });
+    const existing = opponents.find((link) => link.partyId === existingOpponent)!;
+    expect(existing).toMatchObject({ role: "OTHER", roleLabel: "مسؤول مدني" });
+
+    // Opponents are never registered as clients.
+    expect(
+      await prisma.client.count({
+        where: { partyId: { in: opponents.map((link) => link.partyId) } },
+      }),
+    ).toBe(0);
+  });
+
+  it("reuses the client row of a party that is already a client", async () => {
+    const before = await prisma.client.count({ where: { cabinetId: cabinetA } });
+    const { partyId } = await prisma.client.findUniqueOrThrow({
+      where: { id: clientA },
+      select: { partyId: true },
+    });
+
+    // No client.create: reusing an existing client registers nobody.
+    const outcome = await dossiers.create(lawyerContextA(), {
+      internalReference: nextReference(),
+      title: "موكل قائم عبر الطرف",
+      client: { partyId, role: "DEFENDANT" },
+    } as never);
+    expect(outcome.status).toBe("OK");
+    if (outcome.status !== "OK") return;
+
+    expect(await prisma.client.count({ where: { cabinetId: cabinetA } })).toBe(before);
+    const link = await prisma.caseParty.findFirstOrThrow({
+      where: { dossierId: outcome.dossier.id, isFirmClient: true },
+      select: { partyId: true },
+    });
+    expect(link.partyId).toBe(partyId);
+
+    const linked = await prisma.auditEvent.findFirstOrThrow({
+      where: { cabinetId: cabinetA, action: "dossier.client_linked" },
+      orderBy: { createdAt: "desc" },
+      select: { metadata: true },
+    });
+    expect(linked.metadata).toMatchObject({ dossierId: outcome.dossier.id, clientId: clientA });
+  });
+
+  it("registers an existing party as a client only with client.create", async () => {
+    const partyId = await createPartyA(`طرف بلا موكل ${randomUUID().slice(0, 8)}`);
+    const input = {
+      title: "تسجيل موكل عند فتح الملف",
+      client: { partyId, role: "PLAINTIFF" },
+    };
+
+    const internalReference = nextReference();
+    const denied = await dossiers.create(lawyerContextA(), {
+      ...input,
+      internalReference,
+    } as never);
+    expect(denied.status).toBe("PERMISSION_DENIED");
+    expect(await prisma.client.count({ where: { partyId } })).toBe(0);
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+
+    const allowed = await dossiers.create(lawyerContextA(intakePermissions), {
+      ...input,
+      internalReference: nextReference(),
+    } as never);
+    expect(allowed.status).toBe("OK");
+    expect(await prisma.client.count({ where: { partyId, archivedAt: null } })).toBe(1);
+  });
+
+  it("refuses a party whose client relationship is archived", async () => {
+    const { partyId } = await prisma.client.findUniqueOrThrow({
+      where: { id: archivedClientA },
+      select: { partyId: true },
+    });
+    const internalReference = nextReference();
+    const outcome = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference,
+      title: "موكل مؤرشف عبر الطرف",
+      client: { partyId, role: "PLAINTIFF" },
+    } as never);
+
+    expect(outcome.status).toBe("CLIENT_ARCHIVED");
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+  });
+
+  it("refuses further parties without party.manage and writes nothing", async () => {
+    const marker = `deny-${randomUUID().slice(0, 8)}`;
+    const internalReference = nextReference();
+    const withoutPartyManage = lawyerContextA(
+      intakePermissions.filter((permission) => permission !== "party.manage"),
+    );
+
+    const outcome = await dossiers.create(withoutPartyManage, {
+      internalReference,
+      title: "بلا صلاحية الأطراف",
+      client: { clientId: clientA, role: "PLAINTIFF" },
+      parties: [{ party: { type: "PERSON", displayName: `خصم ${marker}` }, role: "DEFENDANT" }],
+    } as never);
+
+    expect(outcome.status).toBe("PERMISSION_DENIED");
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+    expect(await partiesNamed(marker)).toBe(0);
+  });
+
+  it("refuses a new client identity without party.manage and client.create", async () => {
+    const marker = `deny-client-${randomUUID().slice(0, 8)}`;
+    for (const permissions of [
+      fullDossierPermissions, // party.manage, no client.create
+      intakePermissions.filter((permission) => permission !== "party.manage"),
+    ]) {
+      const internalReference = nextReference();
+      const outcome = await dossiers.create(lawyerContextA(permissions), {
+        internalReference,
+        title: "موكل جديد بلا صلاحية",
+        client: { party: { type: "PERSON", displayName: `موكل ${marker}` }, role: "PLAINTIFF" },
+      } as never);
+
+      expect(outcome.status).toBe("PERMISSION_DENIED");
+      expect(
+        await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+      ).toBeNull();
+    }
+    expect(await partiesNamed(marker)).toBe(0);
+  });
+
+  it("refuses an unknown party id and writes nothing — not even the new identities", async () => {
+    const marker = `unknown-${randomUUID().slice(0, 8)}`;
+    const internalReference = nextReference();
+
+    const outcome = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference,
+      title: "طرف مجهول",
+      client: { party: { type: "PERSON", displayName: `موكل ${marker}` }, role: "PLAINTIFF" },
+      parties: [
+        { party: { type: "PERSON", displayName: `خصم ${marker}` }, role: "DEFENDANT" },
+        { partyId: randomUUID(), role: "DEFENDANT" },
+      ],
+    } as never);
+
+    expect(outcome).toEqual({ status: "PARTY_NOT_FOUND", field: "parties.1.partyId" });
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+    expect(await partiesNamed(marker)).toBe(0);
+  });
+
+  it("treats another cabinet's party as unknown, for the client and for an opponent", async () => {
+    const { partyId: foreignParty } = await prisma.client.findUniqueOrThrow({
+      where: { id: clientB },
+      select: { partyId: true },
+    });
+
+    const asClientRef = nextReference();
+    const asClient = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference: asClientRef,
+      title: "موكل من مكتب آخر",
+      client: { partyId: foreignParty, role: "PLAINTIFF" },
+    } as never);
+    expect(asClient).toEqual({ status: "PARTY_NOT_FOUND", field: "client.partyId" });
+
+    const asOpponentRef = nextReference();
+    const asOpponent = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference: asOpponentRef,
+      title: "خصم من مكتب آخر",
+      client: { clientId: clientA, role: "PLAINTIFF" },
+      parties: [{ partyId: foreignParty, role: "DEFENDANT" }],
+    } as never);
+    expect(asOpponent).toEqual({ status: "PARTY_NOT_FOUND", field: "parties.0.partyId" });
+
+    expect(
+      await prisma.dossier.count({
+        where: { internalReference: { in: [asClientRef, asOpponentRef] } },
+      }),
+    ).toBe(0);
+    expect(await prisma.caseParty.count({ where: { partyId: foreignParty } })).toBe(0);
+  });
+
+  it("refuses an archived party as an opponent", async () => {
+    const partyId = await createPartyA(`طرف مؤرشف ${randomUUID().slice(0, 8)}`);
+    await prisma.party.update({ where: { id: partyId }, data: { deletedAt: new Date() } });
+
+    const outcome = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference: nextReference(),
+      title: "خصم مؤرشف",
+      client: { clientId: clientA, role: "PLAINTIFF" },
+      parties: [{ partyId, role: "DEFENDANT" }],
+    } as never);
+    expect(outcome).toEqual({ status: "PARTY_NOT_FOUND", field: "parties.0.partyId" });
+  });
+
+  it("refuses the client's own party again as an opponent", async () => {
+    // The schema cannot see this: it only knows the client by its client id.
+    const { partyId } = await prisma.client.findUniqueOrThrow({
+      where: { id: clientA },
+      select: { partyId: true },
+    });
+    const internalReference = nextReference();
+    const outcome = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference,
+      title: "الموكل خصماً",
+      client: { clientId: clientA, role: "PLAINTIFF" },
+      parties: [{ partyId, role: "DEFENDANT" }],
+    } as never);
+
+    expect(outcome).toEqual({ status: "DUPLICATE_PARTY", field: "parties.0.partyId" });
+    expect(
+      await prisma.dossier.findFirst({ where: { cabinetId: cabinetA, internalReference } }),
+    ).toBeNull();
+  });
+
+  it("rolls back the new identities when the internal reference collides", async () => {
+    const marker = `rollback-${randomUUID().slice(0, 8)}`;
+    const internalReference = nextReference();
+    await createDossier({ internalReference });
+
+    const outcome = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference,
+      title: "رقم مكرر",
+      client: { party: { type: "PERSON", displayName: `موكل ${marker}` }, role: "PLAINTIFF" },
+      parties: [{ party: { type: "PERSON", displayName: `خصم ${marker}` }, role: "DEFENDANT" }],
+    } as never);
+
+    expect(outcome.status).toBe("CONFLICT");
+    expect(await partiesNamed(marker)).toBe(0);
+  });
+
+  it("audits every intake row with ids and closed vocabulary only", async () => {
+    const marker = `audit-${randomUUID().slice(0, 8)}`;
+    const outcome = await dossiers.create(lawyerContextA(intakePermissions), {
+      internalReference: nextReference(),
+      title: "تدقيق الأطراف",
+      client: { party: { type: "PERSON", displayName: `موكل ${marker}` }, role: "PLAINTIFF" },
+      parties: [{ party: { type: "PERSON", displayName: `خصم ${marker}` }, role: "DEFENDANT" }],
+    } as never);
+    expect(outcome.status).toBe("OK");
+    if (outcome.status !== "OK") return;
+
+    const links = await prisma.caseParty.findMany({
+      where: { dossierId: outcome.dossier.id },
+      select: { id: true, partyId: true, isFirmClient: true },
+    });
+    const partyIds = links.map((link) => link.partyId);
+    const opponent = links.find((link) => !link.isFirmClient)!;
+
+    const events = await prisma.auditEvent.findMany({
+      where: {
+        cabinetId: cabinetA,
+        OR: [
+          { metadata: { path: ["dossierId"], equals: outcome.dossier.id } },
+          { action: { in: ["party.created", "client.created"] } },
+        ],
+      },
+      select: { action: true, metadata: true },
+    });
+    const forThisIntake = events.filter((event) => {
+      const metadata = event.metadata as Record<string, unknown>;
+      return (
+        metadata.dossierId === outcome.dossier.id || partyIds.includes(metadata.partyId as string)
+      );
+    });
+
+    expect(forThisIntake.map((event) => event.action).sort()).toEqual(
+      [
+        "client.created",
+        "dossier.client_linked",
+        "dossier.created",
+        "party.created",
+        "party.created",
+        "party.linked_to_dossier",
+      ].sort(),
+    );
+    expect(
+      forThisIntake.find((event) => event.action === "party.linked_to_dossier")?.metadata,
+    ).toMatchObject({ casePartyId: opponent.id, isFirmClient: false, role: "DEFENDANT" });
+    // §6: no name ever reaches the audit trail.
+    expect(JSON.stringify(forThisIntake)).not.toContain(marker);
+  });
+
+  it("clears optional details with null and keeps the rest", async () => {
+    const id = await createDossier({
+      courtReference: "123/2026",
+      court: "المحكمة الابتدائية",
+      city: "الرباط",
+      chamber: "الغرفة المدنية",
+      notes: "ملاحظة",
+      openedAt: new Date("2026-01-01T00:00:00.000Z"),
+    });
+
+    const outcome = await dossiers.update(lawyerContextA(), id, {
+      courtReference: null,
+      court: null,
+      city: null,
+      chamber: null,
+      notes: null,
+      openedAt: null,
+    });
+    expect(outcome.status).toBe("OK");
+
+    const row = await prisma.dossier.findUniqueOrThrow({
+      where: { id },
+      select: {
+        courtReference: true,
+        court: true,
+        city: true,
+        chamber: true,
+        notes: true,
+        openedAt: true,
+        title: true,
+      },
+    });
+    expect(row).toEqual({
+      courtReference: null,
+      court: null,
+      city: null,
+      chamber: null,
+      notes: null,
+      openedAt: null,
+      title: "ملف اختبار",
+    });
   });
 
   it("refuses a duplicate internal reference inside one cabinet", async () => {

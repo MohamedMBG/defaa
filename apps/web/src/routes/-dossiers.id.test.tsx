@@ -9,7 +9,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/errors";
@@ -88,10 +88,10 @@ function buildRouter(id = "44444444-4444-4444-4444-444444444444") {
   });
 }
 
-function renderPage(canView = true) {
+function renderPage(canView = true, permissions: string[] = []) {
   mockedCan.mockImplementation((permission) => {
     if (permission === "dossier.view") return canView;
-    return false;
+    return permissions.includes(permission);
   });
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -152,6 +152,40 @@ describe("successful response", () => {
     renderPage();
     await screen.findByText("REF-100");
     expect(screen.getAllByText(ar["dossier.timeline.empty"]).length).toBeGreaterThan(0);
+  });
+});
+
+describe("editing the dossier from its header", () => {
+  it("offers no edit action without dossier.update", async () => {
+    mockedGetDossier.mockResolvedValue(dossier());
+    renderPage();
+    await screen.findByText("REF-100");
+    expect(
+      screen.queryByRole("button", { name: ar["dossier.edit.action"] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides the edit action for an archived dossier", async () => {
+    mockedGetDossier.mockResolvedValue(dossier({ status: "ARCHIVED" }));
+    renderPage(true, ["dossier.update"]);
+    await screen.findByText("REF-100");
+    expect(
+      screen.queryByRole("button", { name: ar["dossier.edit.action"] }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens the edit dialog prefilled with the stored references", async () => {
+    mockedGetDossier.mockResolvedValue(dossier({ courtReference: "1201/2026" }));
+    renderPage(true, ["dossier.update"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: ar["dossier.edit.action"] }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByLabelText(new RegExp(`^${ar["dossier.edit.field.internalReference"]}`)),
+    ).toHaveValue("REF-100");
+    expect(within(dialog).getByLabelText(ar["dossier.edit.field.courtReference"])).toHaveValue(
+      "1201/2026",
+    );
   });
 });
 

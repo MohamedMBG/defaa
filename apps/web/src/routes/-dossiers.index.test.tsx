@@ -10,7 +10,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DOSSIER_CATEGORIES, DOSSIER_STAGES, DOSSIER_STATUSES } from "@defaa/contracts";
 
@@ -19,7 +19,7 @@ import { ar, I18nProvider } from "@/lib/i18n";
 
 vi.mock("@/lib/api/dossiers", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/dossiers")>("@/lib/api/dossiers");
-  return { ...actual, listDossiers: vi.fn(), archiveDossier: vi.fn() };
+  return { ...actual, listDossiers: vi.fn(), archiveDossier: vi.fn(), updateDossier: vi.fn() };
 });
 
 vi.mock("@/hooks/use-session", () => ({
@@ -39,6 +39,7 @@ vi.mock("@/lib/session", async () => {
 import {
   archiveDossier,
   listDossiers,
+  updateDossier,
   type DossierPage,
   type DossierSummary,
 } from "@/lib/api/dossiers";
@@ -47,6 +48,7 @@ import { DossiersPage } from "./dossiers.index";
 
 const mockedListDossiers = vi.mocked(listDossiers);
 const mockedArchiveDossier = vi.mocked(archiveDossier);
+const mockedUpdateDossier = vi.mocked(updateDossier);
 const mockedCan = vi.mocked(can);
 
 function dossier(overrides: Partial<DossierSummary> = {}): DossierSummary {
@@ -119,6 +121,7 @@ async function waitForDebounce() {
 beforeEach(() => {
   mockedListDossiers.mockReset();
   mockedArchiveDossier.mockReset();
+  mockedUpdateDossier.mockReset();
   mockedCan.mockReset();
 });
 
@@ -321,5 +324,52 @@ describe("archiving a dossier", () => {
     expect(
       screen.queryByLabelText(ar["dossier.archive.action.row"].replace("{ref}", "REF-100")),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("editing a dossier from the list", () => {
+  const editLabel = ar["dossier.edit.action.row"].replace("{ref}", "REF-100");
+
+  it("offers no edit control without dossier.update", async () => {
+    mockedListDossiers.mockResolvedValue(page());
+    renderPage();
+
+    expect(await screen.findByText("REF-100")).toBeInTheDocument();
+    expect(screen.queryByLabelText(editLabel)).not.toBeInTheDocument();
+  });
+
+  it("hides the edit control for an archived dossier", async () => {
+    mockedListDossiers.mockResolvedValue(page({ items: [dossier({ status: "ARCHIVED" })] }));
+    renderPage(true, ["dossier.update"]);
+
+    expect(await screen.findByText("REF-100")).toBeInTheDocument();
+    expect(screen.queryByLabelText(editLabel)).not.toBeInTheDocument();
+  });
+
+  it("opens the edit dialog in place, without opening the dossier, and saves the change", async () => {
+    mockedListDossiers.mockResolvedValue(page());
+    mockedUpdateDossier.mockResolvedValue(dossier({ internalReference: "REF-200" }));
+    const { queryClient } = renderPage(true, ["dossier.update"]);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    fireEvent.click(await screen.findByLabelText(editLabel));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(ar["dossier.edit.title"])).toBeInTheDocument();
+    // Still on the list: the row's link was not followed.
+    expect(screen.queryByTestId("dossier-detail")).not.toBeInTheDocument();
+
+    fireEvent.change(
+      within(dialog).getByLabelText(new RegExp(`^${ar["dossier.edit.field.internalReference"]}`)),
+      { target: { value: "REF-200" } },
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: ar["common.save"] }));
+
+    await waitFor(() =>
+      expect(mockedUpdateDossier).toHaveBeenCalledWith("44444444-4444-4444-4444-444444444444", {
+        internalReference: "REF-200",
+      }),
+    );
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["dossiers"] }));
+    expect(screen.queryByTestId("dossier-detail")).not.toBeInTheDocument();
   });
 });

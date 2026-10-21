@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- Added an Arabic calendar picker beside all editable date and date-time fields,
+  including hearings, deadlines, tasks, dossiers, clients, finances, and reports.
+  Date-time pickers include a time control.
+- Added **التقارير** for dossier counts by category and city and client counts
+  by party type. Reports now sit under ملفات, show charts, and accept inclusive
+  date filters for dossier opening and client relationship start. Counts respect
+  each member's dossier access and view permissions; archived records are excluded.
+- Added repeatable fictional demo data for an existing owner cabinet, including
+  varied client types, dossier categories, and cities.
+- The party list (`GET /api/v1/parties`) and a single party read now say whether
+  the cabinet represents each party (`client: { id, status, reference } | null`,
+  archived clients reading as `null`), and the list can be narrowed with
+  `isClient=true|false`. Both require `client.view`: without it the field is
+  omitted and the filter is refused with `403`.
+- New dossier form: the client and the opponents are gathered under «الأطراف»
+  in one search-and-add list (a green «+» appears after choosing), with a
+  «الموكل» radio to mark the firm's client. The form is horizontal and fits a
+  laptop screen.
+- Dossiers and clients can be edited straight from their lists (pencil button),
+  including the dossier's internal and court references.
+- The active sidebar section shows a green «+» to create a record of that kind.
+- Mandatory fields across forms carry a red asterisk.
+- Opening a dossier can now name all of its parties in one atomic request: the
+  firm's client as an existing client, an existing party, or a new identity, and
+  the opponents and other parties, existing or new. Nothing is written unless
+  every party resolves inside the cabinet and the member holds `party.manage`
+  and `client.create` for the rows the intake creates.
+- A dossier's court reference, court, city, chamber, opening date, and notes can
+  now be cleared on update by sending `null`.
 - Legal answering is now off by default everywhere rather than only in the
   production Compose file. The bundled corpus is `IMPORTED_UNVERIFIED`, so a
   deployment that forgets the variable no longer serves unread legal text to a

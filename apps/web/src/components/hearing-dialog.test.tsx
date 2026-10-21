@@ -25,6 +25,9 @@ const mockedUpdate = vi.mocked(updateHearing);
 const DOSSIER_ID = "11111111-1111-4111-8111-111111111111";
 const HEARING_ID = "22222222-2222-4222-8222-222222222222";
 
+/** A mandatory field's label also carries the red star and the screen-reader «إلزامي». */
+const requiredLabel = (label: string) => `${label}* (${ar["common.required"]})`;
+
 function hearing(overrides: Partial<HearingSummary> = {}): HearingSummary {
   return {
     id: HEARING_ID,
@@ -81,14 +84,16 @@ describe("HearingDialog — scheduling", () => {
   it("does not ask for a file when the dossier is fixed by the screen it opened from", () => {
     renderDialog();
 
-    expect(screen.queryByLabelText(ar["hearing.field.dossier"])).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(requiredLabel(ar["hearing.field.dossier"])),
+    ).not.toBeInTheDocument();
   });
 
   it("posts the dossier, the sitting date, and the details it collected", async () => {
     mockedCreate.mockResolvedValue(hearing({ purpose: "PLEADING", purposeLabel: null }));
     renderDialog();
 
-    fireEvent.change(screen.getByLabelText(ar["hearing.field.scheduledAt"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["hearing.field.scheduledAt"])), {
       target: { value: "2026-09-10T09:00" },
     });
     fireEvent.change(screen.getByLabelText(ar["hearing.field.court"]), {

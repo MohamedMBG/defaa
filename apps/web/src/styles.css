@@ -313,6 +313,10 @@
     outline-offset: 2px;
   }
 
+  .date-time-native-input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+
   /*
    * Scrollbars are chrome, not content: a thin rounded thumb floating on a
    * transparent track, quiet at rest and only reaching full contrast while the

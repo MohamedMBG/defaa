@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ClientStatus } from "./clients.js";
+
 /**
  * الأطراف — parties and their case-specific involvement (AGENTS.md §2).
  *
@@ -243,12 +245,26 @@ export function validatePartyUpdateForType(
 export const PARTY_PAGE_SIZE_DEFAULT = 25;
 export const PARTY_PAGE_SIZE_MAX = 100;
 
-/** Bounded, server-side party search. Never returns an unpaginated result set. */
+/**
+ * Bounded, server-side party search. Never returns an unpaginated result set.
+ *
+ * `isClient` filters on the representation relationship (ADR 0013): `true`
+ * keeps only parties the cabinet currently represents (a non-archived Client
+ * row), `false` keeps everyone else — no Client row, or only an archived one.
+ * It arrives as a query string, so only the literals "true" and "false" are
+ * accepted: `z.coerce.boolean` would read "false" as true. Using it requires
+ * `client.view`; the API refuses the filter otherwise, because the result set
+ * would disclose who the firm represents.
+ */
 export const partyListQuerySchema = z
   .object({
     /** Matches normalised name, national id, registration number, ICE, or phone. */
     search: z.string().trim().min(1).max(200).optional(),
     type: partyTypeSchema.optional(),
+    isClient: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce
       .number()
@@ -260,6 +276,20 @@ export const partyListQuerySchema = z
   .strict();
 
 export type PartyListQuery = z.infer<typeof partyListQuerySchema>;
+
+/**
+ * A party's CURRENT representation relationship, as attached to each item of
+ * `GET /parties` and to `GET /parties/:id`. `null` means the cabinet does not
+ * represent the party — no Client row, or only an archived one. The whole field
+ * is absent (not null) for a member without `client.view`: whether the firm
+ * represents someone is client data, not party identity.
+ */
+export interface PartyClientLink {
+  id: string;
+  status: ClientStatus;
+  /** The cabinet's own client number (رقم الموكل), when one was assigned. */
+  reference: string | null;
+}
 
 // --- CaseParty schemas ------------------------------------------------------
 

@@ -234,9 +234,12 @@ function AddAssistantDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label htmlFor="email">{t("assistants.add.email")}</Label>
+            <Label htmlFor="email" required>
+              {t("assistants.add.email")}
+            </Label>
             <Input
               id="email"
+              aria-required="true"
               type="email"
               placeholder={t("assistants.add.emailPlaceholder")}
               value={email}
@@ -247,13 +250,15 @@ function AddAssistantDialog({
           </div>
 
           <div>
-            <Label htmlFor="role">{t("assistants.add.role")}</Label>
+            <Label htmlFor="role" required>
+              {t("assistants.add.role")}
+            </Label>
             <Select
               value={rolePreset}
               disabled={mutation.isPending}
               onValueChange={(value) => setRolePreset(value as RolePreset)}
             >
-              <SelectTrigger id="role">
+              <SelectTrigger id="role" aria-required="true">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

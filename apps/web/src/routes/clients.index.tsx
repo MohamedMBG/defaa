@@ -1,11 +1,12 @@
 import { isEntityPartyType } from "@defaa/contracts";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Building2,
   ChevronRight,
   Loader2,
+  Pencil,
   Search,
   User,
   UserPlus,
@@ -14,6 +15,7 @@ import {
 import { useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
+import { ClientEditDialog } from "@/components/client-edit-dialog";
 import { NewClientDialog } from "@/components/new-client-dialog";
 import { PartyTypeBadge } from "@/components/party-type-badge";
 import { StatusChip } from "@/components/status-chip";
@@ -44,8 +46,21 @@ export const Route = createFileRoute("/clients/")({
       { property: "og:description", content: "إدارة موكلي المكتب وبياناتهم." },
     ],
   }),
-  component: ClientsPage,
+  component: ClientsIndexRoute,
 });
+
+/**
+ * `/clients` is no longer a sidebar section: clients are listed on «الموكلون
+ * والأطراف» (`/parties?filter=clients`), so old links and bookmarks land there.
+ *
+ * The one exception is a member who may see clients but not the party register
+ * (the finance preset holds `client.view` without `party.view`). `GET /parties`
+ * would refuse them, so they keep this clients-only list rather than a dead end.
+ */
+export function ClientsIndexRoute() {
+  if (can("party.view")) return <Navigate to="/parties" search={{ filter: "clients" }} replace />;
+  return <ClientsPage />;
+}
 
 type TFn = ReturnType<typeof useI18n>["t"];
 
@@ -90,16 +105,49 @@ function ClientRow({ client, t }: { client: ClientSummary; t: TFn }) {
         </StatusChip>
       </td>
       <td className="px-4 py-3 text-muted-foreground">
-        <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+        <div className="flex items-center justify-end gap-1">
+          <ClientEditAction client={client} t={t} />
+          <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
+        </div>
       </td>
     </tr>
+  );
+}
+
+/**
+ * Edits a client straight from the list, without opening the card. Shown to a
+ * member who may change either half of the client — the relationship
+ * (`client.update`) or the identity (`party.manage`); the dialog offers only the
+ * half the member holds, and the API enforces both regardless.
+ */
+function ClientEditAction({ client, t }: { client: ClientSummary; t: TFn }) {
+  const [open, setOpen] = useState(false);
+  if (!can("client.update") && !can("party.manage")) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(event) => {
+          // The name cell is the link to the card; editing must not navigate.
+          event.stopPropagation();
+          event.preventDefault();
+          setOpen(true);
+        }}
+        aria-label={t("client.edit.action.row", { name: client.displayName })}
+        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <Pencil className="h-4 w-4" aria-hidden />
+      </button>
+      <ClientEditDialog client={client} open={open} onOpenChange={setOpen} />
+    </>
   );
 }
 
 export function ClientsPage() {
   const { t } = useI18n();
   const canView = can("client.view");
-  const canCreate = can("client.create");
+  const canCreate = can("client.create") && (can("party.manage") || can("party.view"));
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ClientStatus | null>(null);

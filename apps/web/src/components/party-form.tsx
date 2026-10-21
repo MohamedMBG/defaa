@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import type { PartyFormErrors, PartyFormValues } from "@/lib/party-form-values";
 import { PARTY_TYPE_OPTIONS, nameFieldKey, partyTypeKey } from "@/lib/party-labels";
+import { cn } from "@/lib/utils";
 
 /**
  * The single party identity form, used for both creating and editing. Fields
@@ -24,7 +25,8 @@ import { PARTY_TYPE_OPTIONS, nameFieldKey, partyTypeKey } from "@/lib/party-labe
  *
  * Validation is `partyCreateSchema` from `@defaa/contracts` — the exact
  * schema the API parses with, so the client cannot drift into accepting
- * something the server refuses.
+ * something the server refuses. That schema requires only the type and the
+ * name, so only those two carry the red asterisk.
  */
 
 function Field({
@@ -32,19 +34,20 @@ function Field({
   htmlFor,
   error,
   required,
+  className,
   children,
 }: {
   label: string;
   htmlFor?: string;
   error?: string;
   required?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={htmlFor}>
+    <div className={cn("space-y-1.5", className)}>
+      <Label htmlFor={htmlFor} required={required}>
         {label}
-        {required && " *"}
       </Label>
       {children}
       {error && (
@@ -62,26 +65,36 @@ export function PartyForm({
   onChange,
   /** Editing keeps the stored type: changing it would strand the identifiers. */
   lockType = false,
+  /**
+   * Three columns on large screens, for a dialog that sets a second panel
+   * beside the identity and still has to fit a laptop screen without scrolling.
+   */
+  wide = false,
 }: {
   values: PartyFormValues;
   errors: PartyFormErrors;
   onChange: (values: PartyFormValues) => void;
   lockType?: boolean;
+  wide?: boolean;
 }) {
   const { t } = useI18n();
   const entity = useMemo(() => isEntityPartyType(values.type), [values.type]);
   const set = <K extends keyof PartyFormValues>(key: K, value: PartyFormValues[K]) =>
     onChange({ ...values, [key]: value });
 
+  // One two-column grid on wider screens keeps the dialog inside a laptop
+  // viewport without scrolling; it stacks to a single column on phones.
   return (
-    <div className="space-y-4">
-      <Field label={t("party.field.type")} required>
+    <div
+      className={cn("grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2", wide && "lg:grid-cols-3")}
+    >
+      <Field label={t("party.field.type")} htmlFor="party-type" required>
         <Select
           value={values.type}
           disabled={lockType}
           onValueChange={(v) => set("type", v as PartyType)}
         >
-          <SelectTrigger>
+          <SelectTrigger id="party-type" aria-required="true">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -102,13 +115,14 @@ export function PartyForm({
       >
         <Input
           id="party-name"
+          aria-required="true"
           value={values.displayName}
           onChange={(e) => set("displayName", e.target.value)}
         />
       </Field>
 
       {entity ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <>
           <Field
             label={t("party.field.registrationNumber")}
             htmlFor="party-rc"
@@ -140,7 +154,7 @@ export function PartyForm({
               onChange={(e) => set("legalRepresentative", e.target.value)}
             />
           </Field>
-        </div>
+        </>
       ) : (
         <Field label={t("party.field.nationalId")} htmlFor="party-cin" error={errors.nationalId}>
           <Input
@@ -153,50 +167,46 @@ export function PartyForm({
         </Field>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label={t("party.field.phone")} htmlFor="party-phone" error={errors.phone}>
-          <Input
-            id="party-phone"
-            type="tel"
-            dir="ltr"
-            className="text-start"
-            value={values.phone}
-            onChange={(e) => set("phone", e.target.value)}
-          />
-        </Field>
-        <Field label={t("party.field.email")} htmlFor="party-email" error={errors.email}>
-          <Input
-            id="party-email"
-            type="email"
-            dir="ltr"
-            className="text-start"
-            value={values.email}
-            onChange={(e) => set("email", e.target.value)}
-          />
-        </Field>
-      </div>
+      <Field label={t("party.field.phone")} htmlFor="party-phone" error={errors.phone}>
+        <Input
+          id="party-phone"
+          type="tel"
+          dir="ltr"
+          className="text-start"
+          value={values.phone}
+          onChange={(e) => set("phone", e.target.value)}
+        />
+      </Field>
+      <Field label={t("party.field.email")} htmlFor="party-email" error={errors.email}>
+        <Input
+          id="party-email"
+          type="email"
+          dir="ltr"
+          className="text-start"
+          value={values.email}
+          onChange={(e) => set("email", e.target.value)}
+        />
+      </Field>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label={t("party.field.addressLine")} htmlFor="party-address">
-          <Input
-            id="party-address"
-            value={values.addressLine}
-            onChange={(e) => set("addressLine", e.target.value)}
-          />
-        </Field>
-        <Field label={t("party.field.city")} htmlFor="party-city">
-          <Input
-            id="party-city"
-            value={values.city}
-            onChange={(e) => set("city", e.target.value)}
-          />
-        </Field>
-      </div>
+      <Field label={t("party.field.addressLine")} htmlFor="party-address">
+        <Input
+          id="party-address"
+          value={values.addressLine}
+          onChange={(e) => set("addressLine", e.target.value)}
+        />
+      </Field>
+      <Field label={t("party.field.city")} htmlFor="party-city">
+        <Input id="party-city" value={values.city} onChange={(e) => set("city", e.target.value)} />
+      </Field>
 
-      <Field label={t("party.field.notes")} htmlFor="party-notes">
+      <Field
+        label={t("party.field.notes")}
+        htmlFor="party-notes"
+        className={cn("sm:col-span-2", wide && "lg:col-span-3")}
+      >
         <Textarea
           id="party-notes"
-          rows={3}
+          rows={2}
           value={values.notes}
           onChange={(e) => set("notes", e.target.value)}
         />

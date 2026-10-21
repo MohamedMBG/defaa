@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronRight, FolderOpen, Loader2, Lock, Plus, Search } 
 
 import { AppLayout } from "@/components/app-layout";
 import { DossierArchiveAction } from "@/components/dossier-archive-action";
+import { DossierEditAction } from "@/components/dossier-edit-dialog";
 import { NewDossierDialog } from "@/components/new-dossier-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -99,6 +100,7 @@ function DossierRow({ dossier, t }: { dossier: DossierSummary; t: TFn }) {
       </td>
       <td className="px-4 py-3 text-muted-foreground">
         <div className="flex items-center justify-end gap-1">
+          <DossierEditAction dossier={dossier} />
           <DossierArchiveAction dossier={dossier} />
           <ChevronRight className="h-4 w-4 rtl-flip transition-transform group-hover:translate-x-0.5" />
         </div>

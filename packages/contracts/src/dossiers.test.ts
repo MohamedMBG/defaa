@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DOSSIER_INTAKE_PARTIES_MAX,
   DOSSIER_PAGE_SIZE_DEFAULT,
   DOSSIER_PAGE_SIZE_MAX,
   dossierAssignmentCreateSchema,
@@ -16,11 +17,14 @@ import {
 
 const CLIENT_ID = "22222222-2222-4222-8222-222222222222";
 
+const PARTY_ID = "33333333-3333-4333-8333-333333333333";
+const OTHER_PARTY_ID = "44444444-4444-4444-8444-444444444444";
+
 /**
  * A file is opened FOR a client, so `client` is part of every minimal create.
  * It names الموكل — the party the firm represents — and the legal role they hold
- * in this one matter; الأطراف are linked afterwards through their own endpoint
- * and are deliberately not part of this payload.
+ * in this one matter. The other parties of the matter may be named in the same
+ * payload (`parties`) and are optional.
  */
 const minimal = {
   internalReference: "2026/001",
@@ -39,15 +43,83 @@ describe("dossierCreateSchema", () => {
     }
   });
 
-  it("names the client by clientId — a party id is not a client", () => {
-    // الطرف ≠ الموكل: a dossier is opened for someone the firm represents, and
-    // the only way to say who is a registered client of the cabinet.
+  it("names the client by an existing party id", () => {
+    // الطرف ≠ الموكل still holds: the server registers that party as a client
+    // (or reuses its client row) in the same transaction as the dossier.
+    const parsed = dossierCreateSchema.parse({
+      ...minimal,
+      client: { partyId: PARTY_ID, role: "PLAINTIFF" },
+    });
+
+    expect(parsed.client.partyId).toBe(PARTY_ID);
+    expect(parsed.client.clientId).toBeUndefined();
+  });
+
+  it("names the client by a brand-new identity typed at intake", () => {
+    const parsed = dossierCreateSchema.parse({
+      ...minimal,
+      client: { party: { type: "PERSON", displayName: "موكل تجريبي" }, role: "DEFENDANT" },
+    });
+
+    expect(parsed.client.party?.displayName).toBe("موكل تجريبي");
+  });
+
+  it("requires exactly one way of naming the client", () => {
+    const none = dossierCreateSchema.safeParse({ ...minimal, client: { role: "PLAINTIFF" } });
+    expect(none.success).toBe(false);
+    if (!none.success) {
+      expect(none.error.issues.map((issue) => issue.path)).toContainEqual(["client", "clientId"]);
+    }
+
+    for (const client of [
+      { clientId: CLIENT_ID, partyId: PARTY_ID, role: "PLAINTIFF" },
+      { clientId: CLIENT_ID, party: { type: "PERSON", displayName: "س" }, role: "PLAINTIFF" },
+      { partyId: PARTY_ID, party: { type: "PERSON", displayName: "س" }, role: "PLAINTIFF" },
+    ]) {
+      const result = dossierCreateSchema.safeParse({ ...minimal, client });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.map((issue) => issue.path)).toContainEqual([
+          "client",
+          "clientId",
+        ]);
+      }
+    }
+  });
+
+  it("validates a new client identity with the party rules", () => {
+    // A person carries no RC: the same identifier rule as POST /parties.
     const result = dossierCreateSchema.safeParse({
       ...minimal,
-      client: { partyId: CLIENT_ID, role: "PLAINTIFF" },
+      client: {
+        party: { type: "PERSON", displayName: "س", registrationNumber: "RC 1" },
+        role: "PLAINTIFF",
+      },
     });
 
     expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toContainEqual([
+        "client",
+        "party",
+        "registrationNumber",
+      ]);
+    }
+  });
+
+  it("keeps the role-label rule on the client", () => {
+    expect(
+      dossierCreateSchema.safeParse({
+        ...minimal,
+        client: { clientId: CLIENT_ID, role: "PLAINTIFF", roleLabel: "صفة" },
+      }).success,
+    ).toBe(false);
+    expect(
+      dossierCreateSchema.safeParse({
+        ...minimal,
+        client: { clientId: CLIENT_ID, role: "OTHER", roleLabel: "صفة" },
+      }).success,
+    ).toBe(true);
   });
 
   it("requires the client's legal role in this file", () => {
@@ -61,13 +133,122 @@ describe("dossierCreateSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("carries no party list: الأطراف are linked to the file separately", () => {
+  it("names the other parties in the same payload, existing or new", () => {
+    const parsed = dossierCreateSchema.parse({
+      ...minimal,
+      parties: [
+        { partyId: PARTY_ID, role: "DEFENDANT" },
+        {
+          party: { type: "COMPANY", displayName: "شركة تجريبية", registrationNumber: "RC 9" },
+          role: "OTHER",
+          roleLabel: "مسؤول مدني",
+          notes: "ملاحظة",
+        },
+      ],
+    });
+
+    expect(parsed.parties).toHaveLength(2);
+    expect(parsed.parties[0]?.partyId).toBe(PARTY_ID);
+    expect(parsed.parties[1]?.party?.type).toBe("COMPANY");
+  });
+
+  it("requires exactly one way of naming each further party", () => {
+    for (const entry of [
+      { role: "DEFENDANT" },
+      { partyId: PARTY_ID, party: { type: "PERSON", displayName: "س" }, role: "DEFENDANT" },
+    ]) {
+      const result = dossierCreateSchema.safeParse({ ...minimal, parties: [entry] });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues.map((issue) => issue.path)).toContainEqual([
+          "parties",
+          0,
+          "partyId",
+        ]);
+      }
+    }
+  });
+
+  it("never lets a further party claim the firm-client flag or a client id", () => {
+    // The firm's client is `client`; the party list is written with
+    // isFirmClient = false and has no way to say otherwise.
+    for (const extra of [{ isFirmClient: true }, { clientId: CLIENT_ID }]) {
+      expect(
+        dossierCreateSchema.safeParse({
+          ...minimal,
+          parties: [{ partyId: PARTY_ID, role: "DEFENDANT", ...extra }],
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("keeps the role-label rule on each further party", () => {
     const result = dossierCreateSchema.safeParse({
       ...minimal,
-      parties: [{ partyId: CLIENT_ID, role: "DEFENDANT" }],
+      parties: [{ partyId: PARTY_ID, role: "DEFENDANT", roleLabel: "صفة" }],
     });
 
     expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toContainEqual([
+        "parties",
+        0,
+        "roleLabel",
+      ]);
+    }
+  });
+
+  it("refuses the same existing party twice in one intake", () => {
+    const twiceInList = dossierCreateSchema.safeParse({
+      ...minimal,
+      parties: [
+        { partyId: PARTY_ID, role: "DEFENDANT" },
+        { partyId: OTHER_PARTY_ID, role: "DEFENDANT" },
+        { partyId: PARTY_ID, role: "CIVIL_RESPONSIBLE_PARTY" },
+      ],
+    });
+    expect(twiceInList.success).toBe(false);
+    if (!twiceInList.success) {
+      expect(twiceInList.error.issues.map((issue) => issue.path)).toEqual([
+        ["parties", 2, "partyId"],
+      ]);
+    }
+
+    const clientAgain = dossierCreateSchema.safeParse({
+      ...minimal,
+      client: { partyId: PARTY_ID, role: "PLAINTIFF" },
+      parties: [{ partyId: PARTY_ID, role: "DEFENDANT" }],
+    });
+    expect(clientAgain.success).toBe(false);
+    if (!clientAgain.success) {
+      expect(clientAgain.error.issues.map((issue) => issue.path)).toEqual([
+        ["parties", 0, "partyId"],
+      ]);
+    }
+  });
+
+  it("allows two new identities that happen to share a name", () => {
+    // Names are not identities; duplicate detection is advisory (parties.ts).
+    const result = dossierCreateSchema.safeParse({
+      ...minimal,
+      parties: [
+        { party: { type: "PERSON", displayName: "س" }, role: "DEFENDANT" },
+        { party: { type: "PERSON", displayName: "س" }, role: "DEFENDANT" },
+      ],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("bounds the number of parties named at intake", () => {
+    const entry = (i: number) => ({
+      party: { type: "PERSON", displayName: `طرف ${i}` },
+      role: "DEFENDANT",
+    });
+    const atMax = Array.from({ length: DOSSIER_INTAKE_PARTIES_MAX }, (_, i) => entry(i));
+    expect(dossierCreateSchema.safeParse({ ...minimal, parties: atMax }).success).toBe(true);
+    expect(
+      dossierCreateSchema.safeParse({ ...minimal, parties: [...atMax, entry(99)] }).success,
+    ).toBe(false);
   });
 
   it("accepts a minimal dossier and applies the documented defaults", () => {
@@ -77,6 +258,7 @@ describe("dossierCreateSchema", () => {
     expect(parsed.stage).toBe("INTAKE");
     expect(parsed.status).toBe("DRAFT");
     expect(parsed.isRestricted).toBe(false);
+    expect(parsed.parties).toEqual([]);
   });
 
   it("accepts a fully specified dossier", () => {
@@ -215,6 +397,28 @@ describe("dossierUpdateSchema", () => {
         nextActionText: "إيداع المذكرة",
       }).success,
     ).toBe(true);
+  });
+
+  it("clears an optional detail with null", () => {
+    const cleared = {
+      courtReference: null,
+      court: null,
+      city: null,
+      chamber: null,
+      notes: null,
+      openedAt: null,
+    };
+    // null must survive parsing as null — a coerced date would turn it into 1970.
+    expect(dossierUpdateSchema.parse(cleared)).toEqual(cleared);
+  });
+
+  it("never clears the internal reference or the title", () => {
+    expect(dossierUpdateSchema.safeParse({ internalReference: null }).success).toBe(false);
+    expect(dossierUpdateSchema.safeParse({ title: null }).success).toBe(false);
+  });
+
+  it("still rejects an empty string where null is meant", () => {
+    expect(dossierUpdateSchema.safeParse({ court: "  " }).success).toBe(false);
   });
 
   it("flags an update that touches confidentiality", () => {

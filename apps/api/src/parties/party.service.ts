@@ -1,11 +1,13 @@
 import {
   type AuthzSubject,
+  type PartyClientLink,
   type PartyCreate,
   type PartyDuplicateSignal,
   type PartyListQuery,
   type PartyType,
   type PartyUpdate,
   type PartyValidationIssue,
+  hasPermission,
   normalizePartyName,
   validatePartyUpdateForType,
 } from "@defaa/contracts";
@@ -59,7 +61,20 @@ export interface CasePartySummary {
   notes: string | null;
 }
 
-export interface PartyDetail extends PartySummary {
+/**
+ * A party as read back through `GET /parties` and `GET /parties/:id`.
+ *
+ * `client` is the party's CURRENT representation relationship (ADR 0013): the
+ * non-archived Client row, or null when there is none or it was archived. The
+ * key is ABSENT — not null — for a member without `client.view`, because "the
+ * firm represents this person" is client data the party permission does not
+ * cover, and a null would itself read as "not a client".
+ */
+export interface PartyListItem extends PartySummary {
+  client?: PartyClientLink | null;
+}
+
+export interface PartyDetail extends PartyListItem {
   /**
    * ONLY the dossiers the caller may access. A party the caller may read can be
    * involved in files they may not, and this list — like any count derived from
@@ -69,11 +84,20 @@ export interface PartyDetail extends PartySummary {
 }
 
 export interface PartyPage {
-  items: PartySummary[];
+  items: PartyListItem[];
   total: number;
   page: number;
   pageSize: number;
 }
+
+/**
+ * `CLIENT_VIEW_REQUIRED`: the caller filtered on `isClient` without holding
+ * `client.view`. Refused rather than ignored — silently dropping the filter
+ * would return a list the caller would misread as filtered.
+ */
+export type ListPartiesOutcome =
+  | { status: "OK"; page: PartyPage }
+  | { status: "CLIENT_VIEW_REQUIRED" };
 
 export type CreatePartyOutcome = {
   status: "OK";
@@ -111,6 +135,30 @@ const CASE_PARTY_SELECT = {
   isFirmClient: true,
   notes: true,
 } satisfies Prisma.CasePartySelect;
+
+/**
+ * The party's live representation relationship, fetched as a relation select on
+ * the party query itself — one statement for the whole page, never a lookup per
+ * row. `Client` is unique per (cabinet, party), so `take: 1` only bounds the
+ * shape; archiving keeps the row (ADR 0013), hence the `archivedAt` filter.
+ */
+const CLIENT_LINK_ARGS = {
+  where: { archivedAt: null },
+  select: { id: true, status: true, reference: true },
+  take: 1,
+} satisfies Prisma.Party$clientsArgs;
+
+/** Collapses the relation array into the single `client` field of the contract. */
+function withClientLink<T extends { clients: PartyClientLink[] }>({
+  clients,
+  ...party
+}: T): Omit<T, "clients"> & { client: PartyClientLink | null } {
+  return { ...party, client: clients[0] ?? null };
+}
+
+function canSeeClients(context: PartyContext): boolean {
+  return hasPermission(context.actorSubject, "client.view");
+}
 
 @Injectable()
 export class PartyService {
@@ -220,14 +268,21 @@ export class PartyService {
    * does not exist.
    */
   async findById(context: PartyContext, partyId: string): Promise<PartyDetail | null> {
+    const includeClient = canSeeClients(context);
+
     return this.prisma.withTenant(context.cabinetId, async (tx) => {
-      const party = await tx.party.findFirst({
-        where: { id: partyId, deletedAt: null },
-        select: {
-          ...PARTY_SELECT,
-          caseParties: { where: { deletedAt: null }, select: CASE_PARTY_SELECT },
-        },
-      });
+      const where = { id: partyId, deletedAt: null };
+      const select = {
+        ...PARTY_SELECT,
+        caseParties: { where: { deletedAt: null }, select: CASE_PARTY_SELECT },
+      };
+      // Two typed branches rather than a conditional select: for a member
+      // without client.view the relationship is never read at all.
+      const party = includeClient
+        ? await tx.party
+            .findFirst({ where, select: { ...select, clients: CLIENT_LINK_ARGS } })
+            .then((row) => (row ? withClientLink(row) : null))
+        : await tx.party.findFirst({ where, select });
       if (!party) return null;
 
       const visible = await this.dossierAccess.accessibleDossierIds(
@@ -248,8 +303,17 @@ export class PartyService {
    * Paginated party search. Bounded by construction — the schema caps `pageSize`
    * — so no caller can ask for the whole table. Matching runs in the database
    * against indexed columns, never by loading rows and filtering in memory.
+   *
+   * With `client.view`, each item carries its live client relationship and the
+   * list can be narrowed with `isClient`; the filter and the count share one
+   * `where`, so `total` always describes the filtered set.
    */
-  async list(context: PartyContext, query: PartyListQuery): Promise<PartyPage> {
+  async list(context: PartyContext, query: PartyListQuery): Promise<ListPartiesOutcome> {
+    const includeClient = canSeeClients(context);
+    if (query.isClient !== undefined && !includeClient) {
+      return { status: "CLIENT_VIEW_REQUIRED" };
+    }
+
     const where: Prisma.PartyWhereInput = { deletedAt: null };
     if (query.type) where.type = query.type;
     if (query.search) {
@@ -262,23 +326,32 @@ export class PartyService {
         { phone: { contains: search } },
       ];
     }
+    // An archived client is a former client: on the "not represented" side.
+    if (query.isClient === true) where.clients = { some: { archivedAt: null } };
+    if (query.isClient === false) where.clients = { none: { archivedAt: null } };
 
-    const skip = (query.page - 1) * query.pageSize;
+    const page = {
+      where,
+      orderBy: [{ displayName: "asc" }, { id: "asc" }],
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+    } satisfies Prisma.PartyFindManyArgs;
 
     const [items, total] = await this.prisma.withTenant(context.cabinetId, (tx) =>
       Promise.all([
-        tx.party.findMany({
-          where,
-          select: PARTY_SELECT,
-          orderBy: [{ displayName: "asc" }, { id: "asc" }],
-          skip,
-          take: query.pageSize,
-        }),
+        includeClient
+          ? tx.party
+              .findMany({ ...page, select: { ...PARTY_SELECT, clients: CLIENT_LINK_ARGS } })
+              .then((rows): PartyListItem[] => rows.map(withClientLink))
+          : tx.party.findMany({ ...page, select: PARTY_SELECT }),
         tx.party.count({ where }),
       ]),
     );
 
-    return { items, total, page: query.page, pageSize: query.pageSize };
+    return {
+      status: "OK",
+      page: { items, total, page: query.page, pageSize: query.pageSize },
+    };
   }
 
   /**

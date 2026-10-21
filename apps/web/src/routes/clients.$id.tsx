@@ -212,13 +212,14 @@ export function ClientDetailPage() {
             </div>
 
             {/*
-             * Identity — name, CIN/RC/ICE, contact — belongs to the party and is
-             * edited there (ADR 0013), so this links out instead of duplicating
-             * a second, drifting copy of it. The edit here reaches only the
-             * relationship; archive is a soft delete guarded by its own permission.
+             * Identity — name, CIN/RC/ICE, contact — belongs to the party (ADR
+             * 0013). The edit dialog writes it to the party itself (with
+             * `party.manage`) and the relationship to the client (with
+             * `client.update`), so no second copy can drift; archive is a soft
+             * delete guarded by its own permission.
              */}
             <div className="flex flex-wrap items-center gap-2">
-              {canUpdate && (
+              {(canUpdate || can("party.manage")) && (
                 <Button variant="outline" onClick={() => setEditOpen(true)}>
                   <Pencil className="me-2 h-4 w-4" aria-hidden /> {t("client.edit.action")}
                 </Button>

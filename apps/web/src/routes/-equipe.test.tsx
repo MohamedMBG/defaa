@@ -81,6 +81,9 @@ const mockedListCustomRoles = vi.mocked(listCustomRoles);
 
 const OTHER_MEMBERSHIP_ID = "22222222-2222-2222-2222-222222222222";
 
+/** A mandatory field's accessible name ends with the screen-reader «إلزامي». */
+const requiredName = (label: string) => `${label} (${ar["common.required"]})`;
+
 function member(overrides: Partial<MembershipSummary> = {}): MembershipSummary {
   return {
     id: OTHER_MEMBERSHIP_ID,
@@ -336,7 +339,9 @@ describe("invitations", () => {
     const input = await screen.findByPlaceholderText("user@example.com");
     fireEvent.change(input, { target: { value: "lawyer@example.com" } });
 
-    const roleSelect = screen.getByRole("combobox", { name: ar["assistants.add.role"] });
+    const roleSelect = screen.getByRole("combobox", {
+      name: requiredName(ar["assistants.add.role"]),
+    });
     fireEvent.click(roleSelect);
     fireEvent.click((await screen.findAllByText(ar["team.role.LAWYER"])).at(-1)!);
 

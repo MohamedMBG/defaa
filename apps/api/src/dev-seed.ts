@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -51,6 +52,10 @@ import { PrismaClient } from "@prisma/client";
  * today, a critical deadline that a second member verified, and a postponed
  * hearing linked to the sitting it was moved to.
  *
+ * DEV_SEED_SAMPLE_WORK_FOR_EMAIL=<email> writes the same fictional work into
+ * that existing user's sole active owner cabinet. Its row ids are derived from
+ * the cabinet id, so tenants never share sample ids.
+ *
  * A dossier is never written on its own: each one gets the party it concerns,
  * the client relationship registering that party, and the `isFirmClient` case
  * link, exactly as `DossierService.create` writes them. A file with no client
@@ -72,7 +77,7 @@ import { PrismaClient } from "@prisma/client";
 export const DEV_CABINET_ID = "0f9f9f00-0000-4000-8000-000000000001";
 export const DEV_OWNER_USER_ID = "0f9f9f00-0000-4000-8000-000000000002";
 
-/** Fixed ids for the sample work, for the same reason. */
+/** Fixed ids for the default development cabinet, for the same reason. */
 const DEV_DOSSIER_IDS = {
   lease: "0f9f9f00-0000-4000-8000-000000000101",
   labor: "0f9f9f00-0000-4000-8000-000000000102",
@@ -126,6 +131,42 @@ const DEV_TASK_IDS = {
   upcoming: "0f9f9f00-0000-4000-8000-000000000403",
   completed: "0f9f9f00-0000-4000-8000-000000000404",
 } as const;
+
+const DEFAULT_SAMPLE_IDS = {
+  dossiers: DEV_DOSSIER_IDS,
+  parties: DEV_PARTY_IDS,
+  clients: DEV_CLIENT_IDS,
+  caseParties: DEV_CASE_PARTY_IDS,
+  hearings: DEV_HEARING_IDS,
+  deadlines: DEV_DEADLINE_IDS,
+  tasks: DEV_TASK_IDS,
+} as const;
+
+type SampleIds = typeof DEFAULT_SAMPLE_IDS;
+
+function uuidForSample(cabinetId: string, sampleId: string): string {
+  const hex = createHash("sha256").update(`${cabinetId}:${sampleId}`).digest("hex").slice(0, 32);
+  const variant = ((Number.parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
+function sampleIdsForCabinet(cabinetId: string): SampleIds {
+  function namespace<T extends Record<string, string>>(ids: T): T {
+    return Object.fromEntries(
+      Object.entries(ids).map(([key, id]) => [key, uuidForSample(cabinetId, id)]),
+    ) as T;
+  }
+
+  return {
+    dossiers: namespace(DEV_DOSSIER_IDS),
+    parties: namespace(DEV_PARTY_IDS),
+    clients: namespace(DEV_CLIENT_IDS),
+    caseParties: namespace(DEV_CASE_PARTY_IDS),
+    hearings: namespace(DEV_HEARING_IDS),
+    deadlines: namespace(DEV_DEADLINE_IDS),
+    tasks: namespace(DEV_TASK_IDS),
+  };
+}
 
 /** Fictional throughout. `.invalid` can never resolve to a real mailbox. */
 const DEV_CABINET_NAME = "مكتب الفجر للمحاماة — بيئة التطوير";
@@ -192,6 +233,17 @@ export interface DevSeedResult {
   deadlineCount: number;
   taskCount: number;
 }
+
+export type DemoWorkSeedResult = Pick<
+  DevSeedResult,
+  | "cabinetId"
+  | "membershipId"
+  | "clientCount"
+  | "dossierCount"
+  | "hearingCount"
+  | "deadlineCount"
+  | "taskCount"
+>;
 
 /**
  * Idempotent by construction: every write is an upsert on a fixed id or on the
@@ -296,6 +348,43 @@ export async function seedDevelopment(
   };
 }
 
+/** Seeds fictional demo work into the one active owner cabinet for an email. */
+export async function seedDemoWorkForOwnerEmail(
+  prisma: PrismaClient,
+  email: string,
+): Promise<DemoWorkSeedResult> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("dev-seed refuses to run with NODE_ENV=production.");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: email.trim().toLowerCase() },
+    select: { id: true },
+  });
+  if (!user) throw new Error("Demo seed owner account was not found.");
+
+  const memberships = await prisma.membership.findMany({
+    where: { userId: user.id, status: "ACTIVE", rolePreset: "OWNER" },
+    select: { id: true, cabinetId: true },
+  });
+  if (memberships.length !== 1) {
+    throw new Error("Demo seed requires exactly one active owner cabinet for the account.");
+  }
+
+  const membership = memberships[0]!;
+  return {
+    cabinetId: membership.cabinetId,
+    membershipId: membership.id,
+    ...(await seedSampleWork(
+      prisma,
+      membership.cabinetId,
+      membership.id,
+      user.id,
+      sampleIdsForCabinet(membership.cabinetId),
+    )),
+  };
+}
+
 /**
  * Fictional dossiers with their hearings, deadlines, and tasks.
  *
@@ -313,6 +402,7 @@ async function seedSampleWork(
   cabinetId: string,
   membershipId: string,
   actorUserId: string,
+  ids: SampleIds = DEFAULT_SAMPLE_IDS,
 ): Promise<{
   clientCount: number;
   dossierCount: number;
@@ -320,6 +410,15 @@ async function seedSampleWork(
   deadlineCount: number;
   taskCount: number;
 }> {
+  const {
+    dossiers: DEV_DOSSIER_IDS,
+    parties: DEV_PARTY_IDS,
+    clients: DEV_CLIENT_IDS,
+    caseParties: DEV_CASE_PARTY_IDS,
+    hearings: DEV_HEARING_IDS,
+    deadlines: DEV_DEADLINE_IDS,
+    tasks: DEV_TASK_IDS,
+  } = ids;
   const now = new Date();
 
   // Identity first. A dossier without a client is not a state the application
@@ -739,13 +838,25 @@ async function seedSampleWork(
  * touched. The postponed hearing points at the sitting it was moved to through a
  * real foreign key, so the link is cleared before the rows go.
  */
-async function removeSampleWork(prisma: PrismaClient): Promise<{
+async function removeSampleWork(
+  prisma: PrismaClient,
+  ids: SampleIds = DEFAULT_SAMPLE_IDS,
+): Promise<{
   clientCount: number;
   dossierCount: number;
   hearingCount: number;
   deadlineCount: number;
   taskCount: number;
 }> {
+  const {
+    dossiers: DEV_DOSSIER_IDS,
+    parties: DEV_PARTY_IDS,
+    clients: DEV_CLIENT_IDS,
+    caseParties: DEV_CASE_PARTY_IDS,
+    hearings: DEV_HEARING_IDS,
+    deadlines: DEV_DEADLINE_IDS,
+    tasks: DEV_TASK_IDS,
+  } = ids;
   const dossierIds = Object.values(DEV_DOSSIER_IDS);
   const hearingIds = Object.values(DEV_HEARING_IDS);
 
@@ -774,6 +885,17 @@ async function main(): Promise<void> {
 
   const prisma = new PrismaClient();
   try {
+    const demoOwnerEmail = process.env.DEV_SEED_SAMPLE_WORK_FOR_EMAIL;
+    if (demoOwnerEmail) {
+      const result = await seedDemoWorkForOwnerEmail(prisma, demoOwnerEmail);
+      console.log("demo work seed complete");
+      console.log(`  cabinet ${result.cabinetId}`);
+      console.log(
+        `  sample  ${result.clientCount} clients, ${result.dossierCount} dossiers, ${result.hearingCount} hearings, ${result.deadlineCount} deadlines, ${result.taskCount} tasks (fictional)`,
+      );
+      return;
+    }
+
     const result = await seedDevelopment(prisma, {
       inviteEmail: process.env.DEV_SEED_OWNER_EMAIL,
       oidcSubject: process.env.DEV_SEED_OIDC_SUBJECT,

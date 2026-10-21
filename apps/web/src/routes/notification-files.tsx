@@ -306,9 +306,12 @@ function CreateNotificationFileDialog({
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="notification-dossier">{t("notificationFiles.dossier")}</Label>
+            <Label htmlFor="notification-dossier" required>
+              {t("notificationFiles.dossier")}
+            </Label>
             <select
               id="notification-dossier"
+              aria-required="true"
               className="h-10 w-full rounded-md border bg-background px-3 text-sm"
               value={dossierId}
               onChange={(event) => {
@@ -325,7 +328,9 @@ function CreateNotificationFileDialog({
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="notification-client">{t("notificationFiles.client")}</Label>
+            <Label htmlFor="notification-client" required>
+              {t("notificationFiles.client")}
+            </Label>
             <select
               id="notification-client"
               disabled
@@ -339,9 +344,12 @@ function CreateNotificationFileDialog({
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="notification-recipient">{t("notificationFiles.recipient")}</Label>
+            <Label htmlFor="notification-recipient" required>
+              {t("notificationFiles.recipient")}
+            </Label>
             <select
               id="notification-recipient"
+              aria-required="true"
               className="h-10 w-full rounded-md border bg-background px-3 text-sm"
               value={partyToNotifyId}
               onChange={(event) => setPartyToNotifyId(event.target.value)}
@@ -357,25 +365,34 @@ function CreateNotificationFileDialog({
             </select>
           </div>
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="notification-subject">{t("notificationFiles.subject")}</Label>
+            <Label htmlFor="notification-subject" required>
+              {t("notificationFiles.subject")}
+            </Label>
             <Input
               id="notification-subject"
+              aria-required="true"
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="notification-court">{t("notificationFiles.court")}</Label>
+            <Label htmlFor="notification-court" required>
+              {t("notificationFiles.court")}
+            </Label>
             <Input
               id="notification-court"
+              aria-required="true"
               value={court}
               onChange={(event) => setCourt(event.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="notification-address">{t("notificationFiles.address")}</Label>
+            <Label htmlFor="notification-address" required>
+              {t("notificationFiles.address")}
+            </Label>
             <Input
               id="notification-address"
+              aria-required="true"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
             />

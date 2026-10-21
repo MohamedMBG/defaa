@@ -246,6 +246,24 @@ describe("partyListQuerySchema", () => {
       pageSize: 10,
     });
   });
+
+  it("reads the isClient query-string literals as booleans", () => {
+    expect(partyListQuerySchema.parse({ isClient: "true" }).isClient).toBe(true);
+    // The trap `z.coerce.boolean` falls into: "false" is a non-empty string.
+    expect(partyListQuerySchema.parse({ isClient: "false" }).isClient).toBe(false);
+  });
+
+  it("leaves isClient undefined when the filter is absent", () => {
+    const parsed = partyListQuerySchema.parse({});
+    expect(parsed.isClient).toBeUndefined();
+    expect("isClient" in parsed).toBe(false);
+  });
+
+  it("refuses any other isClient value rather than guessing", () => {
+    for (const value of ["", "1", "0", "yes", "TRUE", "False", true, false]) {
+      expect(partyListQuerySchema.safeParse({ isClient: value }).success).toBe(false);
+    }
+  });
 });
 
 describe("PARTY_ROLE_LABELS_AR", () => {

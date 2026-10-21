@@ -5,6 +5,7 @@ import { CasePartiesPanel } from "@/components/case-parties-panel";
 import { DossierClientPanel } from "@/components/dossier-client-panel";
 import { DossierAssignmentsPanel } from "@/components/dossier-assignments-panel";
 import { DossierArchiveAction } from "@/components/dossier-archive-action";
+import { DossierEditAction } from "@/components/dossier-edit-dialog";
 import { DeadlinesPanel } from "@/components/deadlines-panel";
 import { HearingDialog } from "@/components/hearing-dialog";
 import { TaskDialog } from "@/components/task-dialog";
@@ -12,6 +13,7 @@ import { TaskRowActions } from "@/components/task-row-actions";
 import { RecordOutcomeDialog } from "@/components/record-outcome-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusChip } from "@/components/status-chip";
@@ -318,6 +320,7 @@ export function DossierPage() {
                   {t("dossier.recordOutcome")}
                 </Button>
               )}
+              <DossierEditAction dossier={d} variant="button" />
               <DossierArchiveAction
                 dossier={d}
                 variant="button"
@@ -464,11 +467,11 @@ export function DossierPage() {
                         <label htmlFor="next-action-date" className="sr-only">
                           {t("dossier.nextAction.edit")}
                         </label>
-                        <Input
+                        <DateTimeInput
                           id="next-action-date"
                           type="date"
                           value={nextDraft.date}
-                          onChange={(e) => setNextDraft((p) => ({ ...p, date: e.target.value }))}
+                          onChange={(value) => setNextDraft((p) => ({ ...p, date: value }))}
                         />
                       </div>
                       <div className="flex gap-2">

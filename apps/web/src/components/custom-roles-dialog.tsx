@@ -70,9 +70,12 @@ function RoleEditor({ role, onDone }: { role: CustomRoleSummary | null; onDone: 
   return (
     <div className="space-y-4 border-s border-border ps-5">
       <div>
-        <Label htmlFor="custom-role-name">{t("customRoles.name")}</Label>
+        <Label htmlFor="custom-role-name" required>
+          {t("customRoles.name")}
+        </Label>
         <Input
           id="custom-role-name"
+          aria-required="true"
           value={name}
           onChange={(event) => setName(event.target.value)}
           disabled={save.isPending}

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -202,9 +203,12 @@ function CreateEnforcementFileDialog({
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="enforcement-dossier">{t("enforcementFiles.dossier")}</Label>
+            <Label htmlFor="enforcement-dossier" required>
+              {t("enforcementFiles.dossier")}
+            </Label>
             <select
               id="enforcement-dossier"
+              aria-required="true"
               className="h-10 w-full rounded-md border bg-background px-3 text-sm"
               value={dossierId}
               onChange={(event) => {
@@ -221,17 +225,23 @@ function CreateEnforcementFileDialog({
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="enforcement-client">{t("enforcementFiles.client")}</Label>
+            <Label htmlFor="enforcement-client" required>
+              {t("enforcementFiles.client")}
+            </Label>
             <Input
               id="enforcement-client"
+              aria-required="true"
               readOnly
               value={client?.displayName ?? t("enforcementFiles.clientPending")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="enforcement-debtor">{t("enforcementFiles.debtor")}</Label>
+            <Label htmlFor="enforcement-debtor" required>
+              {t("enforcementFiles.debtor")}
+            </Label>
             <select
               id="enforcement-debtor"
+              aria-required="true"
               className="h-10 w-full rounded-md border bg-background px-3 text-sm"
               value={debtorPartyId}
               onChange={(event) => setDebtorPartyId(event.target.value)}
@@ -247,36 +257,48 @@ function CreateEnforcementFileDialog({
             </select>
           </div>
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="enforcement-subject">{t("enforcementFiles.subject")}</Label>
+            <Label htmlFor="enforcement-subject" required>
+              {t("enforcementFiles.subject")}
+            </Label>
             <Input
               id="enforcement-subject"
+              aria-required="true"
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="enforcement-court">{t("enforcementFiles.court")}</Label>
+            <Label htmlFor="enforcement-court" required>
+              {t("enforcementFiles.court")}
+            </Label>
             <Input
               id="enforcement-court"
+              aria-required="true"
               value={court}
               onChange={(event) => setCourt(event.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="enforcement-reference">{t("enforcementFiles.judgmentReference")}</Label>
+            <Label htmlFor="enforcement-reference" required>
+              {t("enforcementFiles.judgmentReference")}
+            </Label>
             <Input
               id="enforcement-reference"
+              aria-required="true"
               value={judgmentReference}
               onChange={(event) => setJudgmentReference(event.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="enforcement-date">{t("enforcementFiles.judgmentDate")}</Label>
-            <Input
+            <Label htmlFor="enforcement-date" required>
+              {t("enforcementFiles.judgmentDate")}
+            </Label>
+            <DateTimeInput
               id="enforcement-date"
+              aria-required="true"
               type="date"
               value={judgmentDate}
-              onChange={(event) => setJudgmentDate(event.target.value)}
+              onChange={setJudgmentDate}
             />
           </div>
           <div className="space-y-2">

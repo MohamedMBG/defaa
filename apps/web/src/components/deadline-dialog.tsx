@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -227,7 +228,9 @@ export function DeadlineDialog({ open, onOpenChange, dossierId, deadline }: Dead
           <div className="mt-5 space-y-4">
             {!dossierId && !isEdit && (
               <div className="space-y-2">
-                <Label htmlFor="deadline-dossier-search">{t("deadline.field.dossier")}</Label>
+                <Label htmlFor="deadline-dossier-search" required>
+                  {t("deadline.field.dossier")}
+                </Label>
                 <Input
                   id="deadline-dossier-search"
                   value={dossierSearch}
@@ -235,7 +238,7 @@ export function DeadlineDialog({ open, onOpenChange, dossierId, deadline }: Dead
                   placeholder={t("deadline.dossier.search")}
                 />
                 <Select value={selectedDossierId} onValueChange={setSelectedDossierId}>
-                  <SelectTrigger aria-label={t("deadline.field.dossier")}>
+                  <SelectTrigger aria-label={t("deadline.field.dossier")} aria-required="true">
                     <SelectValue placeholder={t("deadline.dossier.select")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -255,7 +258,9 @@ export function DeadlineDialog({ open, onOpenChange, dossierId, deadline }: Dead
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="deadline-title">{t("deadline.field.title")}</Label>
+              <Label htmlFor="deadline-title" required>
+                {t("deadline.field.title")}
+              </Label>
               <Input
                 id="deadline-title"
                 value={title}
@@ -291,12 +296,14 @@ export function DeadlineDialog({ open, onOpenChange, dossierId, deadline }: Dead
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <Label htmlFor="deadline-due-at">{t("deadline.field.dueAt")}</Label>
-                  <Input
+                  <Label htmlFor="deadline-due-at" required>
+                    {t("deadline.field.dueAt")}
+                  </Label>
+                  <DateTimeInput
                     id="deadline-due-at"
                     type="datetime-local"
                     value={dueAt}
-                    onChange={(event) => setDueAt(event.target.value)}
+                    onChange={setDueAt}
                     required
                   />
                 </div>

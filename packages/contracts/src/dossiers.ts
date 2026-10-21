@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { checkPartyRoleLabel, partyRoleSchema } from "./parties.js";
+import { checkPartyRoleLabel, partyCreateSchema, partyRoleSchema } from "./parties.js";
 
 /**
  * الملف — dossiers and their assignments (AGENTS.md §2, ADR 0010).
@@ -142,6 +142,29 @@ export function checkNextAction(
 }
 
 /**
+ * Requires exactly one of the named identity sources on an intake entry.
+ *
+ * Naming a person twice (an id AND a new identity) is ambiguous — the server
+ * would have to guess which one the lawyer meant — and naming nobody is an
+ * entry about no one. The issue lands on `path` so a form can point at the
+ * field group, not at the whole payload.
+ */
+function exactlyOneSource<K extends string>(keys: readonly K[], path: K) {
+  return (value: Partial<Record<K, unknown>>, ctx: z.RefinementCtx): void => {
+    const supplied = keys.filter((key) => value[key] !== undefined);
+    if (supplied.length === 1) return;
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [path],
+      message:
+        supplied.length === 0
+          ? `Name the party with exactly one of: ${keys.join(", ")}.`
+          : `Only one of ${keys.join(", ")} may be supplied; received ${supplied.join(", ")}.`,
+    });
+  };
+}
+
+/**
  * The firm's own client in the matter being opened.
  *
  * A dossier exists because a client asked the firm to act, so a file with no
@@ -149,18 +172,32 @@ export function checkNextAction(
  * therefore part of `dossierCreateSchema` and cannot be omitted: the dossier
  * and the `CaseParty` naming its client are written together or not at all.
  *
+ * The client is named by exactly ONE of:
+ *
+ * - `clientId` — an existing, non-archived client of the cabinet;
+ * - `partyId` — an existing party; the server reuses that party's client row,
+ *   or registers the party as a client (needs `client.create`);
+ * - `party` — a brand-new identity typed at intake; the server creates the
+ *   party and its client row in the same transaction (needs `party.manage`
+ *   and `client.create`).
+ *
  * The write lands on `CaseParty.isFirmClient`, the single source of truth for
  * موكل المكتب (ADR 0009), which is why a legal role is required here for the
  * same reason `clientDossierLinkSchema` requires one: the client is the مدعي or
  * the مدعى عليه in the matter, and the file's party list has to say which.
  *
- * Adding further clients, or the opposing parties, stays a separate operation on
- * the dossier's party list — this names the one client the file is opened for.
+ * The other parties of the matter — opponents, intervening parties — travel in
+ * `dossierCreateSchema.parties` and land in the same transaction. Adding a
+ * second firm client later stays an operation on the dossier's party list.
  */
 export const dossierClientSchema = z
   .object({
     /** An existing, non-archived client of the cabinet. */
-    clientId: z.string().uuid(),
+    clientId: z.string().uuid().optional(),
+    /** An existing party; its client row is reused or created. */
+    partyId: z.string().uuid().optional(),
+    /** A brand-new identity; the server creates the party and the client. */
+    party: partyCreateSchema.optional(),
     role: partyRoleSchema,
     /** Free-text role, allowed only with role OTHER. */
     roleLabel: optionalText(120),
@@ -168,12 +205,46 @@ export const dossierClientSchema = z
     notes: optionalText(2000),
   })
   .strict()
+  .superRefine(exactlyOneSource(["clientId", "partyId", "party"], "clientId"))
   .superRefine(checkPartyRoleLabel);
 
 export type DossierClient = z.infer<typeof dossierClientSchema>;
 
+/**
+ * One further party named at intake — an opponent, a co-defendant, an
+ * intervening party. Never the firm's client: that is `client`, and the
+ * server writes these links with `isFirmClient = false`.
+ *
+ * Named by exactly one of `partyId` (an existing party of the cabinet) or
+ * `party` (a new identity created in the same transaction). Linking any party
+ * at intake needs `party.manage`, the permission behind
+ * `POST /dossiers/:id/parties`, so intake is not a side door around it.
+ */
+export const dossierIntakePartySchema = z
+  .object({
+    partyId: z.string().uuid().optional(),
+    party: partyCreateSchema.optional(),
+    role: partyRoleSchema,
+    /** Free-text role, allowed only with role OTHER. */
+    roleLabel: optionalText(120),
+    /** Case-specific notes stored on the party link. */
+    notes: optionalText(2000),
+  })
+  .strict()
+  .superRefine(exactlyOneSource(["partyId", "party"], "partyId"))
+  .superRefine(checkPartyRoleLabel);
+
+export type DossierIntakeParty = z.infer<typeof dossierIntakePartySchema>;
+
+/** Upper bound on parties named in one intake; more are linked afterwards. */
+export const DOSSIER_INTAKE_PARTIES_MAX = 20;
+
 export const dossierCreateSchema = z
-  .object({ ...dossierFields, client: dossierClientSchema })
+  .object({
+    ...dossierFields,
+    client: dossierClientSchema,
+    parties: z.array(dossierIntakePartySchema).max(DOSSIER_INTAKE_PARTIES_MAX).default([]),
+  })
   .strict()
   .superRefine(checkNextAction)
   .superRefine((value, ctx) => {
@@ -184,6 +255,24 @@ export const dossierCreateSchema = z
         message: "The next action cannot fall before the dossier was opened.",
       });
     }
+  })
+  .superRefine((value, ctx) => {
+    // One existing party named twice is a duplicate entry, not two people. A
+    // party holding two roles in one matter is real, but it is recorded on the
+    // dossier's party list afterwards, deliberately, not by a doubled intake row.
+    const seen = new Set<string>();
+    if (value.client.partyId) seen.add(value.client.partyId);
+    value.parties.forEach((entry, index) => {
+      if (!entry.partyId) return;
+      if (seen.has(entry.partyId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["parties", index, "partyId"],
+          message: "This party is already named in this dossier intake.",
+        });
+      }
+      seen.add(entry.partyId);
+    });
   });
 
 export type DossierCreate = z.infer<typeof dossierCreateSchema>;
@@ -196,23 +285,28 @@ export type DossierCreate = z.infer<typeof dossierCreateSchema>;
  *
  * `status` cannot be set to ARCHIVED: archiving is `DELETE /dossiers/:id`, which
  * stamps `archivedAt` in the same write so the database CHECK constraint holds.
+ *
+ * Optional details a lawyer may need to take back — a mistyped court reference,
+ * a chamber that turned out to be wrong — accept `null` to clear the stored
+ * value (each is a nullable column). Omitting a field leaves it untouched. The
+ * internal reference and the title are identity and stay non-nullable.
  */
 export const dossierUpdateSchema = z
   .object({
     internalReference: dossierFields.internalReference.optional(),
-    courtReference: dossierFields.courtReference,
+    courtReference: dossierFields.courtReference.nullable(),
     title: dossierFields.title.optional(),
     category: dossierCategorySchema.optional(),
     stage: dossierStageSchema.optional(),
     status: dossierWritableStatusSchema.optional(),
-    court: dossierFields.court,
-    city: dossierFields.city,
-    chamber: dossierFields.chamber,
-    openedAt: dossierFields.openedAt,
+    court: dossierFields.court.nullable(),
+    city: dossierFields.city.nullable(),
+    chamber: dossierFields.chamber.nullable(),
+    openedAt: dossierFields.openedAt.nullable(),
     nextActionText: dossierFields.nextActionText.nullable(),
     nextActionAt: dossierFields.nextActionAt.nullable(),
     isRestricted: z.boolean().optional(),
-    notes: dossierFields.notes,
+    notes: dossierFields.notes.nullable(),
   })
   .strict()
   .superRefine(checkNextAction)

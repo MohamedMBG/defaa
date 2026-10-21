@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -118,8 +119,8 @@ export function RecordPaymentDialog({
 
         <div className="space-y-4">
           <div>
-            <Label htmlFor="payment-amount">
-              {t("finance.payment.amount")} <span className="text-destructive">*</span>
+            <Label htmlFor="payment-amount" required>
+              {t("finance.payment.amount")}
             </Label>
             <Input
               id="payment-amount"
@@ -138,11 +139,11 @@ export function RecordPaymentDialog({
           </div>
 
           <div>
-            <Label htmlFor="payment-method">
-              {t("finance.payment.method")} <span className="text-destructive">*</span>
+            <Label htmlFor="payment-method" required>
+              {t("finance.payment.method")}
             </Label>
             <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
-              <SelectTrigger id="payment-method">
+              <SelectTrigger id="payment-method" aria-required="true">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -159,14 +160,14 @@ export function RecordPaymentDialog({
           </div>
 
           <div>
-            <Label htmlFor="payment-date">
-              {t("finance.payment.date")} <span className="text-destructive">*</span>
+            <Label htmlFor="payment-date" required>
+              {t("finance.payment.date")}
             </Label>
-            <Input
+            <DateTimeInput
               id="payment-date"
               type="date"
               value={paidAt}
-              onChange={(e) => setPaidAt(e.target.value)}
+              onChange={setPaidAt}
               required
             />
             {fieldErrors.paidAt && (

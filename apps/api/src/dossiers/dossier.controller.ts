@@ -141,6 +141,48 @@ function clientArchived(requestId: string): ProblemDetailsException {
   });
 }
 
+/**
+ * A party named by id at intake is not a live party of this cabinet. Like
+ * `clientNotFound`, this is the caller's mistake about their own data and
+ * discloses nothing: the tenant transaction cannot see another cabinet's
+ * parties, so a foreign id and an unknown one get the same answer.
+ */
+function partyNotFound(requestId: string, field: string): ProblemDetailsException {
+  return new ProblemDetailsException({
+    status: 422,
+    code: "VALIDATION_FAILED",
+    title: "Unknown party",
+    detail: "No party in this cabinet matches a party named in this dossier.",
+    requestId,
+    errors: [{ field, code: "PARTY_NOT_FOUND", messageKey: "dossier.error.partyNotFound" }],
+  });
+}
+
+/** A further party at intake is the same person as the client. */
+function duplicateParty(requestId: string, field: string): ProblemDetailsException {
+  return new ProblemDetailsException({
+    status: 422,
+    code: "VALIDATION_FAILED",
+    title: "Party named twice",
+    detail: "This party is already the client named in this dossier.",
+    requestId,
+    errors: [{ field, code: "DUPLICATE_PARTY", messageKey: "dossier.error.duplicateParty" }],
+  });
+}
+
+function intakeDenied(requestId: string): ProblemDetailsException {
+  // The caller's own permissions measured against their own payload, so the
+  // refusal discloses nothing about stored records beyond what they named.
+  return new ProblemDetailsException({
+    status: 403,
+    code: "AUTHORIZATION_DENIED",
+    title: "Access denied",
+    detail:
+      "Creating a party, registering a client, or naming further parties while opening a dossier requires an additional permission.",
+    requestId,
+  });
+}
+
 function assignmentDenied(requestId: string): ProblemDetailsException {
   // The caller's own permission, so refusing it discloses nothing about the
   // dossier. The route guard normally answers first; this covers the service
@@ -214,6 +256,9 @@ export class DossierController {
     if (outcome.status === "RESTRICTION_DENIED") throw restrictionDenied(requestId);
     if (outcome.status === "CLIENT_NOT_FOUND") throw clientNotFound(requestId);
     if (outcome.status === "CLIENT_ARCHIVED") throw clientArchived(requestId);
+    if (outcome.status === "PERMISSION_DENIED") throw intakeDenied(requestId);
+    if (outcome.status === "PARTY_NOT_FOUND") throw partyNotFound(requestId, outcome.field);
+    if (outcome.status === "DUPLICATE_PARTY") throw duplicateParty(requestId, outcome.field);
     return outcome.dossier;
   }
 

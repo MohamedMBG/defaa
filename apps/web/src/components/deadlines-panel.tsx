@@ -22,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -318,11 +318,11 @@ function DeadlineActionDialog({ state, onClose }: { state: ActionState; onClose:
           {action === "reschedule" && (
             <div className="space-y-1.5">
               <Label htmlFor="deadline-new-due-at">{t("deadline.reschedule.newDate")}</Label>
-              <Input
+              <DateTimeInput
                 id="deadline-new-due-at"
                 type="datetime-local"
                 value={dueAt}
-                onChange={(event) => setDueAt(event.target.value)}
+                onChange={setDueAt}
                 required
               />
             </div>

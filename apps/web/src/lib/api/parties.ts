@@ -1,5 +1,6 @@
 import {
   PARTY_PAGE_SIZE_DEFAULT,
+  clientStatusSchema,
   partyRoleSchema,
   partyTypeSchema,
   type CasePartyCreate,
@@ -33,6 +34,20 @@ const partySummarySchema = z.object({
   addressLine: z.string().nullable(),
   city: z.string().nullable(),
   notes: z.string().nullable(),
+  /**
+   * The party's current representation relationship (ADR 0013): `null` when
+   * the cabinet does not represent them, and absent altogether for a member
+   * without `client.view` — whether the firm represents someone is client
+   * data, not party identity, so the API omits it rather than answering "no".
+   */
+  client: z
+    .object({
+      id: z.string().uuid(),
+      status: clientStatusSchema,
+      reference: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export type PartySummary = z.infer<typeof partySummarySchema>;
@@ -109,6 +124,12 @@ export interface CreatePartyResult {
 export interface PartyListParams {
   search?: string;
   type?: PartyType;
+  /**
+   * `true` keeps only parties the cabinet represents, `false` everyone else.
+   * The API requires `client.view` for it, so callers send it only for such a
+   * member.
+   */
+  isClient?: boolean;
   page: number;
   pageSize: number;
 }
@@ -117,6 +138,7 @@ function buildQuery(params: PartyListParams): string {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   if (params.type) query.set("type", params.type);
+  if (params.isClient !== undefined) query.set("isClient", String(params.isClient));
   query.set("page", String(params.page));
   query.set("pageSize", String(params.pageSize));
   return query.toString();

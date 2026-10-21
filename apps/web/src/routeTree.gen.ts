@@ -19,6 +19,7 @@ import { Route as LegalAssistantRouteImport } from './routes/legal-assistant'
 import { Route as NotificationFilesRouteImport } from './routes/notification-files'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as ProceduralDocumentsRouteImport } from './routes/procedural-documents'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TachesRouteImport } from './routes/taches'
 import { Route as ClientsIndexRouteImport } from './routes/clients.index'
@@ -78,6 +79,11 @@ const ProceduralDocumentsRoute = ProceduralDocumentsRouteImport.update({
   path: '/procedural-documents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/notification-files': typeof NotificationFilesRoute
   '/parametres': typeof ParametresRoute
   '/procedural-documents': typeof ProceduralDocumentsRoute
+  '/reports': typeof ReportsRoute
   '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
   '/clients/$id': typeof ClientsIdRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/notification-files': typeof NotificationFilesRoute
   '/parametres': typeof ParametresRoute
   '/procedural-documents': typeof ProceduralDocumentsRoute
+  '/reports': typeof ReportsRoute
   '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
   '/clients/$id': typeof ClientsIdRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/notification-files': typeof NotificationFilesRoute
   '/parametres': typeof ParametresRoute
   '/procedural-documents': typeof ProceduralDocumentsRoute
+  '/reports': typeof ReportsRoute
   '/signup': typeof SignupRoute
   '/taches': typeof TachesRoute
   '/clients/$id': typeof ClientsIdRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/notification-files'
     | '/parametres'
     | '/procedural-documents'
+    | '/reports'
     | '/signup'
     | '/taches'
     | '/clients/$id'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/notification-files'
     | '/parametres'
     | '/procedural-documents'
+    | '/reports'
     | '/signup'
     | '/taches'
     | '/clients/$id'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/notification-files'
     | '/parametres'
     | '/procedural-documents'
+    | '/reports'
     | '/signup'
     | '/taches'
     | '/clients/$id'
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   NotificationFilesRoute: typeof NotificationFilesRoute
   ParametresRoute: typeof ParametresRoute
   ProceduralDocumentsRoute: typeof ProceduralDocumentsRoute
+  ReportsRoute: typeof ReportsRoute
   SignupRoute: typeof SignupRoute
   TachesRoute: typeof TachesRoute
   ClientsIdRoute: typeof ClientsIdRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProceduralDocumentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signup': {
       id: '/signup'
       path: '/signup'
@@ -406,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationFilesRoute: NotificationFilesRoute,
   ParametresRoute: ParametresRoute,
   ProceduralDocumentsRoute: ProceduralDocumentsRoute,
+  ReportsRoute: ReportsRoute,
   SignupRoute: SignupRoute,
   TachesRoute: TachesRoute,
   ClientsIdRoute: ClientsIdRoute,

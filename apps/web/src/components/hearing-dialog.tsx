@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -203,7 +204,9 @@ export function HearingDialog({ open, onOpenChange, dossierId, hearing }: Hearin
           <div className="mt-5 space-y-4">
             {!dossierId && !isEdit && (
               <div className="space-y-2">
-                <Label htmlFor="hearing-dossier-search">{t("hearing.field.dossier")}</Label>
+                <Label htmlFor="hearing-dossier-search" required>
+                  {t("hearing.field.dossier")}
+                </Label>
                 <Input
                   id="hearing-dossier-search"
                   value={dossierSearch}
@@ -211,7 +214,7 @@ export function HearingDialog({ open, onOpenChange, dossierId, hearing }: Hearin
                   placeholder={t("hearing.dossier.search")}
                 />
                 <Select value={selectedDossierId} onValueChange={setSelectedDossierId}>
-                  <SelectTrigger aria-label={t("hearing.field.dossier")}>
+                  <SelectTrigger aria-label={t("hearing.field.dossier")} aria-required="true">
                     <SelectValue placeholder={t("hearing.dossier.select")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -232,12 +235,14 @@ export function HearingDialog({ open, onOpenChange, dossierId, hearing }: Hearin
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="hearing-scheduled-at">{t("hearing.field.scheduledAt")}</Label>
-                <Input
+                <Label htmlFor="hearing-scheduled-at" required>
+                  {t("hearing.field.scheduledAt")}
+                </Label>
+                <DateTimeInput
                   id="hearing-scheduled-at"
                   type="datetime-local"
                   value={scheduledAt}
-                  onChange={(event) => setScheduledAt(event.target.value)}
+                  onChange={setScheduledAt}
                   required
                 />
               </div>

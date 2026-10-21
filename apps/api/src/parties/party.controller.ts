@@ -70,6 +70,18 @@ function notFound(requestId: string): ProblemDetailsException {
   });
 }
 
+function clientViewRequired(requestId: string): ProblemDetailsException {
+  // The caller's own missing permission, so a 403 discloses nothing about any
+  // party or client: the same answer whatever the cabinet holds.
+  return new ProblemDetailsException({
+    status: 403,
+    code: "AUTHORIZATION_DENIED",
+    title: "Access denied",
+    detail: "Filtering parties by client relationship requires the client view permission.",
+    requestId,
+  });
+}
+
 @Controller()
 export class PartyController {
   constructor(
@@ -94,7 +106,9 @@ export class PartyController {
     const parsed = partyListQuerySchema.safeParse(query ?? {});
     if (!parsed.success) throw validationFailed(requestId, parsed.error.issues);
 
-    return this.parties.list(this.context(request), parsed.data);
+    const outcome = await this.parties.list(this.context(request), parsed.data);
+    if (outcome.status === "CLIENT_VIEW_REQUIRED") throw clientViewRequired(requestId);
+    return outcome.page;
   }
 
   @Get("parties/:id")

@@ -18,6 +18,9 @@ const mockedRecord = vi.mocked(recordHearingResult);
 
 const HEARING_ID = "33333333-3333-4333-8333-333333333333";
 
+/** A mandatory field's label also carries the red star and the screen-reader «إلزامي». */
+const requiredLabel = (label: string) => `${label}* (${ar["common.required"]})`;
+
 function hearing(overrides: Partial<HearingSummary> = {}): HearingSummary {
   return {
     id: HEARING_ID,
@@ -56,7 +59,9 @@ const next = () => screen.getByRole("button", { name: new RegExp(ar["common.next
 const confirm = () => screen.getByRole("button", { name: ar["common.confirm"] });
 
 function fillResult(text = "أجلت القضية للمرافعة") {
-  fireEvent.change(screen.getByLabelText(ar["outcome.result"]), { target: { value: text } });
+  fireEvent.change(screen.getByLabelText(requiredLabel(ar["outcome.result"])), {
+    target: { value: text },
+  });
 }
 
 beforeEach(() => mockedRecord.mockReset());
@@ -114,7 +119,7 @@ describe("RecordOutcomeDialog", () => {
     // The reason is the answer to "on whose decision", and step one stays put
     // until it is given.
     expect(next()).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(ar["outcome.cancelReason"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["outcome.cancelReason"])), {
       target: { value: "بقرار من المحكمة" },
     });
     expect(next()).toBeEnabled();

@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
 
-import type { AuthzSubject, FunctionalPermission } from "@defaa/contracts";
+import type { AuthzSubject, FunctionalPermission, PartyListQuery } from "@defaa/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AuditService } from "../audit/audit.service.js";
 import { PrismaService } from "../prisma.service.js";
+import { ProblemDetailsException } from "../problem-details.js";
+import { ReportsService } from "../reports/reports.service.js";
+import type { TenantRequest } from "../request-context.js";
 import { CasePartyService } from "./case-party.service.js";
 import { DossierAccessResolver } from "./dossier-access.resolver.js";
+import { PartyController } from "./party.controller.js";
 import { PartyService, type PartyContext } from "./party.service.js";
 
 // الأطراف backend: tenant isolation, per-dossier access filtering, case-specific
@@ -80,6 +84,38 @@ describeDb("parties and case parties", () => {
       actorSubject: subject(managePermissions),
       requestId: "req-party",
     };
+  }
+
+  /** The same members, additionally holding client.view (الموكلون). */
+  function withClientView(context: PartyContext): PartyContext {
+    const permissions = new Set(context.actorSubject.permissions);
+    permissions.add("client.view");
+    return { ...context, actorSubject: { ...context.actorSubject, permissions } };
+  }
+
+  async function listPage(context: PartyContext, query: PartyListQuery) {
+    const outcome = await parties.list(context, query);
+    if (outcome.status !== "OK") throw new Error(`list refused: ${outcome.status}`);
+    return outcome.page;
+  }
+
+  /** A party the cabinet represents, recorded the way the client service does. */
+  async function registerClient(
+    cabinetId: string,
+    partyId: string,
+    options: { reference?: string; archived?: boolean; status?: "PROSPECT" | "INACTIVE" } = {},
+  ) {
+    return prisma.client.create({
+      data: {
+        cabinetId,
+        partyId,
+        reference: options.reference ?? null,
+        // archivedAt and status ARCHIVED are always written together.
+        status: options.archived ? "ARCHIVED" : (options.status ?? "ACTIVE"),
+        archivedAt: options.archived ? new Date() : null,
+      },
+      select: { id: true },
+    });
   }
 
   beforeAll(async () => {
@@ -169,6 +205,8 @@ describeDb("parties and case parties", () => {
   afterAll(async () => {
     const cabinetIds = [cabinetA, cabinetB];
     await prisma.caseParty.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
+    // Clients RESTRICT party deletion, so they go first.
+    await prisma.client.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.party.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.auditEvent.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
     await prisma.dossierAccessRule.deleteMany({ where: { cabinetId: { in: cabinetIds } } });
@@ -178,6 +216,27 @@ describeDb("parties and case parties", () => {
     await prisma.user.deleteMany({ where: { id: { in: [lawyerA, assistantA, lawyerB] } } });
     await prisma.cabinet.deleteMany({ where: { id: { in: cabinetIds } } });
     await prisma.$disconnect();
+  });
+
+  it("reports only dossiers visible in the caller's cabinet", async () => {
+    const reports = new ReportsService(prisma, resolver);
+    const reportSubject = (accessMode: AuthzSubject["accessMode"]) =>
+      subject(["report.view", "dossier.view"], accessMode);
+
+    const assistant = await reports.overview({
+      cabinetId: cabinetA,
+      actorMembershipId: assistantMembershipA,
+      actorSubject: reportSubject("SELECTED_ONLY"),
+    });
+    const otherCabinet = await reports.overview({
+      cabinetId: cabinetB,
+      actorMembershipId: lawyerMembershipB,
+      actorSubject: reportSubject("ALL_NON_RESTRICTED"),
+    });
+
+    expect(assistant.dossiers?.total).toBe(1);
+    expect(otherCabinet.dossiers?.total).toBe(1);
+    expect(assistant.clients).toBeNull();
   });
 
   it("creates a person and a company under the caller's cabinet", async () => {
@@ -246,7 +305,7 @@ describeDb("parties and case parties", () => {
     });
     expect(row.city).toBeNull();
 
-    const listB = await parties.list(lawyerContextB(), { page: 1, pageSize: 100 });
+    const listB = await listPage(lawyerContextB(), { page: 1, pageSize: 100 });
     expect(listB.items.map((p) => p.id)).not.toContain(created.party.id);
   });
 
@@ -552,7 +611,7 @@ describeDb("parties and case parties", () => {
       });
     }
 
-    const firstPage = await parties.list(lawyerContextA(), {
+    const firstPage = await listPage(lawyerContextA(), {
       search: marker,
       page: 1,
       pageSize: 2,
@@ -560,7 +619,7 @@ describeDb("parties and case parties", () => {
     expect(firstPage.items).toHaveLength(2);
     expect(firstPage.total).toBe(3);
 
-    const secondPage = await parties.list(lawyerContextA(), {
+    const secondPage = await listPage(lawyerContextA(), {
       search: marker,
       page: 2,
       pageSize: 2,
@@ -575,7 +634,7 @@ describeDb("parties and case parties", () => {
     });
 
     // Searched with ه for ة — the same person to a Moroccan clerk.
-    const found = await parties.list(lawyerContextA(), {
+    const found = await listPage(lawyerContextA(), {
       search: "فاطمه الزهراء",
       page: 1,
       pageSize: 25,
@@ -632,5 +691,163 @@ describeDb("parties and case parties", () => {
     // your file".
     const listed = await caseParties.listForDossier(lawyerContextA(), dossierB);
     expect(listed.status).toBe("DOSSIER_NOT_ACCESSIBLE");
+  });
+
+  describe("the client relationship on the party list (ADR 0013)", () => {
+    // One marker per describe keeps these parties apart from every other test's
+    // rows, so totals below are exact rather than "at least".
+    const marker = `موكل-${randomUUID().slice(0, 8)}`;
+    let represented = "";
+    let prospect = "";
+    let former = "";
+    let opponent = "";
+    let representedClientId = "";
+    let prospectClientId = "";
+    let foreignRepresented = "";
+
+    beforeAll(async () => {
+      const create = async (context: PartyContext, name: string) => {
+        const outcome = await parties.create(context, { type: "PERSON", displayName: name });
+        return outcome.party.id;
+      };
+      // Names chosen so ordering (displayName asc) is deterministic: 1 < 2 < 3 < 4.
+      represented = await create(lawyerContextA(), `${marker} 1`);
+      prospect = await create(lawyerContextA(), `${marker} 2`);
+      former = await create(lawyerContextA(), `${marker} 3`);
+      opponent = await create(lawyerContextA(), `${marker} 4`);
+      foreignRepresented = await create(lawyerContextB(), `${marker} ب`);
+
+      representedClientId = (
+        await registerClient(cabinetA, represented, { reference: `M/${marker}` })
+      ).id;
+      prospectClientId = (await registerClient(cabinetA, prospect, { status: "PROSPECT" })).id;
+      await registerClient(cabinetA, former, { archived: true, reference: `OLD/${marker}` });
+      await registerClient(cabinetB, foreignRepresented);
+    });
+
+    const query = (extra: Partial<PartyListQuery> = {}): PartyListQuery => ({
+      search: marker,
+      page: 1,
+      pageSize: 25,
+      ...extra,
+    });
+
+    it("attaches the live client relationship to each item, null otherwise", async () => {
+      const listed = await listPage(withClientView(lawyerContextA()), query());
+      const byId = new Map(listed.items.map((item) => [item.id, item]));
+
+      expect(listed.total).toBe(4);
+      expect(byId.get(represented)?.client).toEqual({
+        id: representedClientId,
+        status: "ACTIVE",
+        reference: `M/${marker}`,
+      });
+      // A prospect is a live relationship too — only archiving ends it.
+      expect(byId.get(prospect)?.client).toEqual({
+        id: prospectClientId,
+        status: "PROSPECT",
+        reference: null,
+      });
+      // A former (archived) client reads exactly like a party never represented.
+      expect(byId.get(former)?.client).toBeNull();
+      expect(byId.get(opponent)?.client).toBeNull();
+    });
+
+    it("attaches the same relationship to a single party read", async () => {
+      const context = withClientView(lawyerContextA());
+
+      const detail = await parties.findById(context, represented);
+      expect(detail?.client).toEqual({
+        id: representedClientId,
+        status: "ACTIVE",
+        reference: `M/${marker}`,
+      });
+      expect((await parties.findById(context, former))?.client).toBeNull();
+      expect((await parties.findById(context, opponent))?.client).toBeNull();
+    });
+
+    it("filters on isClient, and the total counts the filtered set", async () => {
+      const context = withClientView(lawyerContextA());
+
+      const clients = await listPage(context, query({ isClient: true }));
+      expect(clients.items.map((item) => item.id)).toEqual([represented, prospect]);
+      expect(clients.total).toBe(2);
+
+      const others = await listPage(context, query({ isClient: false }));
+      // The archived client belongs here: no live representation.
+      expect(others.items.map((item) => item.id)).toEqual([former, opponent]);
+      expect(others.total).toBe(2);
+
+      // Paging the filtered set keeps the filtered total.
+      const firstOfOthers = await listPage(context, query({ isClient: false, pageSize: 1 }));
+      expect(firstOfOthers.items.map((item) => item.id)).toEqual([former]);
+      expect(firstOfOthers.total).toBe(2);
+    });
+
+    it("omits the field entirely for a member without client.view", async () => {
+      const listed = await listPage(lawyerContextA(), query());
+      expect(listed.total).toBe(4);
+      for (const item of listed.items) expect("client" in item).toBe(false);
+
+      const detail = await parties.findById(lawyerContextA(), represented);
+      expect(detail).not.toBeNull();
+      expect("client" in detail!).toBe(false);
+    });
+
+    it("refuses the isClient filter without client.view", async () => {
+      for (const isClient of [true, false]) {
+        expect(await parties.list(lawyerContextA(), query({ isClient }))).toEqual({
+          status: "CLIENT_VIEW_REQUIRED",
+        });
+      }
+    });
+
+    it("answers that refusal with 403 AUTHORIZATION_DENIED at the HTTP boundary", async () => {
+      const controller = new PartyController(parties, caseParties);
+      const request = (context: PartyContext): TenantRequest => ({
+        requestId: "req-party-http",
+        cabinetId: context.cabinetId,
+        userId: context.actorUserId,
+        membershipId: context.actorMembershipId,
+        authzSubject: context.actorSubject,
+      });
+
+      const refused = await controller
+        .list(request(lawyerContextA()), { search: marker, isClient: "true" })
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+      expect(refused).toBeInstanceOf(ProblemDetailsException);
+      expect((refused as ProblemDetailsException).problem).toMatchObject({
+        status: 403,
+        code: "AUTHORIZATION_DENIED",
+      });
+
+      // The raw query-string literal is parsed by the contract, not coerced.
+      const allowed = await controller.list(request(withClientView(lawyerContextA())), {
+        search: marker,
+        isClient: "false",
+      });
+      expect(allowed.items.map((item) => item.id)).toEqual([former, opponent]);
+    });
+
+    it("never crosses the cabinet boundary in either direction", async () => {
+      const seenByA = await listPage(withClientView(lawyerContextA()), query({ isClient: true }));
+      expect(seenByA.items.map((item) => item.id)).not.toContain(foreignRepresented);
+
+      const seenByB = await listPage(withClientView(lawyerContextB()), query({ isClient: true }));
+      expect(seenByB.items.map((item) => item.id)).toEqual([foreignRepresented]);
+      expect(seenByB.total).toBe(1);
+
+      const othersInB = await listPage(
+        withClientView(lawyerContextB()),
+        query({ isClient: false }),
+      );
+      expect(othersInB.total).toBe(0);
+
+      // A's client relationship is unreachable through a direct read from B.
+      expect(await parties.findById(withClientView(lawyerContextB()), represented)).toBeNull();
+    });
   });
 });

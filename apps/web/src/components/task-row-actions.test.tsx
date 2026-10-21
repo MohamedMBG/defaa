@@ -41,6 +41,9 @@ const mockedCan = vi.mocked(can);
 const TASK_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const DOSSIER_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
+/** A mandatory field's label also carries the red star and the screen-reader «إلزامي». */
+const requiredLabel = (label: string) => `${label}* (${ar["common.required"]})`;
+
 function task(overrides: Partial<TaskSummary> = {}): TaskSummary {
   return {
     id: TASK_ID,
@@ -166,7 +169,7 @@ describe("TaskRowActions", () => {
     renderActions();
 
     fireEvent.click(screen.getByRole("button", { name: ar["common.edit"] }));
-    fireEvent.change(screen.getByLabelText(ar["tasks.field.title"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["tasks.field.title"])), {
       target: { value: "مراجعة المذكرة قبل الإيداع" },
     });
     fireEvent.click(screen.getByRole("button", { name: ar["common.save"] }));

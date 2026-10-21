@@ -56,6 +56,7 @@ import { LicenseController } from "./licensing/license.controller.js";
 import { LicenseService } from "./licensing/license.service.js";
 import { LicenseGuard } from "./licensing/license.guard.js";
 import { LICENSE_CONFIG, provideLicenseConfig } from "./licensing/license.config.js";
+import { ReportsModule } from "./reports/reports.module.js";
 
 /**
  * Request ceilings. The baseline is generous — an ordinary screen fans out into
@@ -76,6 +77,7 @@ import { LICENSE_CONFIG, provideLicenseConfig } from "./licensing/license.config
     LegalKnowledgeModule,
     DocumentModule,
     ProceduralDocumentModule,
+    ReportsModule,
   ],
   controllers: [
     HealthController,

@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
@@ -165,7 +166,9 @@ export function RecordOutcomeDialog({ open, onOpenChange, hearing }: RecordOutco
             </RadioGroup>
 
             <div className="space-y-1.5">
-              <Label htmlFor="outcome-result">{t("outcome.result")}</Label>
+              <Label htmlFor="outcome-result" required>
+                {t("outcome.result")}
+              </Label>
               <Textarea
                 id="outcome-result"
                 rows={3}
@@ -179,7 +182,9 @@ export function RecordOutcomeDialog({ open, onOpenChange, hearing }: RecordOutco
 
             {isCancelled && (
               <div className="space-y-1.5">
-                <Label htmlFor="outcome-cancel-reason">{t("outcome.cancelReason")}</Label>
+                <Label htmlFor="outcome-cancel-reason" required>
+                  {t("outcome.cancelReason")}
+                </Label>
                 <Input
                   id="outcome-cancel-reason"
                   value={cancelReason}
@@ -206,12 +211,12 @@ export function RecordOutcomeDialog({ open, onOpenChange, hearing }: RecordOutco
                 <Label htmlFor="outcome-next-hearing">
                   {t("outcome.nextDate")} ({t("common.optional")})
                 </Label>
-                <Input
+                <DateTimeInput
                   id="outcome-next-hearing"
                   type="datetime-local"
                   value={nextHearingAt}
                   min={toLocalInputValue(hearing.scheduledAt)}
-                  onChange={(event) => setNextHearingAt(event.target.value)}
+                  onChange={setNextHearingAt}
                 />
               </div>
             )}
@@ -233,12 +238,12 @@ export function RecordOutcomeDialog({ open, onOpenChange, hearing }: RecordOutco
               <Label htmlFor="outcome-next-action-at">
                 {t("outcome.nextActionAt")} ({t("common.optional")})
               </Label>
-              <Input
+              <DateTimeInput
                 id="outcome-next-action-at"
                 type="datetime-local"
                 value={nextActionAt}
                 disabled={nextActionText.trim() === ""}
-                onChange={(event) => setNextActionAt(event.target.value)}
+                onChange={setNextActionAt}
               />
               <p className="text-xs text-muted-foreground">{t("outcome.nextActionAt.hint")}</p>
             </div>

@@ -61,6 +61,20 @@ DEV_SEED_OIDC_SUBJECT=<your-keycloak-sub> pnpm db:seed
 DEV_SEED_SAMPLE_WORK=true pnpm db:seed        # add fictional demo clients + dossiers
 ```
 
+To seed the same fictional demo work into an existing owner's cabinet, use
+PowerShell and set the owner's email. The account must already have exactly one
+active owner membership:
+
+```powershell
+$env:DEV_SEED_SAMPLE_WORK_FOR_EMAIL = "demo-cabinet@example.invalid"
+pnpm db:seed
+Remove-Item Env:DEV_SEED_SAMPLE_WORK_FOR_EMAIL
+```
+
+This targeted mode writes three clients and dossiers, with varied client types,
+dossier categories, and Moroccan cities, plus the sample hearings, deadlines,
+and tasks. It is repeatable and does not create or change the account or cabinet.
+
 Properties:
 
 - **Idempotent.** Every write is an upsert on a fixed id or a natural unique
@@ -71,11 +85,13 @@ Properties:
 - **Fictional data only.** The cabinet is a made-up firm and the addresses use
   `.invalid`, which can never resolve to a real mailbox.
 - **No secret is produced or printed.** It writes ids, not credentials.
-- **No sample work by default.** It writes the cabinet, owner, grants, and
-  invitation only, so every screen shows its real empty state. Set
+- **No sample work by default.** The bootstrap writes the cabinet, owner,
+  grants, and invitation only, so every screen shows its real empty state. Set
   `DEV_SEED_SAMPLE_WORK=true` for fictional clients, dossiers, hearings,
-  deadlines, and tasks; running without the flag deletes exactly those fixed-id
-  rows again and leaves anything created by hand alone.
+  deadlines, and tasks in the fixed development cabinet; running without that
+  flag deletes only those fixed-id sample rows and leaves anything created by
+  hand alone. The targeted email mode above uses separate cabinet-scoped ids and
+  does not remove sample work when the default seed is run.
 - **No file without a client.** Each sample dossier is written with the party it
   concerns, the client relationship registering that party, and the
   `isFirmClient` case link — the same rows `DossierService.create` writes. A

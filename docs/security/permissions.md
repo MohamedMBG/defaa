@@ -157,6 +157,19 @@ migration touching `permission_grants` in that slice.
 | `POST`/`DELETE /clients/:id/dossiers[/:id]` | `client.update`  | access to **that** dossier   |
 | `GET /dossiers/:id/clients`                 | `client.view`    | access to **that** dossier   |
 
+The party register requires `party.view`. Its client relationship field is
+selected and returned only with `client.view`; without that permission the field
+is absent, not `null`. The `isClient=true|false` list filter also requires
+`client.view`, and the API rejects it with `403` when the grant is missing.
+`POST /parties` and `POST /clients` remain separate writes under `party.manage`
+and `client.create` respectively.
+
+`GET /reports/overview` requires `report.view`. The dossier section is returned
+only with `dossier.view`, and its counts use the per-dossier access resolver, so
+restricted or explicitly denied files cannot enter a group or total. The client
+section is returned only with `client.view`. Both sections exclude archived
+records; the endpoint runs inside the caller's cabinet transaction.
+
 Three things this surface deliberately does:
 
 1. **Linking a client to a dossier is `client.update`, not a new permission and

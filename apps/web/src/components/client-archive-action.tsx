@@ -46,8 +46,12 @@ export function ClientArchiveAction({
     mutationFn: () => archiveClient(client.id),
     onSuccess: async () => {
       // Archiving changes which clients appear on every cached page, so the list
-      // key is invalidated rather than one page patched.
-      await queryClient.invalidateQueries({ queryKey: ["clients"] });
+      // key is invalidated rather than one page patched. The parties list marks
+      // who the cabinet represents, so it refreshes too.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["clients"] }),
+        queryClient.invalidateQueries({ queryKey: ["parties"] }),
+      ]);
       toast.success(t("client.archive.success", { name: client.displayName }));
       setOpen(false);
       onArchived?.();

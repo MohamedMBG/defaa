@@ -2,7 +2,12 @@ import { ROLE_PRESET_PERMISSIONS } from "@defaa/contracts";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { DEV_CABINET_ID, DEV_OWNER_USER_ID, seedDevelopment } from "./dev-seed.js";
+import {
+  DEV_CABINET_ID,
+  DEV_OWNER_USER_ID,
+  seedDemoWorkForOwnerEmail,
+  seedDevelopment,
+} from "./dev-seed.js";
 
 // The development bootstrap must be safe to run repeatedly: a developer runs it
 // after every database reset, and sometimes twice by accident. DB-gated like the
@@ -15,35 +20,39 @@ describeDb("development seed", () => {
   const prisma = new PrismaClient();
   const inviteEmail = "seed-test-owner@example.invalid";
 
-  async function cleanup(): Promise<void> {
+  async function cleanupCabinet(cabinetId: string): Promise<void> {
     // Hearings, deadlines, and tasks RESTRICT their dossier, so they go first. The
     // postponement self-link is cleared before the delete rather than relying on
     // statement ordering.
     await prisma.hearing.updateMany({
-      where: { cabinetId: DEV_CABINET_ID },
+      where: { cabinetId },
       data: { nextHearingId: null },
     });
-    await prisma.hearing.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.deadline.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.task.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.dossierAssignment.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.dossierAccessRule.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    await prisma.hearing.deleteMany({ where: { cabinetId } });
+    await prisma.deadline.deleteMany({ where: { cabinetId } });
+    await prisma.task.deleteMany({ where: { cabinetId } });
+    await prisma.dossierAssignment.deleteMany({ where: { cabinetId } });
+    await prisma.dossierAccessRule.deleteMany({ where: { cabinetId } });
     // `case_parties.dossier_id` is RESTRICT too, so a party link must go before
     // the dossier it names — the sample work writes one per file, naming موكل
     // المكتب.
-    await prisma.caseParty.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.dossier.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    await prisma.caseParty.deleteMany({ where: { cabinetId } });
+    await prisma.dossier.deleteMany({ where: { cabinetId } });
     // `clients` RESTRICTs its party for the same reason, and the relationship is
     // the thing being cleared here — not the identity behind it.
-    await prisma.client.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.party.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.invitation.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.permissionGrant.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.auditEvent.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.session.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
-    await prisma.membership.deleteMany({ where: { cabinetId: DEV_CABINET_ID } });
+    await prisma.client.deleteMany({ where: { cabinetId } });
+    await prisma.party.deleteMany({ where: { cabinetId } });
+    await prisma.invitation.deleteMany({ where: { cabinetId } });
+    await prisma.permissionGrant.deleteMany({ where: { cabinetId } });
+    await prisma.auditEvent.deleteMany({ where: { cabinetId } });
+    await prisma.session.deleteMany({ where: { cabinetId } });
+    await prisma.membership.deleteMany({ where: { cabinetId } });
+    await prisma.cabinet.deleteMany({ where: { id: cabinetId } });
+  }
+
+  async function cleanup(): Promise<void> {
+    await cleanupCabinet(DEV_CABINET_ID);
     await prisma.user.deleteMany({ where: { id: DEV_OWNER_USER_ID } });
-    await prisma.cabinet.deleteMany({ where: { id: DEV_CABINET_ID } });
   }
 
   beforeAll(async () => {
@@ -184,6 +193,62 @@ describeDb("development seed", () => {
           where: { cabinetId: DEV_CABINET_ID, partyId: dossier.caseParties[0]!.partyId },
         }),
       ).toBe(1);
+    }
+  });
+
+  it("seeds the selected owner's cabinet with report dimensions and stays idempotent", async () => {
+    const email = "seed-demo-owner@example.invalid";
+    const defaultCabinetDossierCount = await prisma.dossier.count({
+      where: { cabinetId: DEV_CABINET_ID },
+    });
+    const cabinet = await prisma.cabinet.create({ data: { name: "Seed demo cabinet" } });
+    const user = await prisma.user.create({ data: { email, displayName: "Seed demo owner" } });
+    await prisma.membership.create({
+      data: {
+        cabinetId: cabinet.id,
+        userId: user.id,
+        status: "ACTIVE",
+        rolePreset: "OWNER",
+        accessMode: "ALL_NON_RESTRICTED",
+        activatedAt: new Date(),
+      },
+    });
+
+    try {
+      const first = await seedDemoWorkForOwnerEmail(prisma, email);
+      const second = await seedDemoWorkForOwnerEmail(prisma, email);
+      const dossiers = await prisma.dossier.findMany({
+        where: { cabinetId: cabinet.id },
+        select: { category: true, city: true },
+      });
+      const clients = await prisma.client.findMany({
+        where: { cabinetId: cabinet.id },
+        select: { party: { select: { type: true } } },
+      });
+
+      expect(first).toMatchObject({
+        cabinetId: cabinet.id,
+        clientCount: 3,
+        dossierCount: 3,
+      });
+      expect(second).toMatchObject(first);
+      expect(dossiers.map(({ category }) => category).sort()).toEqual([
+        "CIVIL",
+        "COMMERCIAL",
+        "LABOR",
+      ]);
+      expect(dossiers.map(({ city }) => city).sort()).toEqual(["الدار البيضاء", "الرباط", "فاس"]);
+      expect(clients.map(({ party }) => party.type).sort()).toEqual([
+        "COMPANY",
+        "ORGANIZATION",
+        "PERSON",
+      ]);
+      expect(await prisma.dossier.count({ where: { cabinetId: DEV_CABINET_ID } })).toBe(
+        defaultCabinetDossierCount,
+      );
+    } finally {
+      await cleanupCabinet(cabinet.id);
+      await prisma.user.deleteMany({ where: { id: user.id } });
     }
   });
 

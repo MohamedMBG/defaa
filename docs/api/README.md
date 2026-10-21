@@ -10,6 +10,28 @@ The API is a NestJS REST service. API routes are versioned under `/api/v1`.
 | GET    | `/api/v1/health/ready` | Dependency readiness     |
 | GET    | `/api/v1/version`      | Service version metadata |
 
+### Reports
+
+| Method | Path                       | Permission    | Purpose                                                                                 |
+| ------ | -------------------------- | ------------- | --------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/reports/overview` | `report.view` | Aggregate visible dossiers by category and city, and non-archived clients by party type |
+
+The response includes the dossier section only when the member also has
+`dossier.view`, and the client section only with `client.view`. Dossier totals
+and groups use the existing per-dossier access resolver, exclude archived
+files, and therefore never count a restricted file the member cannot open.
+Client totals and groups exclude archived clients. The city list is bounded to
+the 20 most common recorded cities, plus a separate count for files without a
+city.
+
+Optional `from` and `to` query parameters are ISO calendar dates (`YYYY-MM-DD`).
+They are inclusive dates in `Africa/Casablanca`; `from` must not exceed `to`.
+The dossier section filters `openedAt`, and the client section filters
+`clientSince`. An active period excludes records with a missing relevant date.
+Without a period, dated and undated records are included. Invalid or unknown
+query parameters return `422 VALIDATION_FAILED`. Report filters do not expand
+the caller's tenant or dossier access.
+
 ### Settings, notifications, and dossier activity
 
 | Method | Path                                         | Permission       | Purpose                                                                                  |
@@ -341,6 +363,35 @@ Contracts and behaviour:
   100, so no caller can request an unbounded list.
 - `internalReference` is unique per cabinet. A collision is `409 CONFLICT`; the
   same file number in a different cabinet is fine.
+- `POST /dossiers` names **all** of the file's parties in one atomic write.
+  `client` (موكل المكتب, linked with `isFirmClient = true`) is named by exactly
+  one of `clientId` (an existing, non-archived client), `partyId` (an existing
+  party — its client row is reused, or created with `status = ACTIVE` and
+  `clientSince = openedAt`), or `party` (a new identity, validated by
+  `partyCreateSchema`, created as a `Party` and a `Client`). `parties` (default
+  `[]`, at most 20) names the other parties — each `partyId` or `party`, with
+  `role`, `roleLabel` (role `OTHER` only), and `notes` — linked with
+  `isFirmClient = false`. The same existing `partyId` may not appear twice
+  (`422`, field `parties.<i>.partyId`).
+- Intake permissions on top of `dossier.create`: a new client identity needs
+  `party.manage` **and** `client.create`; registering an existing party as a new
+  client needs `client.create`; a non-empty `parties` needs `party.manage` (the
+  permission behind `POST /dossiers/:id/parties`). A missing one answers
+  `403 AUTHORIZATION_DENIED`. A `partyId` that is unknown, archived, or in
+  another cabinet answers `422 VALIDATION_FAILED` with error code
+  `PARTY_NOT_FOUND` on `client.partyId` or `parties.<i>.partyId`; a further party
+  that is the client again answers `422` with `DUPLICATE_PARTY`; an archived
+  client relationship answers `409 CONFLICT` (error code `CLIENT_ARCHIVED`).
+  Every refusal is decided before the first write, and a later failure rolls
+  the whole intake back, so no party, client, or dossier is left behind. After
+  commit the service audits
+  `dossier.created`, `party.created` / `client.created` per new row
+  (`source: "dossier_intake"`), `dossier.client_linked`, and
+  `party.linked_to_dossier` per further party — ids and closed vocabulary only.
+- `PATCH /dossiers/:id` accepts `null` for `courtReference`, `court`, `city`,
+  `chamber`, `notes`, `openedAt`, `nextActionText`, and `nextActionAt` to clear
+  the stored value; omitting a field leaves it untouched. `internalReference`
+  and `title` cannot be cleared.
 - Setting or clearing `isRestricted` additionally requires `dossier.restrict`
   and answers `403 AUTHORIZATION_DENIED` without it. This is not a disclosure:
   the caller supplied the flag themselves.
@@ -475,6 +526,25 @@ Contracts and behaviour:
   `POST /clients`. The web الأطراف screens send `isFirmClient: false` and offer
   no control to change it, so a party can never become a client as a side effect
   of being linked to a file.
+- **Client relationship on reads (ADR 0013).** For a member holding
+  `client.view`, every item of `GET /parties` and the body of
+  `GET /parties/:id` carry
+  `client: { id, status, reference } | null` — the party's _live_
+  representation relationship (`status` is a `ClientStatus`, `reference` the
+  cabinet's رقم الموكل or `null`). `null` means no `Client` row or only an
+  archived one: a former client reads like a party never represented. It is
+  fetched as a relation select on the same party query, bounded by the page
+  (no per-row lookup). Without `client.view` the `client` key is **absent**,
+  not `null`, since a `null` would itself say "not a client".
+  `PATCH /parties/:id` and `POST /parties` do not return the field.
+- `GET /parties?isClient=true|false` narrows the list to parties with a live
+  client relationship (`true`), or to those without one, archived clients
+  included (`false`). Only the literals `true` and `false` are accepted; any
+  other value is `422 VALIDATION_FAILED`. `total` counts the filtered set. The
+  filter requires `client.view`: without it the request is refused with
+  `403 AUTHORIZATION_DENIED` rather than silently ignored. The refusal is about
+  the caller's own permission and is the same whatever the cabinet holds, so
+  it discloses no record.
 - `DELETE /parties/:id` archives the party (soft delete) and leaves its case
   links intact. `DELETE /dossiers/:id/parties/:casePartyId` removes the party
   from that dossier only and never touches the party record.
@@ -482,9 +552,11 @@ Contracts and behaviour:
   Dossier-scoped routes additionally resolve the caller's per-dossier access, and
   `GET /parties/:id` returns only the case links whose dossier the caller may
   reach — including in any count derived from them.
-- Every denial on this surface is `404 RESOURCE_NOT_FOUND`: an inaccessible
-  dossier, a party in another cabinet, and a nonexistent id are indistinguishable.
-  A `403` would confirm the record exists.
+- Every record-level denial on this surface is `404 RESOURCE_NOT_FOUND`: an
+  inaccessible dossier, a party in another cabinet, and a nonexistent id are
+  indistinguishable. A `403` would confirm the record exists. The one `403` is
+  the `isClient` filter above, which concerns the caller's permission, not a
+  record.
 - Party writes and link changes are audited (`party.created`, `party.updated`,
   `party.archived`, `party.linked_to_dossier`, `party.case_link_updated`,
   `party.case_role_changed`, `party.removed_from_dossier`) with ids only, never

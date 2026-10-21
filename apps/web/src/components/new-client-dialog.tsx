@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -274,257 +275,311 @@ export function NewClientDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      {/* Wide and two-paned so the whole form fits a laptop screen without
+          scrolling: identity first (the right pane in RTL), the representation
+          relationship beside it. The panes stack on narrow screens. */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t("client.new.title")}</DialogTitle>
           <DialogDescription>{t("client.new.subtitle")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-4">
-          {canManageParties && (
-            <Field id="identity-mode" label={t("client.new.identity")}>
-              <Select value={mode} onValueChange={(value) => setMode(value as IdentityMode)}>
-                <SelectTrigger id="identity-mode">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="new">{t("client.new.identity.new")}</SelectItem>
-                  <SelectItem value="existing">{t("client.new.identity.existing")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-
-          {mode === "existing" ? (
-            <>
-              <Field id="party-search" label={t("client.new.searchParty")}>
-                <Input
-                  id="party-search"
-                  value={partySearch}
-                  onChange={(event) => setPartySearch(event.target.value)}
-                  placeholder={t("parties.search")}
-                />
-              </Field>
-              <Field id="partyId" label={t("client.new.party")} error={fieldErrors.partyId}>
-                <Select value={partyId} onValueChange={setPartyId}>
-                  <SelectTrigger id="partyId" aria-invalid={Boolean(fieldErrors.partyId)}>
-                    <SelectValue placeholder={t("client.new.party.placeholder")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {parties.map((option) => (
-                      <SelectItem key={option.id} value={option.id}>
-                        {option.displayName} — {t(`party.type.${option.type}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {partyQuery.isSuccess && parties.length === 0 && (
-                  <p className="text-xs text-muted-foreground">{t("client.new.party.empty")}</p>
-                )}
-              </Field>
-            </>
-          ) : (
-            <>
-              <Field id="party-type" label={t("party.field.type")}>
-                <Select
-                  value={party.type}
-                  onValueChange={(value) =>
-                    setParty((current) => ({ ...current, type: value as PartyType }))
-                  }
-                >
-                  <SelectTrigger id="party-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PARTY_TYPES.map((type) => (
-                      <SelectItem key={type} value={type}>
-                        {t(`party.type.${type}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              <Field
-                id="displayName"
-                label={
-                  isEntity(party.type) ? t("party.field.entityName") : t("party.field.displayName")
-                }
-                error={fieldErrors.displayName}
-              >
-                <Input
-                  id="displayName"
-                  value={party.displayName}
-                  onChange={(event) =>
-                    setParty((current) => ({ ...current, displayName: event.target.value }))
-                  }
-                  aria-invalid={Boolean(fieldErrors.displayName)}
-                />
-              </Field>
-
-              {/* Offered by type, because the API refuses the wrong one: a person
-                  has no RC or ICE, an entity has no CIN. */}
-              {isEntity(party.type) ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field
-                    id="registrationNumber"
-                    label={t("party.field.registrationNumber")}
-                    error={fieldErrors.registrationNumber}
-                  >
-                    <Input
-                      id="registrationNumber"
-                      dir="ltr"
-                      value={party.registrationNumber}
-                      onChange={(event) =>
-                        setParty((current) => ({
-                          ...current,
-                          registrationNumber: event.target.value,
-                        }))
-                      }
-                    />
-                  </Field>
-                  <Field
-                    id="iceNumber"
-                    label={t("party.field.iceNumber")}
-                    error={fieldErrors.iceNumber}
-                  >
-                    <Input
-                      id="iceNumber"
-                      dir="ltr"
-                      value={party.iceNumber}
-                      onChange={(event) =>
-                        setParty((current) => ({ ...current, iceNumber: event.target.value }))
-                      }
-                    />
-                  </Field>
-                </div>
-              ) : (
-                <Field
-                  id="nationalId"
-                  label={t("party.field.nationalId")}
-                  error={fieldErrors.nationalId}
-                >
-                  <Input
-                    id="nationalId"
-                    dir="ltr"
-                    value={party.nationalId}
-                    onChange={(event) =>
-                      setParty((current) => ({ ...current, nationalId: event.target.value }))
-                    }
-                  />
-                </Field>
-              )}
-
-              {isEntity(party.type) && (
-                <Field
-                  id="legalRepresentative"
-                  label={t("party.field.legalRepresentative")}
-                  error={fieldErrors.legalRepresentative}
-                >
-                  <Input
-                    id="legalRepresentative"
-                    value={party.legalRepresentative}
-                    onChange={(event) =>
-                      setParty((current) => ({
-                        ...current,
-                        legalRepresentative: event.target.value,
-                      }))
-                    }
-                  />
-                </Field>
-              )}
-
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+            <fieldset className="min-w-0 space-y-3 rounded-lg border border-border p-4">
+              <legend className="px-1 text-sm font-semibold text-foreground">
+                {t("client.new.panel.identity")}
+              </legend>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field id="phone" label={t("party.field.phone")} error={fieldErrors.phone}>
+                {canManageParties && (
+                  <Field
+                    id="identity-mode"
+                    label={t("client.new.identity")}
+                    className="sm:col-span-2"
+                  >
+                    <Select value={mode} onValueChange={(value) => setMode(value as IdentityMode)}>
+                      <SelectTrigger id="identity-mode">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="new">{t("client.new.identity.new")}</SelectItem>
+                        <SelectItem value="existing">
+                          {t("client.new.identity.existing")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+
+                {mode === "existing" ? (
+                  <>
+                    <Field
+                      id="party-search"
+                      label={t("client.new.searchParty")}
+                      className="sm:col-span-2"
+                    >
+                      <Input
+                        id="party-search"
+                        value={partySearch}
+                        onChange={(event) => setPartySearch(event.target.value)}
+                        placeholder={t("parties.search")}
+                      />
+                    </Field>
+                    <Field
+                      id="partyId"
+                      label={t("client.new.party")}
+                      error={fieldErrors.partyId}
+                      required
+                      className="sm:col-span-2"
+                    >
+                      <Select value={partyId} onValueChange={setPartyId}>
+                        <SelectTrigger
+                          id="partyId"
+                          aria-required="true"
+                          aria-invalid={Boolean(fieldErrors.partyId)}
+                        >
+                          <SelectValue placeholder={t("client.new.party.placeholder")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {parties.map((option) => (
+                            <SelectItem key={option.id} value={option.id}>
+                              {option.displayName} — {t(`party.type.${option.type}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {partyQuery.isSuccess && parties.length === 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("client.new.party.empty")}
+                        </p>
+                      )}
+                    </Field>
+                  </>
+                ) : (
+                  <>
+                    <Field id="party-type" label={t("party.field.type")} required>
+                      <Select
+                        value={party.type}
+                        onValueChange={(value) =>
+                          setParty((current) => ({ ...current, type: value as PartyType }))
+                        }
+                      >
+                        <SelectTrigger id="party-type" aria-required="true">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PARTY_TYPES.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {t(`party.type.${type}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <Field
+                      id="displayName"
+                      label={
+                        isEntity(party.type)
+                          ? t("party.field.entityName")
+                          : t("party.field.displayName")
+                      }
+                      error={fieldErrors.displayName}
+                      required
+                    >
+                      <Input
+                        id="displayName"
+                        aria-required="true"
+                        value={party.displayName}
+                        onChange={(event) =>
+                          setParty((current) => ({ ...current, displayName: event.target.value }))
+                        }
+                        aria-invalid={Boolean(fieldErrors.displayName)}
+                      />
+                    </Field>
+
+                    {/* Offered by type, because the API refuses the wrong one: a person
+                  has no RC or ICE, an entity has no CIN. */}
+                    {isEntity(party.type) ? (
+                      <>
+                        <Field
+                          id="registrationNumber"
+                          label={t("party.field.registrationNumber")}
+                          error={fieldErrors.registrationNumber}
+                        >
+                          <Input
+                            id="registrationNumber"
+                            dir="ltr"
+                            value={party.registrationNumber}
+                            onChange={(event) =>
+                              setParty((current) => ({
+                                ...current,
+                                registrationNumber: event.target.value,
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field
+                          id="iceNumber"
+                          label={t("party.field.iceNumber")}
+                          error={fieldErrors.iceNumber}
+                        >
+                          <Input
+                            id="iceNumber"
+                            dir="ltr"
+                            value={party.iceNumber}
+                            onChange={(event) =>
+                              setParty((current) => ({ ...current, iceNumber: event.target.value }))
+                            }
+                          />
+                        </Field>
+                      </>
+                    ) : (
+                      <Field
+                        id="nationalId"
+                        label={t("party.field.nationalId")}
+                        error={fieldErrors.nationalId}
+                      >
+                        <Input
+                          id="nationalId"
+                          dir="ltr"
+                          value={party.nationalId}
+                          onChange={(event) =>
+                            setParty((current) => ({ ...current, nationalId: event.target.value }))
+                          }
+                        />
+                      </Field>
+                    )}
+
+                    {isEntity(party.type) && (
+                      <Field
+                        id="legalRepresentative"
+                        label={t("party.field.legalRepresentative")}
+                        error={fieldErrors.legalRepresentative}
+                      >
+                        <Input
+                          id="legalRepresentative"
+                          value={party.legalRepresentative}
+                          onChange={(event) =>
+                            setParty((current) => ({
+                              ...current,
+                              legalRepresentative: event.target.value,
+                            }))
+                          }
+                        />
+                      </Field>
+                    )}
+
+                    <Field id="phone" label={t("party.field.phone")} error={fieldErrors.phone}>
+                      <Input
+                        id="phone"
+                        dir="ltr"
+                        value={party.phone}
+                        onChange={(event) =>
+                          setParty((current) => ({ ...current, phone: event.target.value }))
+                        }
+                      />
+                    </Field>
+                    <Field id="email" label={t("party.field.email")} error={fieldErrors.email}>
+                      <Input
+                        id="email"
+                        dir="ltr"
+                        type="email"
+                        value={party.email}
+                        onChange={(event) =>
+                          setParty((current) => ({ ...current, email: event.target.value }))
+                        }
+                        aria-invalid={Boolean(fieldErrors.email)}
+                      />
+                    </Field>
+
+                    <Field id="city" label={t("party.field.city")} error={fieldErrors.city}>
+                      <Input
+                        id="city"
+                        value={party.city}
+                        onChange={(event) =>
+                          setParty((current) => ({ ...current, city: event.target.value }))
+                        }
+                      />
+                    </Field>
+                  </>
+                )}
+              </div>
+            </fieldset>
+
+            <fieldset className="min-w-0 space-y-3 rounded-lg border border-border p-4">
+              <legend className="px-1 text-sm font-semibold text-foreground">
+                {t("client.new.panel.relationship")}
+              </legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field
+                  id="reference"
+                  label={t("client.field.reference")}
+                  error={fieldErrors.reference}
+                >
                   <Input
-                    id="phone"
+                    id="reference"
                     dir="ltr"
-                    value={party.phone}
+                    value={client.reference}
                     onChange={(event) =>
-                      setParty((current) => ({ ...current, phone: event.target.value }))
+                      setClient((current) => ({ ...current, reference: event.target.value }))
+                    }
+                    aria-invalid={Boolean(fieldErrors.reference)}
+                  />
+                </Field>
+                <Field id="status" label={t("clients.col.status")}>
+                  <Select
+                    value={client.status}
+                    onValueChange={(value) =>
+                      setClient((current) => ({ ...current, status: value as CreatableStatus }))
+                    }
+                  >
+                    <SelectTrigger id="status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CREATABLE_STATUSES.map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {t(`client.status.${status}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <Field
+                  id="clientSince"
+                  label={t("client.field.since")}
+                  error={fieldErrors.clientSince}
+                >
+                  <DateTimeInput
+                    id="clientSince"
+                    type="date"
+                    value={client.clientSince}
+                    onChange={(value) =>
+                      setClient((current) => ({ ...current, clientSince: value }))
                     }
                   />
                 </Field>
-                <Field id="email" label={t("party.field.email")} error={fieldErrors.email}>
-                  <Input
-                    id="email"
-                    dir="ltr"
-                    type="email"
-                    value={party.email}
+
+                <Field
+                  id="notes"
+                  label={t("client.field.notes")}
+                  error={fieldErrors.notes}
+                  className="sm:col-span-2"
+                >
+                  <Textarea
+                    id="notes"
+                    rows={4}
+                    value={client.notes}
                     onChange={(event) =>
-                      setParty((current) => ({ ...current, email: event.target.value }))
+                      setClient((current) => ({ ...current, notes: event.target.value }))
                     }
-                    aria-invalid={Boolean(fieldErrors.email)}
                   />
                 </Field>
               </div>
-
-              <Field id="city" label={t("party.field.city")} error={fieldErrors.city}>
-                <Input
-                  id="city"
-                  value={party.city}
-                  onChange={(event) =>
-                    setParty((current) => ({ ...current, city: event.target.value }))
-                  }
-                />
-              </Field>
-            </>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field id="reference" label={t("client.field.reference")} error={fieldErrors.reference}>
-              <Input
-                id="reference"
-                dir="ltr"
-                value={client.reference}
-                onChange={(event) =>
-                  setClient((current) => ({ ...current, reference: event.target.value }))
-                }
-                aria-invalid={Boolean(fieldErrors.reference)}
-              />
-            </Field>
-            <Field id="status" label={t("clients.col.status")}>
-              <Select
-                value={client.status}
-                onValueChange={(value) =>
-                  setClient((current) => ({ ...current, status: value as CreatableStatus }))
-                }
-              >
-                <SelectTrigger id="status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CREATABLE_STATUSES.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {t(`client.status.${status}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            </fieldset>
           </div>
-
-          <Field id="clientSince" label={t("client.field.since")} error={fieldErrors.clientSince}>
-            <Input
-              id="clientSince"
-              type="date"
-              value={client.clientSince}
-              onChange={(event) =>
-                setClient((current) => ({ ...current, clientSince: event.target.value }))
-              }
-            />
-          </Field>
-
-          <Field id="notes" label={t("client.field.notes")} error={fieldErrors.notes}>
-            <Textarea
-              id="notes"
-              rows={3}
-              value={client.notes}
-              onChange={(event) =>
-                setClient((current) => ({ ...current, notes: event.target.value }))
-              }
-            />
-          </Field>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close} disabled={mutation.isPending}>
@@ -555,16 +610,23 @@ function Field({
   id,
   label,
   error,
+  required,
+  className,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  /** Mirrors the contract: only what `partyCreateSchema`/`clientCreateSchema` require. */
+  required?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className={className ? `space-y-1.5 ${className}` : "space-y-1.5"}>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
       {children}
       {error && (
         <p role="alert" className="text-xs text-destructive">

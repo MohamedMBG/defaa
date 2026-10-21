@@ -3,8 +3,10 @@ import {
   type DossierCreate,
   type DossierListQuery,
   type DossierUpdate,
+  type PartyCreate,
   hasPermission,
   isAccessRuleEffectiveAt,
+  normalizePartyName,
   updateChangesRestriction,
 } from "@defaa/contracts";
 import { Injectable } from "@nestjs/common";
@@ -72,10 +74,67 @@ export type CreateDossierOutcome =
   | { status: "CONFLICT" }
   /** Marking a file confidential is a separate permission from creating one. */
   | { status: "RESTRICTION_DENIED" }
+  /**
+   * The intake asks for a write the caller's own permissions do not cover:
+   * creating a party (`party.manage`), registering a client (`client.create`),
+   * or naming further parties (`party.manage`). Nothing was written.
+   */
+  | { status: "PERMISSION_DENIED" }
   /** No such client in this cabinet. Nothing was written. */
   | { status: "CLIENT_NOT_FOUND" }
   /** The client exists but is archived, so the firm no longer acts for them. */
-  | { status: "CLIENT_ARCHIVED" };
+  | { status: "CLIENT_ARCHIVED" }
+  /**
+   * A named `partyId` is not a live party of this cabinet. `field` is the
+   * payload path (`client.partyId` or `parties.<i>.partyId`). Nothing was written.
+   */
+  | { status: "PARTY_NOT_FOUND"; field: string }
+  /**
+   * A further party is the same person as the client resolved from `clientId`
+   * — a case the schema cannot see, because it only knows the client's id.
+   * `field` is `parties.<i>.partyId`. Nothing was written.
+   */
+  | { status: "DUPLICATE_PARTY"; field: string };
+
+/** A refusal decided inside the transaction, before anything was written. */
+type CreateRefusal = Exclude<
+  CreateDossierOutcome,
+  { status: "OK" | "CONFLICT" | "RESTRICTION_DENIED" }
+>;
+
+/** One audit event to record after the intake transaction commits. */
+interface PendingAudit {
+  action: string;
+  metadata: Prisma.InputJsonObject;
+}
+
+/**
+ * The Party row for an identity typed at intake — the same columns
+ * `PartyService.create` writes, including the folded search key, so a party
+ * born in a dossier is indistinguishable from one created on its own.
+ */
+function partyCreateData(
+  context: DossierContext,
+  input: PartyCreate,
+): Prisma.PartyUncheckedCreateInput {
+  return {
+    cabinetId: context.cabinetId,
+    type: input.type,
+    displayName: input.displayName,
+    searchName: normalizePartyName(input.displayName),
+    nationalId: input.nationalId,
+    registrationNumber: input.registrationNumber,
+    iceNumber: input.iceNumber,
+    legalRepresentative: input.legalRepresentative,
+    phone: input.phone,
+    email: input.email,
+    addressLine: input.addressLine,
+    city: input.city,
+    notes: input.notes,
+    createdBy: context.actorUserId,
+    updatedBy: context.actorUserId,
+  };
+}
 
 /**
  * Why a restriction could not be applied without silently changing an existing
@@ -180,45 +239,166 @@ export class DossierService {
   }
 
   /**
-   * Opens a dossier. The internal reference is the cabinet's own file number and
-   * is unique inside the cabinet; a collision is a conflict the caller must
-   * resolve, never a silently renumbered file.
+   * Opens a dossier with every party named at intake, in ONE transaction. The
+   * internal reference is the cabinet's own file number and is unique inside
+   * the cabinet; a collision is a conflict the caller must resolve, never a
+   * silently renumbered file.
    *
    * A dossier is opened FOR a client, so `input.client` is required and the
    * `CaseParty` carrying `isFirmClient` — the single source of truth for موكل
    * المكتب (ADR 0009) — is written in the same transaction as the dossier row.
-   * A file with no client is therefore not a state this code can produce: either
-   * both rows land or neither does.
+   * The client is named by an existing client (`clientId`), an existing party
+   * (`partyId`, whose client row is reused or created), or a new identity
+   * (`party`, created as a Party and a Client here).
    *
-   * The client must be one of this cabinet's own and must not be archived. Both
-   * refusals happen before anything is written, and neither reveals whether a
-   * client with that id exists in some other cabinet — the tenant transaction
-   * cannot see one.
+   * `input.parties` names the other parties of the matter — opponents,
+   * intervening parties — each an existing party or a new identity, linked with
+   * `isFirmClient = false`. Naming any of them needs `party.manage`, the same
+   * permission as `POST /dossiers/:id/parties`, so intake is never a side door
+   * around the party list's own gate.
+   *
+   * ALL OR NOTHING. Every check — permissions, existence, archive state,
+   * duplicates — runs before the first write, so a refusal leaves no party,
+   * client, or dossier behind; and a failure after the first write (an
+   * internal-reference collision) throws and rolls the whole intake back.
+   *
+   * Nothing here reveals whether an id exists in another cabinet: the tenant
+   * transaction cannot see one, so a foreign id is simply not found.
    */
   async create(context: DossierContext, input: DossierCreate): Promise<CreateDossierOutcome> {
-    if (input.isRestricted && !hasPermission(context.actorSubject, "dossier.restrict")) {
+    const subject = context.actorSubject;
+    if (input.isRestricted && !hasPermission(subject, "dossier.restrict")) {
       return { status: "RESTRICTION_DENIED" };
     }
 
-    let created: {
-      dossier?: DossierSummary;
-      selfAccessRuleId?: string;
-      casePartyId?: string;
-      clientPartyId?: string;
-      status?: "CLIENT_NOT_FOUND" | "CLIENT_ARCHIVED";
-    };
+    // Callers that bypass the schema (internal flows, tests) may omit the list.
+    const parties = input.parties ?? [];
+
+    // Everything decidable from the payload alone is refused before the
+    // transaction opens. The one permission that depends on stored state —
+    // registering an existing party as a client — is checked inside it.
+    if (
+      input.client.party &&
+      !(hasPermission(subject, "party.manage") && hasPermission(subject, "client.create"))
+    ) {
+      return { status: "PERMISSION_DENIED" };
+    }
+    if (parties.length > 0 && !hasPermission(subject, "party.manage")) {
+      return { status: "PERMISSION_DENIED" };
+    }
+
+    let created:
+      | CreateRefusal
+      | {
+          status: "OK";
+          dossier: DossierSummary;
+          clientId: string;
+          clientPartyId: string;
+          clientCasePartyId: string;
+          selfAccessRuleId?: string;
+          audits: PendingAudit[];
+        };
     try {
       created = await this.prisma.withTenant(context.cabinetId, async (tx) => {
-        // Resolved first: opening the file and then failing to name its client
-        // would leave exactly the client-less dossier this rule exists to
-        // prevent, and a rolled-back create still burns the internal reference
-        // on some databases.
-        const client = await tx.client.findFirst({
-          where: { id: input.client.clientId },
-          select: { partyId: true, archivedAt: true },
-        });
-        if (!client) return { status: "CLIENT_NOT_FOUND" } as const;
-        if (client.archivedAt) return { status: "CLIENT_ARCHIVED" } as const;
+        // --- Reads and refusals. Nothing below this block may write until
+        // every refusal has had its chance: a refusal returns normally and so
+        // COMMITS the transaction, unlike the throw that rolls back a conflict.
+
+        // The client, resolved first: opening the file and then failing to name
+        // its client would leave exactly the client-less dossier this rule
+        // exists to prevent.
+        let existingClient: { id: string; partyId: string } | null = null;
+        let clientPartyId: string | null = null;
+        if (input.client.clientId) {
+          const client = await tx.client.findFirst({
+            where: { id: input.client.clientId },
+            select: { id: true, partyId: true, archivedAt: true },
+          });
+          if (!client) return { status: "CLIENT_NOT_FOUND" } as const;
+          if (client.archivedAt) return { status: "CLIENT_ARCHIVED" } as const;
+          existingClient = { id: client.id, partyId: client.partyId };
+          clientPartyId = client.partyId;
+        } else if (input.client.partyId) {
+          const party = await tx.party.findFirst({
+            where: { id: input.client.partyId, deletedAt: null },
+            select: { id: true },
+          });
+          if (!party) return { status: "PARTY_NOT_FOUND", field: "client.partyId" } as const;
+          const client = await tx.client.findFirst({
+            where: { partyId: party.id },
+            select: { id: true, archivedAt: true },
+          });
+          // An archived relationship is restored deliberately on the client
+          // record, never revived as a side effect of opening a file.
+          if (client?.archivedAt) return { status: "CLIENT_ARCHIVED" } as const;
+          if (client) existingClient = { id: client.id, partyId: party.id };
+          else if (!hasPermission(subject, "client.create")) {
+            return { status: "PERMISSION_DENIED" } as const;
+          }
+          clientPartyId = party.id;
+        }
+
+        // The further parties named by id: all of them must be live parties of
+        // this cabinet, and none may be the client again.
+        const namedIds = parties.flatMap((entry) => (entry.partyId ? [entry.partyId] : []));
+        const found =
+          namedIds.length > 0
+            ? await tx.party.findMany({
+                where: { id: { in: namedIds }, deletedAt: null },
+                select: { id: true },
+              })
+            : [];
+        const live = new Set(found.map((row) => row.id));
+        for (const [index, entry] of parties.entries()) {
+          if (!entry.partyId) continue;
+          const field = `parties.${index}.partyId`;
+          if (!live.has(entry.partyId)) return { status: "PARTY_NOT_FOUND", field } as const;
+          if (entry.partyId === clientPartyId) return { status: "DUPLICATE_PARTY", field } as const;
+        }
+
+        // --- Writes. From here a failure throws, which rolls back every row.
+        const audits: PendingAudit[] = [];
+
+        if (input.client.party) {
+          const party = await tx.party.create({
+            data: partyCreateData(context, input.client.party),
+            select: { id: true, type: true },
+          });
+          audits.push({
+            action: "party.created",
+            // Ids and type only — never the party's name or identifiers (§6).
+            metadata: { partyId: party.id, type: party.type, source: "dossier_intake" },
+          });
+          clientPartyId = party.id;
+        }
+
+        let clientId: string;
+        if (existingClient) {
+          clientId = existingClient.id;
+        } else {
+          const client = await tx.client.create({
+            data: {
+              cabinetId: context.cabinetId,
+              partyId: clientPartyId!,
+              status: "ACTIVE",
+              clientSince: input.openedAt ?? null,
+              createdBy: context.actorUserId,
+              updatedBy: context.actorUserId,
+            },
+            select: { id: true, partyId: true, status: true },
+          });
+          audits.push({
+            action: "client.created",
+            // Ids and closed vocabulary only — never the client's name (§6).
+            metadata: {
+              clientId: client.id,
+              partyId: client.partyId,
+              status: client.status,
+              source: "dossier_intake",
+            },
+          });
+          clientId = client.id;
+        }
 
         const dossier = await tx.dossier.create({
           data: {
@@ -251,11 +431,11 @@ export class DossierService {
         // The dossier and the party row naming its client are one write. The
         // link is new by construction — the dossier id was just minted — so
         // there is no prior CaseParty here to revive, unlike `linkDossier`.
-        const caseParty = await tx.caseParty.create({
+        const clientLink = await tx.caseParty.create({
           data: {
             cabinetId: context.cabinetId,
             dossierId: dossier.id,
-            partyId: client.partyId,
+            partyId: clientPartyId!,
             role: input.client.role,
             roleLabel: input.client.roleLabel ?? null,
             isFirmClient: true,
@@ -266,11 +446,55 @@ export class DossierService {
           select: { id: true },
         });
 
+        // The other parties, in payload order. Sequential on purpose: one
+        // interactive transaction runs one statement at a time anyway, and the
+        // list is bounded by the schema.
+        for (const entry of parties) {
+          let partyId = entry.partyId;
+          if (entry.party) {
+            const party = await tx.party.create({
+              data: partyCreateData(context, entry.party),
+              select: { id: true, type: true },
+            });
+            audits.push({
+              action: "party.created",
+              metadata: { partyId: party.id, type: party.type, source: "dossier_intake" },
+            });
+            partyId = party.id;
+          }
+          const link = await tx.caseParty.create({
+            data: {
+              cabinetId: context.cabinetId,
+              dossierId: dossier.id,
+              partyId: partyId!,
+              role: entry.role,
+              roleLabel: entry.roleLabel ?? null,
+              isFirmClient: false,
+              notes: entry.notes ?? null,
+              createdBy: context.actorUserId,
+              updatedBy: context.actorUserId,
+            },
+            select: { id: true },
+          });
+          audits.push({
+            action: "party.linked_to_dossier",
+            metadata: {
+              dossierId: dossier.id,
+              partyId,
+              casePartyId: link.id,
+              role: entry.role,
+              isFirmClient: false,
+              revived: false,
+            },
+          });
+        }
+
         // Opening a file already marked confidential has the same hazard as
         // restricting one later: `canAccessDossier` needs an explicit ALLOW for
         // every access mode, so without this the author could not reopen the
         // dossier they just created. No rule can pre-exist on a brand-new id, so
         // unlike the update path there is nothing here that could be overwritten.
+        let selfAccessRuleId: string | undefined;
         if (dossier.isRestricted) {
           const rule = await tx.dossierAccessRule.create({
             data: {
@@ -283,23 +507,26 @@ export class DossierService {
             },
             select: { id: true },
           });
-          return {
-            dossier,
-            selfAccessRuleId: rule.id,
-            casePartyId: caseParty.id,
-            clientPartyId: client.partyId,
-          };
+          selfAccessRuleId = rule.id;
         }
 
-        return { dossier, casePartyId: caseParty.id, clientPartyId: client.partyId };
+        return {
+          status: "OK",
+          dossier,
+          clientId,
+          clientPartyId: clientPartyId!,
+          clientCasePartyId: clientLink.id,
+          selfAccessRuleId,
+          audits,
+        } as const;
       });
     } catch (error) {
       if (isUniqueViolation(error)) return { status: "CONFLICT" };
       throw error;
     }
 
-    if (created.status) return { status: created.status };
-    const dossier = created.dossier!;
+    if (created.status !== "OK") return created;
+    const dossier = created.dossier;
 
     await this.audit.record({
       cabinetId: context.cabinetId,
@@ -314,8 +541,21 @@ export class DossierService {
         stage: dossier.stage,
         status: dossier.status,
         isRestricted: dossier.isRestricted,
+        intakeParties: parties.length,
       },
     });
+
+    // Identities and client registrations first, in creation order, so the
+    // trail reads in the order the rows came to exist.
+    for (const event of created.audits.filter((e) => e.action !== "party.linked_to_dossier")) {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: event.action,
+        requestId: context.requestId,
+        metadata: event.metadata,
+      });
+    }
 
     await this.audit.record({
       cabinetId: context.cabinetId,
@@ -325,12 +565,22 @@ export class DossierService {
       // Ids and the closed role vocabulary only — never the client's name (§6).
       metadata: {
         dossierId: dossier.id,
-        clientId: input.client.clientId,
+        clientId: created.clientId,
         partyId: created.clientPartyId,
-        casePartyId: created.casePartyId,
+        casePartyId: created.clientCasePartyId,
         role: input.client.role,
       },
     });
+
+    for (const event of created.audits.filter((e) => e.action === "party.linked_to_dossier")) {
+      await this.audit.record({
+        cabinetId: context.cabinetId,
+        actorUserId: context.actorUserId,
+        action: event.action,
+        requestId: context.requestId,
+        metadata: event.metadata,
+      });
+    }
 
     if (created.selfAccessRuleId) {
       await this.audit.record({

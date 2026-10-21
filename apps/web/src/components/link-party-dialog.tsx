@@ -266,9 +266,14 @@ export function LinkPartyDialog({
                 id="case-party-id"
                 label={t("caseParties.dialog.pick")}
                 error={fieldErrors.partyId}
+                required
               >
                 <Select value={partyId} onValueChange={setPartyId}>
-                  <SelectTrigger id="case-party-id" aria-invalid={Boolean(fieldErrors.partyId)}>
+                  <SelectTrigger
+                    id="case-party-id"
+                    aria-required="true"
+                    aria-invalid={Boolean(fieldErrors.partyId)}
+                  >
                     <SelectValue placeholder={t("client.new.party.placeholder")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -286,14 +291,14 @@ export function LinkPartyDialog({
             </>
           ) : (
             <>
-              <Field id="new-party-type" label={t("party.field.type")}>
+              <Field id="new-party-type" label={t("party.field.type")} required>
                 <Select
                   value={party.type}
                   onValueChange={(value) =>
                     setParty((current) => ({ ...current, type: value as PartyType }))
                   }
                 >
-                  <SelectTrigger id="new-party-type">
+                  <SelectTrigger id="new-party-type" aria-required="true">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -310,9 +315,11 @@ export function LinkPartyDialog({
                 id="new-party-name"
                 label={t(nameFieldKey(party.type))}
                 error={fieldErrors.displayName}
+                required
               >
                 <Input
                   id="new-party-name"
+                  aria-required="true"
                   value={party.displayName}
                   onChange={(event) =>
                     setParty((current) => ({ ...current, displayName: event.target.value }))
@@ -385,7 +392,12 @@ export function LinkPartyDialog({
             </>
           )}
 
-          <Field id="case-party-role" label={t("caseParties.field.role")} error={fieldErrors.role}>
+          <Field
+            id="case-party-role"
+            label={t("caseParties.field.role")}
+            error={fieldErrors.role}
+            required
+          >
             <Select
               value={involvement.role}
               onValueChange={(value) =>
@@ -395,7 +407,7 @@ export function LinkPartyDialog({
                 }))
               }
             >
-              <SelectTrigger id="case-party-role">
+              <SelectTrigger id="case-party-role" aria-required="true">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -457,16 +469,21 @@ function Field({
   id,
   label,
   error,
+  required,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  /** Mirrors the contract: only what `casePartyCreateSchema`/`partyCreateSchema` require. */
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
       {children}
       {error && (
         <p role="alert" className="text-xs text-destructive">

@@ -2,7 +2,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home,
   Users,
-  Contact,
   Folder,
   Calendar,
   CheckSquare,
@@ -20,6 +19,7 @@ import {
   LogOut,
   Bot,
   WalletCards,
+  BarChart3,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,6 +43,8 @@ import { Menu } from "lucide-react";
 import { listNotifications, setNotificationRead } from "@/lib/api/notifications";
 import { can } from "@/lib/session";
 import { LicenseBanner } from "./license-panel";
+import { QuickCreateButton, QuickCreateDialogs } from "./sidebar-quick-create";
+import { quickCreateFor, type QuickCreateKind } from "@/lib/quick-create";
 
 type NavItem = {
   to: string;
@@ -50,6 +52,11 @@ type NavItem = {
   labelKey: string;
   permission?: Parameters<typeof can>[0];
   permissions?: Parameters<typeof can>[0][];
+  /** Other path prefixes under which this entry is the active section. */
+  activePaths?: string[];
+  /** Where the entry leads instead when the member lacks `fallback.unless`. */
+  fallback?: { unless: Parameters<typeof can>[0]; to: string };
+  children?: NavItem[];
 };
 
 /**
@@ -58,9 +65,26 @@ type NavItem = {
  */
 const NAV_WORK: NavItem[] = [
   { to: "/", icon: Home, labelKey: "nav.dashboard" },
-  { to: "/clients", icon: Users, labelKey: "nav.clients" },
-  { to: "/parties", icon: Contact, labelKey: "nav.parties" },
-  { to: "/dossiers", icon: Folder, labelKey: "nav.dossiers" },
+  // الموكلون والأطراف: one screen over the party identities, marking the ones
+  // the cabinet represents. A client card (`/clients/:id`) belongs to it too. A
+  // member who sees clients but not the party register keeps the clients list.
+  {
+    to: "/parties",
+    icon: Users,
+    labelKey: "nav.clientsAndParties",
+    permissions: ["party.view", "client.view"],
+    activePaths: ["/clients"],
+    fallback: { unless: "party.view", to: "/clients" },
+  },
+  {
+    to: "/dossiers",
+    icon: Folder,
+    labelKey: "nav.dossiers",
+    activePaths: ["/reports"],
+    children: [
+      { to: "/reports", icon: BarChart3, labelKey: "nav.reports", permission: "report.view" },
+    ],
+  },
   { to: "/calendrier", icon: Calendar, labelKey: "nav.calendar" },
   { to: "/taches", icon: CheckSquare, labelKey: "nav.tasks" },
   { to: "/documents", icon: FileText, labelKey: "nav.documents" },
@@ -108,10 +132,13 @@ function NavList({
   items,
   collapsed,
   onNavigate,
+  onQuickCreate,
 }: {
   items: NavItem[];
   collapsed: boolean;
   onNavigate?: () => void;
+  /** Present on the work sections; opens the active section's create flow. */
+  onQuickCreate?: (kind: QuickCreateKind) => void;
 }) {
   const { t } = useI18n();
   const router = useRouterState({ select: (s) => s.location.pathname });
@@ -127,17 +154,22 @@ function NavList({
             (!item.permission || can(item.permission)) &&
             (!item.permissions || item.permissions.some((permission) => can(permission))),
         )
-        .map(({ to, icon: Icon, labelKey }) => {
-          const active = isActive(to);
+        .map(({ to: primaryTo, icon: Icon, labelKey, activePaths, fallback, children }) => {
+          const to = fallback && !can(fallback.unless) ? fallback.to : primaryTo;
+          const active = [to, ...(activePaths ?? [])].some(isActive);
+          // The green «+» appears only on the section the member is in, and only
+          // when that section has a create flow they are permitted to use.
+          const quickCreate = isActive(to) && onQuickCreate ? quickCreateFor(to) : null;
           const cls = [
             "group relative flex items-center gap-3 rounded-md px-3 py-3 text-sm transition-colors",
             active
               ? "bg-sidebar-active text-sidebar-active-foreground"
               : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground",
             collapsed ? "justify-center" : "",
+            quickCreate && !collapsed ? "pe-12" : "",
           ].join(" ");
 
-          return (
+          const link = (
             <Link
               key={to}
               to={to}
@@ -149,18 +181,83 @@ function NavList({
               {!collapsed && <span className="truncate">{t(labelKey)}</span>}
             </Link>
           );
+
+          const childLinks = children
+            ?.filter((child) => !child.permission || can(child.permission))
+            .map((child) => {
+              const ChildIcon = child.icon;
+              return (
+                <Link
+                  key={child.to}
+                  to={child.to}
+                  onClick={onNavigate}
+                  title={collapsed ? t(child.labelKey) : undefined}
+                  className={[
+                    "flex items-center gap-3 rounded-md py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    collapsed ? "justify-center px-3" : "ps-10 pe-3",
+                    isActive(child.to)
+                      ? "bg-sidebar-active text-sidebar-active-foreground"
+                      : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground",
+                  ].join(" ")}
+                >
+                  <ChildIcon className="h-4 w-4 shrink-0" />
+                  {!collapsed && <span className="truncate">{t(child.labelKey)}</span>}
+                </Link>
+              );
+            });
+
+          if (!quickCreate || !onQuickCreate)
+            return (
+              <div key={to}>
+                {link}
+                {childLinks}
+              </div>
+            );
+
+          // A sibling of the link, never nested inside the <a>: pressing it opens
+          // the dialog without navigating. Expanded, it sits at the row's end;
+          // collapsed, it drops beneath the icon so both stay full-size targets.
+          return (
+            <div key={to}>
+              <div className={collapsed ? "flex flex-col" : "relative"}>
+                {link}
+                <QuickCreateButton
+                  kind={quickCreate}
+                  collapsed={collapsed}
+                  onClick={() => {
+                    onNavigate?.();
+                    onQuickCreate(quickCreate);
+                  }}
+                />
+              </div>
+              {childLinks}
+            </div>
+          );
         })}
     </>
   );
 }
 
-function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function SidebarNav({
+  collapsed,
+  onNavigate,
+  onQuickCreate,
+}: {
+  collapsed: boolean;
+  onNavigate?: () => void;
+  onQuickCreate?: (kind: QuickCreateKind) => void;
+}) {
   const { t } = useI18n();
 
   return (
     <nav className="min-h-0 flex-1 overflow-y-auto px-4" aria-label={t("nav.primary")}>
       <div className="space-y-1">
-        <NavList items={NAV_WORK} collapsed={collapsed} onNavigate={onNavigate} />
+        <NavList
+          items={NAV_WORK}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+          onQuickCreate={onQuickCreate}
+        />
       </div>
       <div className="my-6 border-t border-sidebar-border" />
       <div className="space-y-1">
@@ -348,6 +445,7 @@ function TopBar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 export function AppLayout({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [quickCreate, setQuickCreate] = useState<QuickCreateKind | null>(null);
   const { t, dir } = useI18n();
 
   const sidebarInner = (mobile: boolean) => (
@@ -356,6 +454,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <SidebarNav
         collapsed={!mobile && collapsed}
         onNavigate={mobile ? () => setMobileOpen(false) : undefined}
+        onQuickCreate={setQuickCreate}
       />
       <SidebarFooter
         collapsed={!mobile && collapsed}
@@ -415,6 +514,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </span>
         </footer>
       </div>
+
+      <QuickCreateDialogs kind={quickCreate} onClose={() => setQuickCreate(null)} />
     </div>
   );
 }

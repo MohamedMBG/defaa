@@ -66,7 +66,9 @@ function SignupPage() {
         )}
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <Label htmlFor="signup-name">{t("auth.signup.name")}</Label>
+            <Label htmlFor="signup-name" required>
+              {t("auth.signup.name")}
+            </Label>
             <Input
               id="signup-name"
               required
@@ -75,7 +77,9 @@ function SignupPage() {
             />
           </div>
           <div>
-            <Label htmlFor="signup-cabinet">{t("auth.signup.cabinet")}</Label>
+            <Label htmlFor="signup-cabinet" required>
+              {t("auth.signup.cabinet")}
+            </Label>
             <Input
               id="signup-cabinet"
               required
@@ -84,7 +88,9 @@ function SignupPage() {
             />
           </div>
           <div>
-            <Label htmlFor="signup-email">{t("auth.signup.email")}</Label>
+            <Label htmlFor="signup-email" required>
+              {t("auth.signup.email")}
+            </Label>
             <Input
               id="signup-email"
               type="email"
@@ -95,7 +101,9 @@ function SignupPage() {
             />
           </div>
           <div>
-            <Label htmlFor="signup-password">{t("auth.signup.password")}</Label>
+            <Label htmlFor="signup-password" required>
+              {t("auth.signup.password")}
+            </Label>
             <Input
               id="signup-password"
               type="password"

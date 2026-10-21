@@ -58,18 +58,36 @@ The sidebar lists only modules with a working route — no disabled placeholders
 Section order follows `AGENTS.md` §4; unimplemented entries are omitted, not
 stubbed.
 
+Every editable date field in the web app has an Arabic calendar button. Fields
+that include time also show a time control and require both values before
+applying the picker choice. The original input remains editable by keyboard;
+required, disabled, minimum, and maximum constraints are preserved.
+Run `pnpm --filter @defaa/web test -- src/components/date-time-input.test.tsx`
+for the picker interaction checks. No API or database change is required.
+
 | Sidebar (Arabic)  | Route                      | Section          |
 | ----------------- | -------------------------- | ---------------- |
 | لوحة التحكم       | `index.tsx`                | core work        |
-| الموكلون          | `clients.index.tsx`        | core work        |
-| الأطراف           | `parties.index.tsx`        | core work        |
+| الموكلون والأطراف | `parties.index.tsx`        | core work        |
 | الملفات           | `dossiers.index.tsx`       | core work        |
 | الجلسات والمواعيد | `calendrier.tsx`           | core work        |
 | المهام            | `taches.tsx`               | core work        |
 | الوثائق           | `documents.tsx`            | core work        |
 | التبليغ والتنفيذ  | `procedural-documents.tsx` | core work        |
 | المساعدون         | `equipe.tsx`               | office (divider) |
+| التقارير          | `reports.tsx`              | under الملفات    |
 | الإعدادات         | `parametres.tsx`           | pinned bottom    |
+
+The unified register marks active client relationships and filters represented
+parties from other parties. Its sidebar link falls back to the client list for
+members with `client.view` but without `party.view`. Existing client cards and
+the client list remain available at `/clients`. Members with `party.manage` and
+`client.create` can create an identity and its client relationship in the same
+dialog; if the second write fails, the identity stays saved and retry adds only
+the relationship. An existing party can be registered with `client.create`
+without duplicating its identity when the member can read that party. Creation
+controls are hidden if the member can neither read an existing party nor create
+an identity.
 
 Hearings and appointments share one screen (`الجلسات والمواعيد`) because there is
 one calendar route; splitting them into `الجلسات` and `المواعيد` waits for a
@@ -77,8 +95,7 @@ dedicated hearings screen. `تسجيل الخروج` is live in both the account
 the sidebar footer: it calls `POST /api/v1/auth/logout` through `useSession` and
 is disabled only while that request is in flight.
 
-Not in the sidebar because they are not built: النماذج القانونية،
-التقارير، الأرشيف. Reusable procedural requests are available inside a
+Not in the sidebar because they are not built: النماذج القانونية والأرشيف. Reusable procedural requests are available inside a
 dossier's Documents tab and from the unified التبليغ والتنفيذ page; see
 `docs/features/procedural-documents.md`.
 
@@ -257,30 +274,69 @@ Implemented:
 ### إضافة ملف
 
 `apps/web/src/components/new-dossier-dialog.tsx`, gated on `dossier.create`, is
-two steps in one form and the first one is **الموكل**:
+one wide, horizontal form with two panels side by side, so it fits a laptop
+screen without scrolling (the panels stack below the `lg` breakpoint):
 
 ```text
-من نمثل؟            → الموكل   (step 1, required)
-ضد/مع من النزاع؟    → الأطراف  (added from the file workspace afterwards)
+┌ معلومات الملف (left) ─────────┬ الأطراف (right, first in RTL) ┐
+│ reference, title*, category… │ search → choose → green «+»   │
+│                              │ rows: role · «الموكل» radio   │
+└──────────────────────────────┴───────────────────────────────┘
 ```
 
-- Step one picks an existing client of the cabinet — a debounced
-  `GET /api/v1/clients` search, never a party list — and the client's legal role
-  in **this** file (مدعٍ، مدعى عليه…), because the firm acts for the plaintiff in
-  one matter and the defendant in the next. A member without `client.view` is
-  told plainly that a file cannot be opened without a client rather than shown an
-  empty picker.
-- Step two is the file's own fields. `isRestricted` is deliberately absent:
-  setting it needs `dossier.restrict` and is a decision about an existing matter
-  (ADR 0011).
-- The dossier and the `CaseParty` naming its client leave as one payload, because
-  the API writes them in one transaction — `dossierCreateSchema` requires
-  `client`, so a client-less file is not a state this form can produce.
-- الأطراف are not collected here. They are linked from the file workspace once
-  the file exists, through their own endpoint.
+- **الأطراف** gathers the client and the opponents in one list. A single search
+  (`components/intake-party-picker.tsx`) queries clients and parties, merged by
+  party; a result that is already a client carries a «موكل» badge, and the last
+  option records a new name (only with `party.manage`). Choosing a result shows a
+  green «+» button next to it; pressing it adds the party to the list.
+- Each row has a legal role (مدعٍ، مدعى عليه…, free text with «طرف آخر») and a
+  «الموكل» radio: the lawyer marks which party the firm represents. The first
+  party added is marked automatically as client and plaintiff; later ones default
+  to defendant. The mark is never moved silently when its row is removed.
+- A party that is not yet a client can be marked only with `client.create`; a
+  member without `party.manage` can name the client only. The form refuses to
+  submit without at least one party and exactly one client.
+- The file's own fields sit in a two-column grid. `isRestricted` is deliberately
+  absent: setting it needs `dossier.restrict` and is a decision about an existing
+  matter (ADR 0011).
+- Everything leaves as one payload — `client` plus `parties` — and the API
+  writes it in one transaction, so a client-less file is not a state this form
+  can produce. Party-level refusals (`PARTY_NOT_FOUND`, `DUPLICATE_PARTY`,
+  `CLIENT_ARCHIVED`) are shown on the row they concern.
 
 The payload builder lives in `apps/web/src/lib/dossier-intake-values.ts` and is
 tested directly against `dossierCreateSchema`.
+
+On the API side, `POST /api/v1/dossiers` accepts the whole intake in one atomic
+write: the client may be an existing client, an existing party, or a new
+identity typed at intake, and `parties` may name the opponents and other
+parties — existing or new — in the same call. Nothing is written unless every
+named party resolves and the member holds the permissions each new row needs
+(`party.manage`, `client.create`). Contract details: `docs/api/README.md`,
+section «Dossiers».
+
+### تعديل الملف والموكل من القائمة
+
+- `components/dossier-edit-dialog.tsx` edits the internal reference, court
+  reference, title, category, stage, status, court, city, chamber, opening date,
+  and notes. It sends only changed fields and clears an emptied optional field
+  with `null`. It opens from the dossier header and from a pencil button on each
+  row of the dossier list, without entering the file; hidden without
+  `dossier.update` and for archived files.
+- `components/client-edit-dialog.tsx` edits the client's identity (with
+  `party.manage`, `PATCH /parties/:id`) and the representation relationship
+  (with `client.update`, `PATCH /clients/:id`) in two side-by-side panels, from a
+  pencil button on each client row or the client page. The two writes are
+  separate; if the second fails the dialog says the identity was saved.
+
+### Sidebar quick create and mandatory fields
+
+- The active sidebar section shows a green «+» that opens that section's create
+  dialog (client, party, dossier, hearing, task, document), only when the member
+  holds the matching create permission.
+- Every mandatory field (as defined by the contract schema) carries a red
+  asterisk through `<Label required>`, which also reads «إلزامي» to assistive
+  technology.
 
 ### تسجيل نتيجة الجلسة
 
@@ -495,10 +551,28 @@ shows the VAT amount and adds it to the total. Members with `invoice.view` can
 download a PDF export containing the business, lawyer, and client names plus
 the DEFAA mark, and every download is audited.
 
+## التقارير
+
+Route: `apps/web/src/routes/reports.tsx` (`/reports`)
+
+- Implemented: members with `report.view` can review non-archived dossier
+  counts by case category and city, and non-archived client counts by party
+  type. Category and client-type breakdowns include doughnut charts; every
+  breakdown retains exact counts and accessible labels. The city breakdown
+  uses bars and shows the 20 most common recorded cities plus a
+  separate count for missing cities.
+- Reports appear below ملفات in the sidebar only with `report.view`. Date
+  inputs filter dossiers by opening date and clients by relationship start,
+  inclusively in the cabinet's Casablanca time zone. Records without the
+  relevant date are excluded while a date filter is active.
+- The API omits each section unless the member also has its underlying
+  `dossier.view` or `client.view` permission. Dossier aggregates are calculated
+  only for dossiers the member can open.
+
 ## Not Built
 
 Deferred: appointments as their own screen, a richer legal-template editor,
-procedural deadlines and law 58.25 rules, reports, archive, and notification
+procedural deadlines and law 58.25 rules, archive, and notification
 delivery to the recipient. Uploading a new version of a document is wired, and each version
 is its own row that stays listable and downloadable, but there is no grouped
 history view of one document's versions.

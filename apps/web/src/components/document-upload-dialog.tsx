@@ -212,9 +212,11 @@ export function DocumentUploadDialog({
 
           {!fixedDossierId && (
             <div className="space-y-1.5">
-              <Label htmlFor="doc-dossier">{t("documents.dialog.dossier")}</Label>
+              <Label htmlFor="doc-dossier" required>
+                {t("documents.dialog.dossier")}
+              </Label>
               <Select value={dossierId} onValueChange={setDossierId}>
-                <SelectTrigger id="doc-dossier">
+                <SelectTrigger id="doc-dossier" aria-required="true">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

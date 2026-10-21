@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -135,8 +136,8 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
 
         <div className="space-y-4">
           <div>
-            <Label htmlFor="amount">
-              {t("finance.invoice.amount")} <span className="text-destructive">*</span>
+            <Label htmlFor="amount" required>
+              {t("finance.invoice.amount")}
             </Label>
             <Input
               id="amount"
@@ -167,12 +168,7 @@ export function InvoiceDialog({ open, onOpenChange, dossierId, invoice }: Invoic
 
           <div>
             <Label htmlFor="issued-at">{t("finance.invoice.issuedAt")}</Label>
-            <Input
-              id="issued-at"
-              type="date"
-              value={issuedAt}
-              onChange={(e) => setIssuedAt(e.target.value)}
-            />
+            <DateTimeInput id="issued-at" type="date" value={issuedAt} onChange={setIssuedAt} />
             {fieldErrors.issuedAt && (
               <p className="text-sm text-destructive mt-1">{fieldErrors.issuedAt}</p>
             )}

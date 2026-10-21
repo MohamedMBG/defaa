@@ -1,16 +1,19 @@
 import { isEntityPartyType } from "@defaa/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ExternalLink, Users } from "lucide-react";
+import { ChevronLeft, ExternalLink, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 
 import { AppLayout } from "@/components/app-layout";
 import { EditPartyDialog } from "@/components/edit-party-dialog";
 import { CasePartyRoleBadge, FirmClientBadge, PartyTypeBadge } from "@/components/party-type-badge";
+import { RegisterClientDialog } from "@/components/register-client-dialog";
+import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getParty } from "@/lib/api/parties";
 import { ApiError } from "@/lib/api/errors";
+import { clientStatusKey, clientStatusTone } from "@/lib/client-labels";
 import { useI18n } from "@/lib/i18n";
 import { can } from "@/lib/session";
 
@@ -46,7 +49,11 @@ export function PartyDetailPage() {
   const { id } = Route.useParams();
   const canView = can("party.view");
   const canManage = can("party.manage");
+  // Offered only when the API said "not a client" (`client: null`); an absent
+  // field means the member cannot see client data at all.
+  const canRegisterClient = can("client.create");
   const [editOpen, setEditOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ["parties", "detail", id] as const,
@@ -125,15 +132,44 @@ export function PartyDetailPage() {
               <h1 className="text-display text-3xl text-foreground md:text-4xl">
                 {party.displayName}
               </h1>
-              <div className="mt-2">
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <PartyTypeBadge type={party.type} />
+                {/* `client` is absent without client.view: nothing is shown,
+                    rather than a misleading "not a client". */}
+                {party.client && (
+                  <>
+                    <StatusChip tone={clientStatusTone(party.client.status)}>
+                      {t("directory.clientChip", {
+                        status: t(clientStatusKey(party.client.status)),
+                      })}
+                    </StatusChip>
+                    <Link
+                      to="/clients/$id"
+                      params={{ id: party.client.id }}
+                      className="text-sm font-medium text-teal underline-offset-4 hover:underline"
+                    >
+                      {t("directory.openClient")}
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
-            {canManage && (
-              <Button variant="outline" onClick={() => setEditOpen(true)}>
-                {t("common.edit")}
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {party.client === null && canRegisterClient && (
+                <Button
+                  className="bg-teal text-teal-foreground hover:bg-teal/90"
+                  onClick={() => setRegisterOpen(true)}
+                >
+                  <UserPlus className="me-2 h-4 w-4" aria-hidden />
+                  {t("directory.client.register")}
+                </Button>
+              )}
+              {canManage && (
+                <Button variant="outline" onClick={() => setEditOpen(true)}>
+                  {t("common.edit")}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -200,6 +236,9 @@ export function PartyDetailPage() {
       </div>
       {canManage && party && (
         <EditPartyDialog party={party} open={editOpen} onOpenChange={setEditOpen} />
+      )}
+      {canRegisterClient && party.client === null && (
+        <RegisterClientDialog party={party} open={registerOpen} onOpenChange={setRegisterOpen} />
       )}
     </AppLayout>
   );

@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { updateParty, type PartyDetail } from "@/lib/api/parties";
+import { updateParty, type PartySummary } from "@/lib/api/parties";
 import { ApiError, messageKeyFor } from "@/lib/api/errors";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -27,7 +27,7 @@ export function EditPartyDialog({
   open,
   onOpenChange,
 }: {
-  party: PartyDetail;
+  party: PartySummary;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -82,7 +82,7 @@ export function EditPartyDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("party.dialog.edit")}</DialogTitle>
           <DialogDescription>{t("party.dialog.editDesc")}</DialogDescription>

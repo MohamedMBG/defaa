@@ -186,9 +186,14 @@ export function AttachDossierDialog({
             id="attach-dossier"
             label={t("client.dossier.field.dossier")}
             error={fieldErrors.dossierId}
+            required
           >
             <Select value={dossierId} onValueChange={setDossierId}>
-              <SelectTrigger id="attach-dossier" aria-invalid={Boolean(fieldErrors.dossierId)}>
+              <SelectTrigger
+                id="attach-dossier"
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors.dossierId)}
+              >
                 <SelectValue placeholder={t("client.dossier.picker.placeholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -204,9 +209,14 @@ export function AttachDossierDialog({
             )}
           </Field>
 
-          <Field id="attach-role" label={t("client.dossier.field.role")} error={fieldErrors.role}>
+          <Field
+            id="attach-role"
+            label={t("client.dossier.field.role")}
+            error={fieldErrors.role}
+            required
+          >
             <Select value={role} onValueChange={(value) => setRole(value as PartyRole)}>
-              <SelectTrigger id="attach-role">
+              <SelectTrigger id="attach-role" aria-required="true">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -269,16 +279,21 @@ function Field({
   id,
   label,
   error,
+  required,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  /** Mirrors `clientDossierLinkSchema`: the counterpart and the role are required. */
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
       {children}
       {error && (
         <p role="alert" className="text-xs text-destructive">

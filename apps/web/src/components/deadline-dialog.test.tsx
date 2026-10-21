@@ -40,6 +40,9 @@ const DOSSIER_ID = "55555555-5555-4555-8555-555555555555";
 const DEADLINE_ID = "66666666-6666-4666-8666-666666666666";
 const MEMBERSHIP_ID = "77777777-7777-4777-8777-777777777777";
 
+/** A mandatory field's label also carries the red star and the screen-reader «إلزامي». */
+const requiredLabel = (label: string) => `${label}* (${ar["common.required"]})`;
+
 function deadline(overrides: Partial<DeadlineSummary> = {}): DeadlineSummary {
   return {
     id: DEADLINE_ID,
@@ -90,10 +93,10 @@ describe("DeadlineDialog — recording a deadline", () => {
     mockedCreate.mockResolvedValue(deadline());
     renderDialog();
 
-    fireEvent.change(screen.getByLabelText(ar["deadline.field.title"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["deadline.field.title"])), {
       target: { value: "أجل الاستئناف" },
     });
-    fireEvent.change(screen.getByLabelText(ar["deadline.field.dueAt"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["deadline.field.dueAt"])), {
       target: { value: "2026-09-20T12:00" },
     });
     fireEvent.click(screen.getByRole("button", { name: ar["deadline.create.submit"] }));
@@ -112,7 +115,7 @@ describe("DeadlineDialog — recording a deadline", () => {
     mockedCreate.mockResolvedValue(deadline());
     renderDialog();
 
-    fireEvent.change(screen.getByLabelText(ar["deadline.field.title"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["deadline.field.title"])), {
       target: { value: "أجل الاستئناف" },
     });
     fireEvent.change(screen.getByLabelText(ar["deadline.field.emails"]), {
@@ -131,7 +134,7 @@ describe("DeadlineDialog — recording a deadline", () => {
     mockedCreate.mockResolvedValue(deadline({ responsibleMembershipId: null }));
     renderDialog();
 
-    fireEvent.change(screen.getByLabelText(ar["deadline.field.title"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["deadline.field.title"])), {
       target: { value: "أداء الرسوم" },
     });
     fireEvent.click(screen.getByRole("button", { name: ar["deadline.create.submit"] }));
@@ -154,7 +157,9 @@ describe("DeadlineDialog — correcting a pending deadline", () => {
     renderDialog({ deadline: deadline() });
 
     expect(screen.getByText(ar["deadline.edit.title"])).toBeInTheDocument();
-    expect(screen.queryByLabelText(ar["deadline.field.dueAt"])).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(requiredLabel(ar["deadline.field.dueAt"])),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(ar["deadline.edit.rescheduleHint"])).toBeInTheDocument();
   });
 
@@ -162,7 +167,7 @@ describe("DeadlineDialog — correcting a pending deadline", () => {
     mockedUpdate.mockResolvedValue(deadline({ title: "أجل النقض" }));
     renderDialog({ deadline: deadline({ responsibleMembershipId: null }) });
 
-    fireEvent.change(screen.getByLabelText(ar["deadline.field.title"]), {
+    fireEvent.change(screen.getByLabelText(requiredLabel(ar["deadline.field.title"])), {
       target: { value: "أجل النقض" },
     });
     fireEvent.click(screen.getByRole("button", { name: ar["common.save"] }));
