@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Security: cleared every high and critical `pnpm audit` advisory (seroval,
+  proxy-addr, shell-quote, TanStack Start, undici, nodemailer, zod, vite, and
+  others) through dependency overrides so the CI dependency audit passes again.
+  `nodemailer` moves to 10.x and `zod` to 4.6.6, which validates UUID variant
+  bits; test fixtures were updated accordingly. No API or schema change.
 - Security fix: invoices and payments now honour per-dossier access. A member
   holding finance permissions could previously list, read, export, edit, issue,
   cancel, and record or list payments on invoices of a dossier they were

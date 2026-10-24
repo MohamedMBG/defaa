@@ -19,7 +19,7 @@ import { DossierEditDialog, dossierToEditValues, toDossierUpdate } from "./dossi
 
 const mockedUpdateDossier = vi.mocked(updateDossier);
 
-const DOSSIER_ID = "44444444-4444-4444-4444-444444444444";
+const DOSSIER_ID = "44444444-4444-4444-8444-444444444444";
 
 function dossier(overrides: Partial<DossierSummary> = {}): DossierSummary {
   return {

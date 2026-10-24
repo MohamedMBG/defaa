@@ -76,7 +76,7 @@ describe("listDossiers — response parsing", () => {
     mockedGet.mockResolvedValue({
       items: [
         {
-          id: "11111111-1111-1111-1111-111111111111",
+          id: "11111111-1111-1111-8111-111111111111",
           internalReference: "REF-1",
           courtReference: null,
           title: "نزاع عقاري",
@@ -108,7 +108,7 @@ describe("listDossiers — response parsing", () => {
     mockedGet.mockResolvedValue({
       items: [
         {
-          id: "11111111-1111-1111-1111-111111111111",
+          id: "11111111-1111-1111-8111-111111111111",
           internalReference: "REF-1",
           courtReference: null,
           title: "x",
@@ -138,7 +138,7 @@ describe("getDossier", () => {
   it("requests the dossier by id and passes the AbortSignal through", async () => {
     const controller = new AbortController();
     mockedGet.mockResolvedValue({
-      id: "11111111-1111-1111-1111-111111111111",
+      id: "11111111-1111-1111-8111-111111111111",
       internalReference: "REF-1",
       courtReference: null,
       title: "نزاع عقاري",
@@ -155,10 +155,10 @@ describe("getDossier", () => {
       notes: null,
     });
 
-    const result = await getDossier("11111111-1111-1111-1111-111111111111", controller.signal);
+    const result = await getDossier("11111111-1111-1111-8111-111111111111", controller.signal);
 
     expect(mockedGet).toHaveBeenCalledWith(
-      "/dossiers/11111111-1111-1111-1111-111111111111",
+      "/dossiers/11111111-1111-1111-8111-111111111111",
       controller.signal,
     );
     expect(result.title).toBe("نزاع عقاري");
@@ -166,7 +166,7 @@ describe("getDossier", () => {
 
   it("rejects a response with a fabricated field not in the real contract", async () => {
     mockedGet.mockResolvedValue({
-      id: "11111111-1111-1111-1111-111111111111",
+      id: "11111111-1111-1111-8111-111111111111",
       internalReference: "REF-1",
       courtReference: null,
       title: "x",
@@ -183,7 +183,7 @@ describe("getDossier", () => {
       notes: null,
     });
 
-    await expect(getDossier("11111111-1111-1111-1111-111111111111")).rejects.toBeTruthy();
+    await expect(getDossier("11111111-1111-1111-8111-111111111111")).rejects.toBeTruthy();
   });
 });
 
@@ -192,23 +192,23 @@ describe("archiveDossier", () => {
     mockedDelete.mockReset();
     mockedDelete.mockResolvedValue(undefined);
 
-    await expect(archiveDossier("11111111-1111-1111-1111-111111111111")).resolves.toBeUndefined();
-    expect(mockedDelete).toHaveBeenCalledWith("/dossiers/11111111-1111-1111-1111-111111111111");
+    await expect(archiveDossier("11111111-1111-1111-8111-111111111111")).resolves.toBeUndefined();
+    expect(mockedDelete).toHaveBeenCalledWith("/dossiers/11111111-1111-1111-8111-111111111111");
   });
 
   it("propagates the API failure instead of reporting a removal that did not happen", async () => {
     mockedDelete.mockReset();
     mockedDelete.mockRejectedValue(new Error("403"));
 
-    await expect(archiveDossier("11111111-1111-1111-1111-111111111111")).rejects.toBeTruthy();
+    await expect(archiveDossier("11111111-1111-1111-8111-111111111111")).rejects.toBeTruthy();
   });
 });
 
 describe("dossier access rules", () => {
-  const dossierId = "11111111-1111-1111-1111-111111111111";
-  const membershipId = "22222222-2222-2222-2222-222222222222";
+  const dossierId = "11111111-1111-1111-8111-111111111111";
+  const membershipId = "22222222-2222-2222-8222-222222222222";
   const rule = {
-    id: "33333333-3333-3333-3333-333333333333",
+    id: "33333333-3333-3333-8333-333333333333",
     dossierId,
     membershipId,
     effect: "DENY",

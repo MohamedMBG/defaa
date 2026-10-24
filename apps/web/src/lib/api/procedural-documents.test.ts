@@ -23,19 +23,19 @@ beforeEach(() => {
 describe("procedural document API client", () => {
   it("serializes the dossier history query", async () => {
     await listProceduralDocuments({
-      dossierId: "11111111-1111-1111-1111-111111111111",
+      dossierId: "11111111-1111-1111-8111-111111111111",
       page: 1,
       pageSize: 100,
     });
     expect(mockedGet).toHaveBeenCalledWith(
-      "/procedural-documents?dossierId=11111111-1111-1111-1111-111111111111&page=1&pageSize=100",
+      "/procedural-documents?dossierId=11111111-1111-1111-8111-111111111111&page=1&pageSize=100",
       undefined,
     );
   });
 
   it("keeps preparation and generation on their deterministic endpoints", async () => {
     const input = {
-      dossierId: "11111111-1111-1111-1111-111111111111",
+      dossierId: "11111111-1111-1111-8111-111111111111",
       templateCode: "SERVICE_AND_EXECUTORY_COPY_REQUEST",
       targetPartyIds: [],
       overrides: [],

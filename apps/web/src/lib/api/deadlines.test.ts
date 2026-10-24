@@ -21,9 +21,9 @@ const mockedGet = vi.mocked(apiClient.get);
 const mockedPost = vi.mocked(apiClient.post);
 const mockedPatch = vi.mocked(apiClient.patch);
 
-const DOSSIER_ID = "22222222-2222-2222-2222-222222222222";
-const DEADLINE_ID = "11111111-1111-1111-1111-111111111111";
-const MEMBERSHIP_ID = "44444444-4444-4444-4444-444444444444";
+const DOSSIER_ID = "22222222-2222-2222-8222-222222222222";
+const DEADLINE_ID = "11111111-1111-1111-8111-111111111111";
+const MEMBERSHIP_ID = "44444444-4444-4444-8444-444444444444";
 
 /** The exact `DeadlineSummary` the API answers with — and no `isOverdue` field. */
 function deadlineBody(overrides: Record<string, unknown> = {}) {

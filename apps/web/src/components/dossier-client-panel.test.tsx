@@ -38,9 +38,9 @@ const mockedListDossierParties = vi.mocked(listDossierParties);
 const mockedListDossierClients = vi.mocked(listDossierClients);
 const mockedCan = vi.mocked(can);
 
-const DOSSIER_ID = "77777777-7777-7777-7777-777777777777";
+const DOSSIER_ID = "77777777-7777-7777-8777-777777777777";
 const CLIENT_PARTY_ID = "88888888-8888-8888-8888-888888888888";
-const OPPOSING_PARTY_ID = "44444444-4444-4444-4444-444444444444";
+const OPPOSING_PARTY_ID = "44444444-4444-4444-8444-444444444444";
 const CLIENT_ID = "22222222-2222-4222-8222-222222222222";
 
 function caseParty(overrides: Partial<DossierCaseParty> = {}): DossierCaseParty {

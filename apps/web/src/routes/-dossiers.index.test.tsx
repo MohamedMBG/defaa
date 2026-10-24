@@ -53,7 +53,7 @@ const mockedCan = vi.mocked(can);
 
 function dossier(overrides: Partial<DossierSummary> = {}): DossierSummary {
   return {
-    id: "44444444-4444-4444-4444-444444444444",
+    id: "44444444-4444-4444-8444-444444444444",
     internalReference: "REF-100",
     courtReference: null,
     title: "نزاع عقاري",
@@ -153,7 +153,7 @@ describe("successful response", () => {
     const link = await screen.findByRole("link", { name: /REF-100/ });
     expect(link).toHaveAttribute(
       "href",
-      expect.stringContaining("44444444-4444-4444-4444-444444444444"),
+      expect.stringContaining("44444444-4444-4444-8444-444444444444"),
     );
     expect(screen.getByText("نزاع عقاري")).toBeInTheDocument();
   });
@@ -298,7 +298,7 @@ describe("archiving a dossier", () => {
     fireEvent.click(await screen.findByRole("button", { name: ar["dossier.archive.confirm"] }));
 
     await waitFor(() =>
-      expect(mockedArchiveDossier).toHaveBeenCalledWith("44444444-4444-4444-4444-444444444444"),
+      expect(mockedArchiveDossier).toHaveBeenCalledWith("44444444-4444-4444-8444-444444444444"),
     );
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["dossiers"] }));
   });
@@ -365,7 +365,7 @@ describe("editing a dossier from the list", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: ar["common.save"] }));
 
     await waitFor(() =>
-      expect(mockedUpdateDossier).toHaveBeenCalledWith("44444444-4444-4444-4444-444444444444", {
+      expect(mockedUpdateDossier).toHaveBeenCalledWith("44444444-4444-4444-8444-444444444444", {
         internalReference: "REF-200",
       }),
     );

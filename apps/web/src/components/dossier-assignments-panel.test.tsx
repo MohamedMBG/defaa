@@ -35,14 +35,14 @@ const mockedListDossierAssignments = vi.mocked(listDossierAssignments);
 const mockedListMemberships = vi.mocked(listMemberships);
 const mockedCan = vi.mocked(can);
 
-const DOSSIER_ID = "77777777-7777-7777-7777-777777777777";
-const MEMBER_1_ID = "11111111-1111-1111-1111-111111111111";
-const MEMBER_2_ID = "22222222-2222-2222-2222-222222222222";
+const DOSSIER_ID = "77777777-7777-7777-8777-777777777777";
+const MEMBER_1_ID = "11111111-1111-1111-8111-111111111111";
+const MEMBER_2_ID = "22222222-2222-2222-8222-222222222222";
 
 function member(overrides: Partial<MembershipSummary> = {}): MembershipSummary {
   return {
     id: MEMBER_1_ID,
-    userId: "33333333-3333-3333-3333-333333333333",
+    userId: "33333333-3333-3333-8333-333333333333",
     displayName: "أستاذ محمد أمين",
     status: "ACTIVE",
     rolePreset: "LAWYER",
@@ -56,7 +56,7 @@ function member(overrides: Partial<MembershipSummary> = {}): MembershipSummary {
 
 function assignment(overrides: Partial<DossierAssignment> = {}): DossierAssignment {
   return {
-    id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    id: "aaaaaaaa-aaaa-aaaa-8aaa-aaaaaaaaaaaa",
     dossierId: DOSSIER_ID,
     membershipId: MEMBER_1_ID,
     createdAt: new Date("2026-08-15T10:00:00Z"),

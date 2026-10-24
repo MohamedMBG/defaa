@@ -38,8 +38,8 @@ const mockedCreateParty = vi.mocked(createParty);
 const mockedCreateClient = vi.mocked(createClient);
 const mockedCan = vi.mocked(can);
 
-const PARTY_ID = "44444444-4444-4444-4444-444444444444";
-const CLIENT_ID = "66666666-6666-6666-6666-666666666666";
+const PARTY_ID = "44444444-4444-4444-8444-444444444444";
+const CLIENT_ID = "66666666-6666-6666-8666-666666666666";
 
 const createdParty: PartySummary = {
   id: PARTY_ID,

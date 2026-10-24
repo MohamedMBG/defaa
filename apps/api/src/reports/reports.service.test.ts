@@ -26,8 +26,8 @@ function subject(permissions: FunctionalPermission[]): AuthzSubject {
 
 function context(permissions: FunctionalPermission[]): ReportsContext {
   return {
-    cabinetId: "11111111-1111-1111-1111-111111111111",
-    actorMembershipId: "22222222-2222-2222-2222-222222222222",
+    cabinetId: "11111111-1111-1111-8111-111111111111",
+    actorMembershipId: "22222222-2222-2222-8222-222222222222",
     actorSubject: subject(permissions),
   };
 }
@@ -85,7 +85,7 @@ describe("ReportsService", () => {
     expect(accessibleDossierIdsForCabinet).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ permissions: expect.any(Set) }),
-      "22222222-2222-2222-2222-222222222222",
+      "22222222-2222-2222-8222-222222222222",
     );
     expect(dossierCount).toHaveBeenCalledWith({
       where: { id: { in: ["visible-dossier"] }, archivedAt: null },

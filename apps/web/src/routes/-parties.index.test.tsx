@@ -58,8 +58,8 @@ const mockedGetParty = vi.mocked(getParty);
 const mockedGetClient = vi.mocked(getClient);
 const mockedCan = vi.mocked(can);
 
-const PARTY_ID = "44444444-4444-4444-4444-444444444444";
-const CLIENT_ID = "66666666-6666-6666-6666-666666666666";
+const PARTY_ID = "44444444-4444-4444-8444-444444444444";
+const CLIENT_ID = "66666666-6666-6666-8666-666666666666";
 
 function party(overrides: Partial<PartySummary> = {}): PartySummary {
   return {
@@ -242,7 +242,7 @@ describe("client marker", () => {
         items: [
           party({ client: { id: CLIENT_ID, status: "ACTIVE", reference: "C-1" } }),
           party({
-            id: "77777777-7777-7777-7777-777777777777",
+            id: "77777777-7777-7777-8777-777777777777",
             displayName: "شركة الأطلس",
             client: null,
           }),

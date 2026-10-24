@@ -10,9 +10,9 @@ const mockedPost = vi.mocked(apiClient.post);
 
 const emptyPage = { items: [], total: 0, page: 1, pageSize: 25 };
 
-const PARTY_ID = "11111111-1111-1111-1111-111111111111";
-const DOSSIER_ID = "22222222-2222-2222-2222-222222222222";
-const CASE_PARTY_ID = "33333333-3333-3333-3333-333333333333";
+const PARTY_ID = "11111111-1111-1111-8111-111111111111";
+const DOSSIER_ID = "22222222-2222-2222-8222-222222222222";
+const CASE_PARTY_ID = "33333333-3333-3333-8333-333333333333";
 
 beforeEach(() => {
   mockedGet.mockReset();

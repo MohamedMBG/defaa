@@ -18,8 +18,8 @@ const mockedGet = vi.mocked(apiClient.get);
 const mockedPost = vi.mocked(apiClient.post);
 const mockedPatch = vi.mocked(apiClient.patch);
 
-const DOSSIER_ID = "22222222-2222-2222-2222-222222222222";
-const HEARING_ID = "11111111-1111-1111-1111-111111111111";
+const DOSSIER_ID = "22222222-2222-2222-8222-222222222222";
+const HEARING_ID = "11111111-1111-1111-8111-111111111111";
 
 /** The exact `HearingSummary` the API answers with — no extra field. */
 function hearingBody(overrides: Record<string, unknown> = {}) {
@@ -197,7 +197,7 @@ describe("recordHearingResult", () => {
     mockedPost.mockResolvedValue({
       hearing: hearingBody({ status: "POSTPONED", result: "تأجيل", nextHearingId: DOSSIER_ID }),
       followUpHearing: hearingBody({
-        id: "33333333-3333-3333-3333-333333333333",
+        id: "33333333-3333-3333-8333-333333333333",
         scheduledAt: "2026-10-01T09:00:00.000Z",
       }),
     });

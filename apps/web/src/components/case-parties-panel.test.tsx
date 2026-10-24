@@ -32,9 +32,9 @@ import { CasePartiesPanel } from "./case-parties-panel";
 const mockedListDossierParties = vi.mocked(listDossierParties);
 const mockedCan = vi.mocked(can);
 
-const DOSSIER_ID = "77777777-7777-7777-7777-777777777777";
+const DOSSIER_ID = "77777777-7777-7777-8777-777777777777";
 const PARTY_ID = "88888888-8888-8888-8888-888888888888";
-const CASE_PARTY_ID = "99999999-9999-9999-9999-999999999999";
+const CASE_PARTY_ID = "99999999-9999-9999-8999-999999999999";
 
 function link(overrides: Partial<DossierCaseParty> = {}): DossierCaseParty {
   return {

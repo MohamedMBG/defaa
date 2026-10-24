@@ -73,14 +73,14 @@ const mockedAttachClientDossier = vi.mocked(attachClientDossier);
 const mockedUnlinkClientDossier = vi.mocked(unlinkClientDossier);
 const mockedCan = vi.mocked(can);
 
-const CLIENT_ID = "44444444-4444-4444-4444-444444444444";
-const PARTY_ID = "55555555-5555-5555-5555-555555555555";
-const DOSSIER_ID = "66666666-6666-6666-6666-666666666666";
+const CLIENT_ID = "44444444-4444-4444-8444-444444444444";
+const PARTY_ID = "55555555-5555-5555-8555-555555555555";
+const DOSSIER_ID = "66666666-6666-6666-8666-666666666666";
 
 function dossier(overrides: Partial<ClientDossier> = {}): ClientDossier {
   return {
     dossierId: DOSSIER_ID,
-    casePartyId: "77777777-7777-7777-7777-777777777777",
+    casePartyId: "77777777-7777-7777-8777-777777777777",
     internalReference: "CIV-2026-0135",
     title: "نزاع كراء تجاري",
     status: "ACTIVE",

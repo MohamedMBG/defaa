@@ -1,5 +1,5 @@
 import type { RuntimeEnv, SmtpConfig } from "@defaa/config";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 
 export interface DeadlineReminderMail {
   to: string;
@@ -13,7 +13,7 @@ export interface DeadlineReminderMailer {
 }
 
 export class SmtpDeadlineReminderMailer implements DeadlineReminderMailer {
-  private readonly transporter: nodemailer.Transporter;
+  private readonly transporter: Transporter;
 
   constructor(
     config: Extract<SmtpConfig, { enabled: true }>,

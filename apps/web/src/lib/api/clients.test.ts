@@ -58,8 +58,8 @@ describe("listClients — response parsing", () => {
     mockedGet.mockResolvedValue({
       items: [
         {
-          id: "11111111-1111-1111-1111-111111111111",
-          partyId: "22222222-2222-2222-2222-222222222222",
+          id: "11111111-1111-1111-8111-111111111111",
+          partyId: "22222222-2222-2222-8222-222222222222",
           reference: "REF-1",
           status: "ACTIVE",
           clientSince: "2026-01-01T00:00:00.000Z",
@@ -84,8 +84,8 @@ describe("listClients — response parsing", () => {
     mockedGet.mockResolvedValue({
       items: [
         {
-          id: "11111111-1111-1111-1111-111111111111",
-          partyId: "22222222-2222-2222-2222-222222222222",
+          id: "11111111-1111-1111-8111-111111111111",
+          partyId: "22222222-2222-2222-8222-222222222222",
           reference: null,
           status: "not-a-real-status",
           clientSince: null,

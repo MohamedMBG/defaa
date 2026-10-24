@@ -28,7 +28,7 @@ vi.mock("@/lib/api/team", async () => {
   };
 });
 
-const SELF_MEMBERSHIP_ID = "11111111-1111-1111-1111-111111111111";
+const SELF_MEMBERSHIP_ID = "11111111-1111-1111-8111-111111111111";
 
 // `AppLayout` and the page both read `useSession()`. The identity matters here:
 // the panel hides its controls for the caller's OWN membership, so the stub
@@ -37,7 +37,7 @@ vi.mock("@/hooks/use-session", () => ({
   useSession: () => ({
     status: "authenticated",
     identity: {
-      user: { id: "99999999-9999-9999-9999-999999999999", displayName: "أنا" },
+      user: { id: "99999999-9999-9999-8999-999999999999", displayName: "أنا" },
       cabinet: { id: "88888888-8888-8888-8888-888888888888", name: "مكتب" },
       membership: {
         id: SELF_MEMBERSHIP_ID,
@@ -79,7 +79,7 @@ const mockedRevokeInvitation = vi.mocked(revokeInvitation);
 const mockedCan = vi.mocked(can);
 const mockedListCustomRoles = vi.mocked(listCustomRoles);
 
-const OTHER_MEMBERSHIP_ID = "22222222-2222-2222-2222-222222222222";
+const OTHER_MEMBERSHIP_ID = "22222222-2222-2222-8222-222222222222";
 
 /** A mandatory field's accessible name ends with the screen-reader «إلزامي». */
 const requiredName = (label: string) => `${label} (${ar["common.required"]})`;
@@ -87,7 +87,7 @@ const requiredName = (label: string) => `${label} (${ar["common.required"]})`;
 function member(overrides: Partial<MembershipSummary> = {}): MembershipSummary {
   return {
     id: OTHER_MEMBERSHIP_ID,
-    userId: "33333333-3333-3333-3333-333333333333",
+    userId: "33333333-3333-3333-8333-333333333333",
     displayName: "سلمى المرابط",
     status: "ACTIVE",
     rolePreset: "LEGAL_ASSISTANT",
@@ -312,7 +312,7 @@ describe("invitations", () => {
     mockedList.mockResolvedValue([]);
     mockedListInvitations.mockResolvedValue([
       {
-        id: "44444444-4444-4444-4444-444444444444",
+        id: "44444444-4444-4444-8444-444444444444",
         email: "new@example.com",
         rolePreset: "LAWYER",
         status: "PENDING",
@@ -328,7 +328,7 @@ describe("invitations", () => {
   it("allows creating an invitation", async () => {
     mockedList.mockResolvedValue([]);
     mockedCreateInvitation.mockResolvedValue({
-      id: "55555555-5555-5555-5555-555555555555",
+      id: "55555555-5555-5555-8555-555555555555",
       email: "lawyer@example.com",
       rolePreset: "LAWYER",
       status: "PENDING",

@@ -77,7 +77,7 @@ export const legalDocumentEntrySchema = z
     /** Overrides the manifest default when one file covers a different range. */
     articleTitlePrefix: z.string().min(1).optional(),
     /** Free-form provenance: gazette issue, page range, transcription notes. */
-    metadata: z.record(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   })
   .strict();
 
@@ -162,7 +162,7 @@ export const legalStructuredFileSchema = z
           articleTitle: z.string().min(1).optional(),
           content: z.string().min(1),
           sectionPath: z.array(z.string().min(1)).optional(),
-          metadata: z.record(z.union([z.string(), z.number(), z.boolean()])).optional(),
+          metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
         }),
       )
       .min(1),

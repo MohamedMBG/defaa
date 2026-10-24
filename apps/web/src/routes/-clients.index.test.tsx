@@ -55,7 +55,7 @@ const mockedGetParty = vi.mocked(getParty);
 const mockedUpdateParty = vi.mocked(updateParty);
 const mockedCan = vi.mocked(can);
 
-const PARTY_ID = "55555555-5555-5555-5555-555555555555";
+const PARTY_ID = "55555555-5555-5555-8555-555555555555";
 
 function party(overrides: Partial<PartyDetail> = {}): PartyDetail {
   return {
@@ -78,8 +78,8 @@ function party(overrides: Partial<PartyDetail> = {}): PartyDetail {
 
 function client(overrides: Partial<ClientSummary> = {}): ClientSummary {
   return {
-    id: "44444444-4444-4444-4444-444444444444",
-    partyId: "55555555-5555-5555-5555-555555555555",
+    id: "44444444-4444-4444-8444-444444444444",
+    partyId: "55555555-5555-5555-8555-555555555555",
     reference: "REF-100",
     status: "ACTIVE",
     clientSince: new Date("2026-01-15T00:00:00.000Z"),
@@ -173,7 +173,7 @@ describe("successful response", () => {
     const link = await screen.findByRole("link", { name: /فاطمة الزهراء العمراني/ });
     expect(link).toHaveAttribute(
       "href",
-      expect.stringContaining("44444444-4444-4444-4444-444444444444"),
+      expect.stringContaining("44444444-4444-4444-8444-444444444444"),
     );
     expect(screen.queryByText(/MAD/)).not.toBeInTheDocument();
     expect(
@@ -331,7 +331,7 @@ describe("editing a client from the list", () => {
     );
     await waitFor(() => expect(mockedUpdateClient).toHaveBeenCalledTimes(1));
     const [id, update] = mockedUpdateClient.mock.calls[0]!;
-    expect(id).toBe("44444444-4444-4444-4444-444444444444");
+    expect(id).toBe("44444444-4444-4444-8444-444444444444");
     expect(update).toMatchObject({ reference: "REF-200", status: "ACTIVE" });
     expect(update).not.toHaveProperty("displayName");
 
