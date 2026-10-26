@@ -1,0 +1,23 @@
+{
+  "lawCode": "CCOM",
+  "sourceType": "LEGISLATION",
+  "authorityLevel": "LEGISLATION",
+  "language": "AR",
+  "sourceName": "بوابة عدالة — وزارة العدل",
+  "sourceUrl": "https://adala.justice.gov.ma/api/uploads/2026/02/11/%D8%B8%D9%80%D9%80%D9%87%D9%80%D9%80%D9%8A%D9%80%D9%80%D8%B1%20%D8%B4%D9%80%D9%80%D8%B1%D9%8A%D9%80%D9%80%D9%81%20%D8%B1%D9%82%D9%80%D9%80%D9%85%201.96.83-1770806715042.pdf",
+  "officialSource": true,
+  "verification": "IMPORTED_UNVERIFIED",
+  "version": 1,
+  "versionLabel": "صيغة محينة بتاريخ 29 يناير 2026 — الباب الثاني: الشهر في السجل التجاري فقط",
+  "isCurrent": true,
+  "documents": [
+    {
+      "file": "commercial-register.json",
+      "metadata": {
+        "extractedWith": "legal-pdf-layout.mjs; articles 27–78 with 1-42",
+        "extractedArticles": 53,
+        "sourceSha256": "b6d502d52e1bdeed93645626c909b342e3a5c3116179d6e8291a248a504c5dc5"
+      }
+    }
+  ]
+}

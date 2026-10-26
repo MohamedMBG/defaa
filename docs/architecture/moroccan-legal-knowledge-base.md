@@ -225,13 +225,18 @@ writes only to ignored `legal-data/.staging/`. It never writes to
 `legal-data/legislation/`; promotion remains a human comparison against the
 official PDF followed by `pnpm legal:verify`.
 
-Current source-tree status (15 September 2026):
+Current source-tree status (22 October 2026):
 
-- the catalog has 17 law entries and eight texts are present under
-  `legal-data/legislation/`: DOC, CPC, BAIL_COM, BAIL_HAB, DR, HUISSIER,
-  MOUDAWANA, and OJ;
-- `pnpm legal:verify` parses all eight documents with no reported errors;
-- all eight manifests remain `IMPORTED_UNVERIFIED`. The source publisher is
+- the catalog has 19 law entries and eleven texts are present under
+  `legal-data/legislation/`: DOC, CPC, BAIL_COM, BAIL_HAB, CCOM,
+  DECREE_2_22_92, DR, HUISSIER, LAW_88_17, MOUDAWANA, and OJ. CCOM holds only the commercial-register
+  chapter (articles 27–78, including 1-42), not the complete Trade Code;
+  LAW_88_17 holds articles 1–12 on electronic company creation and subsequent
+  register entries. Decree 2.22.92 holds articles 1–23; article 21 makes
+  electronic registration gradual by court. The court-specific rollout decisions
+  and other implementing rules are not in the corpus;
+- `pnpm legal:verify` parses all eleven documents with no reported errors;
+- all eleven manifests remain `IMPORTED_UNVERIFIED`. The source publisher is
   official, but format validation and ingestion do not verify transcription
   fidelity, completeness, or current legal effect;
 - the legal assistant can retrieve from these texts and marks their citations

@@ -1,0 +1,24 @@
+{
+  "lawCode": "DECREE_2_22_92",
+  "sourceType": "REGULATION",
+  "authorityLevel": "REGULATION",
+  "language": "AR",
+  "sourceName": "بوابة عدالة — وزارة العدل",
+  "sourceUrl": "https://adala.justice.gov.ma/api/uploads/2024/09/05/%E2%80%8F%D9%85%D8%B1%D8%B3%D9%88%D9%85%20%D8%B1%D9%82%D9%85%202.22.92%20%E2%80%8F%D8%A8%D8%AA%D8%AD%D8%AF%D9%8A%D8%AF%20%D9%83%D9%8A%D9%81%D9%8A%D8%A7%D8%AA%20%D9%88%D8%A5%D8%AC%D8%B1%D8%A7%D8%A1%D8%A7%D8%AA%20%D8%A5%D8%AD%D8%AF%D8%A7%D8%AB%20%D8%A7%D9%84%D9%85%D9%82%D8%A7%D9%88%D9%84%D8%A7%D8%AA%20%D8%A8%D8%B7%D8%B1%D9%8A%D9%82%D8%A9%20%D8%A5%D9%84%D9%83%D8%AA%D8%B1%D9%88.._-1725545163317.pdf",
+  "officialSource": true,
+  "verification": "IMPORTED_UNVERIFIED",
+  "publicationDate": "2024-07-15",
+  "version": 1,
+  "versionLabel": "المرسوم رقم 2.22.92 — الجريدة الرسمية عدد 7317؛ النفاذ تدريجي حسب المادة 21",
+  "isCurrent": true,
+  "documents": [
+    {
+      "file": "electronic-registration-rules.json",
+      "metadata": {
+        "extractedWith": "legal-pdf-layout.mjs; articles 1–23",
+        "extractedArticles": 23,
+        "sourceSha256": "684505fa41df74bd58ebfa896d9d24e2e2c25c3dc2fbdea9559c51639c9c24fd"
+      }
+    }
+  ]
+}

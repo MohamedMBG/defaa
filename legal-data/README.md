@@ -32,7 +32,7 @@ Aliases are data, not code. Adding a spelling is an edit here plus
 is rejected at import: an ambiguous alias produces a mis-citation, which is
 worse than an unrecognised one.
 
-The catalog ships with the sixteen codes a Moroccan practice needs. It contains
+The catalog ships with nineteen codes a Moroccan practice needs. It contains
 **identity and provenance only — no legal text**.
 
 ## Adding the text of a law
@@ -157,12 +157,24 @@ alter the law another firm is answered from.
 
 ## Current state
 
-The current `legislation/` tree contains texts for eight codes: `DOC`, `CPC`,
-`BAIL_COM`, `BAIL_HAB`, `DR`, `HUISSIER`, `MOUDAWANA`, and `OJ`.
-`jurisprudence/` is empty. The eight legislation manifests are marked
+The current `legislation/` tree contains texts for eleven codes: `DOC`, `CPC`,
+`BAIL_COM`, `BAIL_HAB`, `CCOM`, `DECREE_2_22_92`, `DR`, `HUISSIER`, `LAW_88_17`,
+`MOUDAWANA`, and `OJ`.
+`CCOM` contains only the commercial-register chapter (articles 27–78, including
+1-42 as numbered in the Official Gazette) of the Trade Code consolidated on
+29 January 2026; it does not cover the rest of the Code. `LAW_88_17` contains
+all twelve articles of the electronic company-creation law. `DECREE_2_22_92`
+contains its 23 implementing articles,
+including article 21, which makes electronic registration gradual by court.
+These three are transcriptions from the exact Adala PDFs linked
+in their manifests, extracted with `legal-pdf-layout.mjs` and manually checked
+for article boundaries, page furniture, and obvious extraction defects. The
+source hashes are recorded in the manifests. This review does not establish
+article-by-article transcription accuracy or the effect of later amendments.
+`jurisprudence/` is empty. The eleven legislation manifests are marked
 `IMPORTED_UNVERIFIED`: the publisher is official, but a person has not verified
 the transcription against the official publication article by article. Ingested
-citations carry that warning. `pnpm legal:verify` currently parses all eight
+citations carry that warning. `pnpm legal:verify` currently parses all eleven
 documents without errors; this checks format and article boundaries, not the
 accuracy or continuing currency of every provision. Check official sources and
 update a manifest only after review. See

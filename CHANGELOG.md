@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The legal research corpus now includes the commercial register chapter of the
+  Moroccan Trade Code (articles 27–78, including 1-42), law 88.17 on electronic
+  company creation, and implementing decree 2.22.92, including its gradual
+  rollout rule. Citations link to the Ministry of Justice source texts and
+  identify the transcriptions as unverified.
 - Security: cleared every high and critical `pnpm audit` advisory (seroval,
   proxy-addr, shell-quote, TanStack Start, undici, nodemailer, zod, vite, and
   others) through dependency overrides so the CI dependency audit passes again.

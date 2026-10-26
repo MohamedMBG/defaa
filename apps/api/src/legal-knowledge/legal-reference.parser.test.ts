@@ -15,6 +15,17 @@ const resolver = createLawAliasResolver([
   },
   { code: "MOUDAWANA", nameAr: "مدونة الأسرة", aliases: ["القانون رقم 70.03"] },
   { code: "CPC", nameAr: "قانون المسطرة المدنية", aliases: ["ق.م.م", "CPC"] },
+  { code: "CCOM", nameAr: "مدونة التجارة", aliases: ["السجل التجاري"] },
+  {
+    code: "LAW_88_17",
+    nameAr: "قانون إحداث المقاولات بطريقة إلكترونية ومواكبتها",
+    aliases: ["القانون رقم 88.17"],
+  },
+  {
+    code: "DECREE_2_22_92",
+    nameAr: "مرسوم تحديد كيفيات وإجراءات إحداث المقاولات بطريقة إلكترونية ومواكبتها",
+    aliases: ["المرسوم رقم 2.22.92"],
+  },
 ]);
 
 describe("parseLegalReferences", () => {
@@ -59,6 +70,25 @@ describe("parseLegalReferences", () => {
         lawCode: "MOUDAWANA",
       },
     ]);
+  });
+
+  it("resolves commercial-register provisions and the electronic-registration law", () => {
+    expect(parseLegalReferences("المادة 75 من السجل التجاري", resolver)[0]).toMatchObject({
+      articleNumber: "75",
+      lawCode: "CCOM",
+    });
+    expect(parseLegalReferences("المادة 1-42 من مدونة التجارة", resolver)[0]).toMatchObject({
+      articleNumber: "1-42",
+      lawCode: "CCOM",
+    });
+    expect(parseLegalReferences("المادة 7 من القانون رقم 88.17", resolver)[0]).toMatchObject({
+      articleNumber: "7",
+      lawCode: "LAW_88_17",
+    });
+    expect(parseLegalReferences("المادة 21 من المرسوم رقم 2.22.92", resolver)[0]).toMatchObject({
+      articleNumber: "21",
+      lawCode: "DECREE_2_22_92",
+    });
   });
 
   it("reads a bare article number with no law", () => {

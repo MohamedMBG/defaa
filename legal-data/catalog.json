@@ -142,8 +142,60 @@
           "kind": "ABBREVIATION_AR"
         },
         {
+          "alias": "السجل التجاري",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "مدونة التجارة المغربية",
+          "kind": "FULL_TITLE_AR"
+        },
+        {
           "alias": "القانون رقم 15.95",
           "kind": "INTERNAL_CODE"
+        }
+      ]
+    },
+    {
+      "code": "LAW_88_17",
+      "nameAr": "قانون إحداث المقاولات بطريقة إلكترونية ومواكبتها",
+      "sourceType": "LEGISLATION",
+      "authorityLevel": "LEGISLATION",
+      "officialSourceName": "بوابة عدالة — وزارة العدل",
+      "officialSourceUrl": "https://adala.justice.gov.ma/",
+      "officialReference": "القانون رقم 88.17 الصادر بتنفيذه الظهير الشريف رقم 1.18.109 (9 يناير 2019)",
+      "description": "إحداث المقاولات والتقييدات اللاحقة في السجل التجاري عبر المنصة الإلكترونية.",
+      "aliases": [
+        {
+          "alias": "القانون رقم 88.17",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "إحداث المقاولات بطريقة إلكترونية",
+          "kind": "ABBREVIATION_AR"
+        },
+        {
+          "alias": "قانون 88.17",
+          "kind": "ABBREVIATION_AR"
+        }
+      ]
+    },
+    {
+      "code": "DECREE_2_22_92",
+      "nameAr": "مرسوم تحديد كيفيات وإجراءات إحداث المقاولات بطريقة إلكترونية ومواكبتها",
+      "sourceType": "REGULATION",
+      "authorityLevel": "REGULATION",
+      "officialSourceName": "بوابة عدالة — وزارة العدل",
+      "officialSourceUrl": "https://adala.justice.gov.ma/",
+      "officialReference": "المرسوم رقم 2.22.92 الصادر في 22 أبريل 2024",
+      "description": "كيفيات الإحداث والتقييدات اللاحقة إلكترونيا ونفاذها التدريجي حسب المحكمة.",
+      "aliases": [
+        {
+          "alias": "المرسوم رقم 2.22.92",
+          "kind": "INTERNAL_CODE"
+        },
+        {
+          "alias": "مرسوم إحداث المقاولات إلكترونيا",
+          "kind": "ABBREVIATION_AR"
         }
       ]
     },

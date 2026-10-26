@@ -50,10 +50,11 @@ pnpm legal:verify             # validate legal-data/ without writing
 pnpm legal:ingest             # import the catalog and any source documents
 ```
 
-The current source tree contains eight imported texts: `DOC`, `CPC`, `BAIL_COM`,
-`BAIL_HAB`, `DR`, `HUISSIER`, `MOUDAWANA`, and `OJ`. Run `pnpm legal:verify` to
+The current source tree contains eleven importable texts: `DOC`, `CPC`, `BAIL_COM`,
+`BAIL_HAB`, `CCOM`, `DECREE_2_22_92`, `DR`, `HUISSIER`, `LAW_88_17`, `MOUDAWANA`, and `OJ`. `CCOM`
+covers the commercial register only, not the whole Trade Code. Run `pnpm legal:verify` to
 check the files and `pnpm legal:ingest` to load them into the local database.
-All eight manifests are `IMPORTED_UNVERIFIED`: they came from official sources,
+All eleven manifests are `IMPORTED_UNVERIFIED`: they came from official sources,
 but their transcription has not been checked article by article. The interface
 shows that state beside every citation. A law without stored passages still
 returns an explicit coverage gap.
