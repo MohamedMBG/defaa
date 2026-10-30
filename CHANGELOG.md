@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The password field on the sign-in and account-creation screens now has an eye
+  button that shows or hides the typed password. It starts hidden and never
+  submits the form. Its accessible label describes the next action.
 - The legal research corpus now includes the commercial register chapter of the
   Moroccan Trade Code (articles 27–78, including 1-42), law 88.17 on electronic
   company creation, and implementing decree 2.22.92, including its gradual

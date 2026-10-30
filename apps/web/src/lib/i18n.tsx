@@ -1441,6 +1441,8 @@ export const ar: Dict = {
   "auth.signup.email": "البريد الإلكتروني",
   "auth.signup.password": "كلمة المرور",
   "auth.signup.passwordHint": "12 حرفاً على الأقل.",
+  "auth.password.show": "إظهار كلمة المرور",
+  "auth.password.hide": "إخفاء كلمة المرور",
   "auth.signup.submit": "إنشاء الحساب",
   "auth.signup.saving": "جارٍ إنشاء الحساب…",
   "auth.signup.login": "لديك حساب؟ تسجيل الدخول",

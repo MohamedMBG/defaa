@@ -8,6 +8,7 @@ import { loginNative } from "@/lib/api/session";
 import { useSession } from "@/hooks/use-session";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { DefaaMark } from "@/components/brand";
 
 /** Reads `?auth_error=` once on mount and strips it from the visible URL. */
@@ -156,12 +157,12 @@ function LoginScreen() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              <input
+              <PasswordInput
                 aria-label={t("auth.signup.password")}
-                type="password"
+                autoComplete="current-password"
                 required
                 dir="ltr"
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="h-10 bg-background px-3 py-0 text-sm sm:h-10"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />

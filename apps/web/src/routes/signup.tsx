@@ -5,6 +5,7 @@ import { DefaaMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import { registerAccount } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/errors";
 import { useI18n } from "@/lib/i18n";
@@ -104,9 +105,9 @@ function SignupPage() {
             <Label htmlFor="signup-password" required>
               {t("auth.signup.password")}
             </Label>
-            <Input
+            <PasswordInput
               id="signup-password"
-              type="password"
+              autoComplete="new-password"
               minLength={12}
               dir="ltr"
               required
