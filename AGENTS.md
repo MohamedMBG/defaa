@@ -658,7 +658,6 @@ name/feature-x
 agent/fix-x
 ai-generated-feature
 codex/update
-claude/changes
 chatgpt/implementation
 ```
 

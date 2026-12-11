@@ -1,163 +1,134 @@
-# DEFAA
+<p align="center">
+  <img src="logo_neavy.png" alt="DEFAA" width="320">
+</p>
 
-**نظام إدارة مكتب المحاماة** — a management system for Moroccan law firms. The
-current repository contains a working modular-monolith foundation and an
-Arabic-only web application. It is under active development and is not yet a
-production release.
+<h1 align="center">DEFAA · نظام إدارة مكتب المحاماة</h1>
 
-This is internal law-firm software. Its only users are the lawyer or firm
-administrator and the assistants that account creates. Public owner onboarding
-creates only an internal cabinet account; there is no client portal, public
-case tracking, or lawyer directory, and the user interface is Arabic-only and
-fully RTL. See ADR 0007 and `AGENTS.md` §1.1.
+<p align="center">
+  An Arabic-first management system for Moroccan law firms: case files, hearings,
+  deadlines, documents and finance in one place.
+</p>
 
-The product promise is:
+<p align="center">
+  <a href="https://github.com/MohamedMBG/defaa/actions/workflows/ci.yml"><img src="https://github.com/MohamedMBG/defaa/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+</p>
 
-> Open the system and immediately know what needs attention. Open a dossier and
-> understand it in one minute. Record an event once and let the system organise
-> the follow-up.
+> **Status:** active development, pre-release.
 
-## Current Status
+## Overview
 
-This is not a production-ready legal system yet.
+DEFAA is internal software for a law firm. The lawyer or firm administrator and
+the assistants they create are its only users: there is no client portal, public
+case tracking or lawyer directory. The interface is Arabic and fully
+right-to-left.
 
-- `apps/web` is a TanStack Start application with native email/password session
-  handling; legacy OIDC remains optional, and API-backed team, custom-role,
-  party, client, dossier, document, hearing, deadline, task, calendar, finance,
-  and dashboard workflows. No screen renders fixture data any more.
-- `apps/api` is a NestJS modular monolith with secure sessions, tenant and
-  per-dossier authorization, validation, audit events, and the implemented
-  legal-domain resources above.
-- `apps/worker` exposes its health boundary and delivers deadline reminders
-  over SMTP when `DEADLINE_REMINDERS_ENABLED=true`. Document-processing jobs
-  are not implemented. Uploaded documents are scanned by ClamAV before storage;
-  production configuration refuses to start without the scanner endpoint.
-- `packages/database` contains the tenant-owned Prisma schema, forward-only
-  migrations, forced PostgreSQL RLS, and database-backed isolation tests.
-- `packages/config` validates session, storage, mail, and legal-knowledge
-  settings. Notification and enforcement files now have tenant- and
-  dossier-scoped APIs, Arabic index/create screens, audited document
-  attachments, and Arabic-font PDF/Word-compatible exports. Rich legal
-  template editing, reporting, and archiving remain unimplemented.
-- Deployment exists: `infra/docker/docker-compose.prod.yml` plus one image per
-  process, described in `docs/runbooks/deployment.md`. It is a single-host
-  stack. Containers log to the host journal, backups capture the database and
-  the document bytes together as one verified pair, and a systemd timer pages an
-  HTTPS receiver when a container, the reminder loop, a backup, the disk, or the
-  licence expiry needs attention. There are no time-series metrics and no
-  dashboard, the off-host copy of a backup is manual, and none of it has run on
-  a real host yet. CI builds the three images on every pull request and
-  publishes them to `ghcr.io` for `main` and every `v*` tag.
-- Licences are issued offline and verified by signature; issuing, delivering and
-  renewing one is `docs/runbooks/licensing.md`. At expiry a cabinet keeps reads,
-  downloads and sign-in and stops being able to save operational records.
-- The Moroccan legal knowledge base is wired end to end and its corpus now
-  holds six codes downloaded from the Ministry of Justice portal
-  (`adala.justice.gov.ma`): civil procedure (58.25), the family code, real
-  rights, judicial organisation, and the two lease laws — about 1,600 articles
-  in `legal-data/legislation/`. Every one of them is stored as
-  `IMPORTED_UNVERIFIED`: the text was extracted from the official PDF and has
-  not been read against the publication article by article, and the assistant
-  says so on screen. The other ten codes in `legal-data/catalog.json` — among
-  them the code of obligations and contracts and the penal code — have an
-  identity and aliases but no text, so questions about them still return a
-  knowledge gap.
+The product goals:
 
-## Requirements
+- Open the system and know immediately what needs attention.
+- Open a case file and understand it in one minute.
+- Record an event once and let the system organise the follow-up.
 
-- Node.js `24.15.0` (`.nvmrc`)
-- pnpm `10.33.1`
-- Docker Desktop or compatible Docker Compose runtime
+## Features
 
-## Setup
+- **Case files:** clients, parties, assignments, court details and restricted
+  files
+- **Agenda:** hearings, deadlines, tasks, calendar and dashboard
+- **Documents:** uploads scanned for malware, with audited attachments
+- **Procedures:** notification and enforcement files, with Arabic PDF and
+  Word-compatible exports
+- **Office:** finance, team management and custom roles
+- **Reminders:** deadline reminders by email
+- **Legal knowledge base:** Moroccan legislation with a search assistant. The
+  texts were extracted from official PDFs and are not yet verified article by
+  article, so they are not legal advice.
 
-```powershell
+## Architecture
+
+```mermaid
+flowchart LR
+  User[Browser] --> Web["apps/web<br/>TanStack Start"]
+  Web --> API["apps/api<br/>NestJS"]
+  API --> DB[("PostgreSQL<br/>row-level security")]
+  API --> Files[("S3-compatible<br/>storage")]
+  API --> AV[ClamAV]
+  Worker["apps/worker"] --> DB
+  Worker --> Mail[SMTP]
+```
+
+| Layer          | Technology                                             |
+| -------------- | ------------------------------------------------------ |
+| Web            | React 19, TypeScript, TanStack Start, Tailwind CSS 4   |
+| API            | NestJS 11 modular monolith                             |
+| Data           | PostgreSQL 16, Prisma 6, forward-only migrations       |
+| Documents      | S3-compatible storage (MinIO locally), ClamAV          |
+| Authentication | Email and password sessions, optional OIDC (Keycloak)  |
+| Tooling        | pnpm workspaces, Turborepo, Vitest, Playwright, Docker |
+
+## Security
+
+- Firms are isolated with forced PostgreSQL row-level security, covered by
+  database-backed tests.
+- Permissions are checked in the API, per firm and per case file.
+- Sensitive actions are recorded as audit events.
+- Uploads are scanned before storage. Production configuration refuses to start
+  without a scanner.
+
+## Getting started
+
+Requirements: Node.js `24.15.0`, pnpm `10.33.1` and Docker with Compose.
+
+```sh
 pnpm install
-Copy-Item .env.example .env
+cp .env.example .env
 pnpm db:generate
 pnpm dev
 ```
 
-`pnpm dev` starts Docker Compose itself and waits for Postgres, Redis, and
-Keycloak to report healthy before booting the apps, so the API never starts
-against a database that is not listening yet. Run `pnpm dev:infra` on its own
-to bring the stack up without the apps.
+`pnpm dev` starts the Docker Compose services, waits for them to be healthy and
+then boots the web app, API and worker. `.env.example` holds local placeholder
+values only. Use fictional data in development.
 
-The `.env.example` file contains local placeholder values only. Never use real
-client data, case data, credentials, or legal documents in development.
+| Command           | Purpose                                   |
+| ----------------- | ----------------------------------------- |
+| `pnpm dev`        | Start infrastructure and all apps         |
+| `pnpm test`       | Unit and integration tests                |
+| `pnpm test:e2e`   | Playwright browser tests                  |
+| `pnpm run check`  | Format, lint, type check, tests and build |
+| `pnpm infra:down` | Stop the local services                   |
 
-## Common Commands
+Before the first browser test run, install the browser with
+`pnpm --filter @defaa/e2e e2e:install`.
 
-```sh
-pnpm dev          # start infrastructure, then web, api, and worker through Turbo
-pnpm dev:infra    # start Docker Compose and wait for it to become healthy
-pnpm dev:web      # Arabic web application
-pnpm dev:api      # NestJS API
-pnpm dev:worker   # worker health server
-pnpm --filter @defaa/web preview  # preview the built Cloudflare worker locally
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm format:check
-pnpm run check
-pnpm infra:down
-pnpm infra:logs
-```
+## Continuous integration
 
-## Project Map
+GitHub Actions checks every pull request: formatting, lint, types, unit tests,
+build, Playwright browser tests, migration schema validation, dependency audit
+and container image builds. Images are published to GitHub Container Registry
+from `main` and version tags.
+
+## Project structure
 
 ```text
 apps/
-  web/       TanStack Start Arabic/RTL web application
-  api/       NestJS modular monolith
-  worker/    Background-job and health process
-packages/
-  config/          Environment validation
-  contracts/       Shared schemas
-  database/        Prisma schema and tooling
-  i18n/            Shared locale defaults
-  observability/   Structured logging/redaction
-  testing/         Fictional test-data helpers
-  ui/              Shared UI token placeholder
-docs/
-  api/
-  architecture/
-  product/
-  runbooks/
-  security/
-  testing/
-infra/docker/
+  web/       Arabic right-to-left web application
+  api/       NestJS API
+  worker/    Background jobs
+  e2e/       Playwright tests
+packages/    Configuration, contracts, database, i18n, observability, testing, UI
+infra/       Docker images, Compose stacks and operations scripts
+docs/        Architecture, API, security, testing and runbooks
 ```
 
 ## Documentation
 
-- `AGENTS.md` - contributor contract, product scope, and domain rules. This is
-  the authority when any other document disagrees.
-- `docs/architecture/overview.md` - current implemented architecture.
-- `docs/architecture/decisions/` - accepted architecture decisions.
-- `docs/product/domain-model.md` - canonical domain hierarchy.
-- `docs/product/features.md` - implemented and deferred feature catalogue.
-- `docs/product/delivery-agreement.md` - what a cabinet buys, what it does not,
-  and the commercial and data-protection prerequisites of a first install.
-- `docs/runbooks/local-development.md` - local setup and health checks.
-- `docs/runbooks/deployment.md` - production stack, releases, and backups. This
-  is the client delivery target; the Render and Fly runbooks are previews.
-- `docs/runbooks/first-client-delivery.md` - the delivery gate.
-- `docs/runbooks/delivery-evidence-log.md` - the per-install record that the
-  gate was walked.
-- `docs/security/permissions.md` - current authorization status and target
-  evaluation order.
-- `docs/security/incident-response.md` - severities, procedures, and the
-  controller/processor split when something goes wrong.
-- `docs/testing/strategy.md` - current and upcoming test coverage.
+- [Architecture overview](docs/architecture/overview.md)
+- [Architecture decisions](docs/architecture/decisions)
+- [Domain model](docs/product/domain-model.md)
+- [Permissions](docs/security/permissions.md)
+- [Testing strategy](docs/testing/strategy.md)
+- [Deployment](docs/runbooks/deployment.md)
+- [Contributor guide](AGENTS.md)
 
-## Safety Rules
+## License
 
-- Use fictional Moroccan-style demo data only.
-- Do not add secrets or real identifiers to `.env`, fixtures, docs, tests, logs,
-  screenshots, or prompts.
-- UI permission controls in the prototype are not security boundaries. Every
-  functional and per-dossier permission is enforced server-side in `apps/api`.
-- Do not add public or client-facing features; see `AGENTS.md` §1.1.
-- Do not add user-facing French or English strings; see `AGENTS.md` §4.
+Copyright © 2026. All rights reserved. No open-source license is granted.
